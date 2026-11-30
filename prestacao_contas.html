@@ -48,6 +48,14 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 #modal img{max-width:100%;max-height:62vh;display:block;margin:0 auto;border-radius:8px}
 #modal p{margin:10px 0 0;font-size:14px}
 #dZerar::backdrop{background:rgba(46,52,42,.5)}
+/* prévia do PDF (folhas A4 em escala) */
+.pfolha{width:794px;min-height:1123px;background:#fff;color:#1c1c1c;box-shadow:0 2px 14px #0000002a;padding:57px;margin-bottom:16px;font:12px/1.45 Arial,Helvetica,sans-serif}
+.pfolha h1{font-size:21px;margin:0 0 10px}.pfolha p{margin:0 0 4px;white-space:pre-wrap}
+.pfolha table{width:100%;border-collapse:collapse;margin-top:14px;font-size:11.5px}
+.pfolha th{text-align:left;border-bottom:1px solid #333;padding:4px 4px 3px}.pfolha td{padding:4px;vertical-align:top;border-bottom:1px solid #eee}
+.pfolha .r{text-align:right;white-space:nowrap}
+.pfoto{height:504px;display:flex;flex-direction:column}.pfoto div{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pfoto img{max-width:100%;max-height:100%}.pfoto b,.pfoto span{font-size:11.5px}
 </style>
 </head>
 <body>
@@ -89,7 +97,7 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 </form></section>
 <section id="pdf"><h2>Gerar PDF da prestação de contas</h2>
   <div class="row"><label>Obra<select id="pObra"></select></label><label>De<input type="date" id="pDe"></label><label>Até<input type="date" id="pAte"></label>
-  <button id="bPdf">Gerar PDF</button></div></section>
+  <button id="bPdf">👁 Prévia do PDF</button></div></section>
 <section>
   <div class="row"><h2 style="margin:0;flex:1">Lançamentos</h2>
   <label>Filtrar obra<select id="flt"></select></label></div>
@@ -108,6 +116,10 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 <dialog id="dZerar" style="border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:22px;width:min(440px,92vw)">
   <h3 id="zTit" style="margin:0 0 10px"></h3><ul id="zPassos" style="list-style:none;padding:0;margin:0 0 10px;line-height:1.7"></ul>
   <p id="zRes" style="margin:0 0 14px"></p><button id="zOk">OK</button></dialog>
+<div class="overlay" id="ovPdf" role="dialog" aria-modal="true" aria-label="Prévia do PDF" hidden>
+  <div class="ovbar"><b>Prévia do PDF</b><button class="claro" id="pBaixar" type="button">⬇ Baixar PDF</button><button class="vidro" id="pFechar" type="button">Fechar</button></div>
+  <div class="ovbody"><div id="scaleBox" style="max-width:794px"><div class="scaler" id="scaler"><div id="pFolhas"></div></div></div></div>
+</div>
 <div id="modal" class="hide"><div class="box"><img id="mImg" alt="comprovante"><p id="mCap"></p>
 <div class="row" style="margin-top:10px"><button class="sec" id="mFecha">Fechar</button><button class="sec edit" id="mCamT">📷 Trocar</button><button class="sec edit" id="mGalT">🖼️ Trocar</button><button class="edit" id="mDel" style="background:var(--bad)">Excluir foto</button></div></div></div>
 <input type="file" id="inCamT" accept="image/*" capture="environment" class="hide">
@@ -268,19 +280,45 @@ const money = v => brl(v).replace(/\u00a0/g, " "), dbr = d => d.split("-").rever
 const imgInfo = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("Falha ao abrir uma foto")); i.src = u; });
 async function dataUrl(url) { const r = await fetch(url); if (!r.ok) throw new Error("Falha ao baixar uma foto");
   const b = await r.blob(); return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }); }
-$("bPdf").onclick = async () => {
+// Lançamentos do filtro do PDF (obra e período), em ordem de data
+function filtroPdf() {
   const ob = $("pObra").value, de = $("pDe").value, ate = $("pAte").value;
-  const L = rows.filter(r => (!ob || r.obra === ob) && (!de || r.data >= de) && (!ate || r.data <= ate)).sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
-  if (!L.length) return alert("Nenhum lançamento nesse filtro.");
-  $("bPdf").disabled = true;
+  const L = rows.filter(r => (!ob || r.obra === ob) && (!de || r.data >= de) && (!ate || r.data <= ate))
+    .sort((a, b) => a.data.localeCompare(b.data) || String(a.criado_em).localeCompare(String(b.criado_em)));
+  const sum = a => a.reduce((x, r) => x + (+r.valor || 0), 0);
+  const fotosL = []; L.forEach(r => fotos.filter(f => f.lancamento_id === r.id).forEach(f => fotosL.push({r, f})));
+  return { ob, de, ate, L, fotosL, sum, linhas: [
+    `Obra: ${ob || "todas"}   Período: ${de ? dbr(de) : "início"} a ${ate ? dbr(ate) : "hoje"}`,
+    `Total gasto (filtro): ${money(sum(L))}   Sem comprovante: ${money(sum(L.filter(r => !r.comprovante)))}   Lançamentos: ${L.length}`,
+    `Recebido em caixa (geral): ${money(recebido)}   Saldo geral: ${money(recebido - sum(rows))}`] };
+}
+
+// Prévia: as mesmas informações do PDF, em folhas A4 na tela
+const ajustaPrevia = () => encaixarFolha($("scaleBox"), $("scaler"), 794);
+$("bPdf").onclick = () => {
+  const F = filtroPdf(); if (!F.L.length) return alert("Nenhum lançamento nesse filtro.");
+  const legenda = r => `<b>${esc(r.fornecedor)} - ${esc(r.descricao)}</b><span>${esc(dbr(r.data))} | ${esc(r.obra)} | ${esc(r.categoria)} | ${esc(money(r.valor))}</span>`;
+  const pares = []; for (let i = 0; i < F.fotosL.length; i += 2) pares.push(F.fotosL.slice(i, i + 2));
+  $("pFolhas").innerHTML = `<section class="pfolha"><h1>Prestação de Contas - Obras</h1>${F.linhas.map(l => `<p>${esc(l)}</p>`).join("")}
+    <table><thead><tr><th>Data</th><th>Obra</th><th>Fornecedor / item</th><th>Categoria</th><th class="r">Valor</th></tr></thead>
+    <tbody>${F.L.map(r => `<tr><td>${esc(dbr(r.data))}</td><td>${esc(r.obra)}</td><td>${esc(r.fornecedor)} - ${esc(r.descricao)}</td><td>${esc(r.categoria)}</td><td class="r">${esc(money(r.valor))}</td></tr>`).join("")}</tbody></table></section>`
+    + pares.map(p => `<section class="pfolha">${p.map(({r, f}) => `<div class="pfoto"><div><img src="${esc(urls[f.caminho] || "")}" alt="comprovante"></div>${legenda(r)}</div>`).join("")}</section>`).join("");
+  abrirJanela($("ovPdf")); ajustaPrevia();
+  $("pFolhas").querySelectorAll("img").forEach(i => i.onload = ajustaPrevia);
+};
+$("pFechar").onclick = () => fecharJanela($("ovPdf"));
+addEventListener("resize", () => { if (!$("ovPdf").hidden) ajustaPrevia(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("ovPdf").hidden) fecharJanela($("ovPdf")); });
+
+// Baixar: gera o PDF de verdade (mesmo filtro da prévia)
+$("pBaixar").onclick = async () => {
+  const F = filtroPdf(), {ob, L, fotosL: P} = F; if (!L.length) return;
+  $("pBaixar").disabled = true; $("pBaixar").textContent = "Gerando…";
   try {
     const jsPDF = await libsPdf("jspdf"), doc = new jsPDF({unit:"mm", format:"a4"}), W = 210, H = 297, M = 15;
-    const sum = a => a.reduce((x, r) => x + (+r.valor || 0), 0), totalGeral = sum(rows);
     doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.text("Prestação de Contas - Obras", M, 20);
     doc.setFont("helvetica", "normal"); doc.setFontSize(10);
-    doc.text(`Obra: ${ob || "todas"}   Período: ${de ? dbr(de) : "início"} a ${ate ? dbr(ate) : "hoje"}`, M, 27);
-    doc.text(`Total gasto (filtro): ${money(sum(L))}   Sem comprovante: ${money(sum(L.filter(r => !r.comprovante)))}   Lançamentos: ${L.length}`, M, 33);
-    doc.text(`Recebido em caixa (geral): ${money(recebido)}   Saldo geral: ${money(recebido - totalGeral)}`, M, 39);
+    F.linhas.forEach((l, i) => doc.text(l, M, 27 + i * 6));
     let y = 48;
     const cab = () => { doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("Data", M, y); doc.text("Obra", M + 20, y); doc.text("Fornecedor / item", M + 50, y); doc.text("Categoria", M + 128, y); doc.text("Valor", W - M, y, {align:"right"}); doc.line(M, y + 1.5, W - M, y + 1.5); y += 6; doc.setFont("helvetica", "normal"); };
     cab();
@@ -290,10 +328,9 @@ $("bPdf").onclick = async () => {
       doc.text(dbr(r.data), M, y); doc.text(doc.splitTextToSize(r.obra, 28)[0], M + 20, y); doc.text(t, M + 50, y);
       doc.text(r.categoria, M + 128, y); doc.text(money(r.valor), W - M, y, {align:"right"}); y += h;
     }
-    const P = []; L.forEach(r => fotos.filter(f => f.lancamento_id === r.id).forEach(f => P.push({r, f})));
     const slot = (H - 2 * M) / 2;
     for (let i = 0; i < P.length; i++) {
-      st(`Gerando PDF… foto ${i + 1} de ${P.length}`);
+      $("pBaixar").textContent = `Foto ${i + 1} de ${P.length}…`;
       const {r, f} = P[i], k = i % 2, top = M + k * slot; if (k === 0) doc.addPage();
       const u = urls[f.caminho]; if (!u) continue;
       const d = await dataUrl(u), im = await imgInfo(d), mw = W - 2 * M, mh = slot - 24, s = Math.min(mw / im.width, mh / im.height), w = im.width * s, h = im.height * s;
@@ -301,9 +338,9 @@ $("bPdf").onclick = async () => {
       doc.setFontSize(9); doc.setFont("helvetica", "bold"); doc.text(doc.splitTextToSize(`${r.fornecedor} - ${r.descricao}`, mw), M, top + mh + 8);
       doc.setFont("helvetica", "normal"); doc.text(`${dbr(r.data)} | ${r.obra} | ${r.categoria} | ${money(r.valor)}`, M, top + mh + 14);
     }
-    doc.save(`prestacao-de-contas-${(ob || "todas").replace(/\s+/g, "-")}.pdf`); st("");
-  } catch (x) { fail(x); st(""); }
-  $("bPdf").disabled = false;
+    doc.save(`prestacao-de-contas-${(ob || "todas").replace(/\s+/g, "-")}.pdf`);
+  } catch (x) { alert("Não consegui gerar o PDF: " + (x.message || x)); }
+  $("pBaixar").disabled = false; $("pBaixar").textContent = "⬇ Baixar PDF";
 };
 
 async function todosArquivos() {
