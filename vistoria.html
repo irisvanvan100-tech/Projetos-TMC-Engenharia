@@ -122,7 +122,7 @@
   <section class="panel">
     <h2>Ações</h2>
     <div class="acoes3">
-      <button class="btn" id="btnGuardar" type="button">💾 Guardar vistoria (PDF assinado)</button>
+      <button class="btn" id="btnGuardar" type="button">💾 Guardar vistoria (PDF)</button>
       <div class="acoes">
         <button class="btn sec" id="btnEnviar" type="button">🔁 Enviar NC para Retrabalhos</button>
         <button class="btn perigo" id="btnZerar" type="button">🗑 Zerar vistoria</button>
@@ -294,8 +294,6 @@ function pendentes() {
   if (!v.data) r.push('Falta a data');
   if (c.feitos < c.tot) r.push(`${c.tot - c.feitos} itens sem marcação`);
   AMBS.forEach(a => DISC.filter(d => faltaObsItem(a, d)).forEach(d => r.push(`${a} • ${d}: NC sem observação`)));
-  if (!v.sig.cliente) r.push('Falta a assinatura do cliente');
-  if (!v.sig.resp) r.push('Falta a assinatura do responsável');
   return r;
 }
 const ajusta = () => encaixarFolha($('scaleBox'), $('scaler'), 1123, 794);
@@ -346,13 +344,13 @@ async function guardar(forcar) {
     ok(await sb.from('vistorias').update({ pdf: caminho }).eq('id', id));
     v.salvaId = id; v.salvaEm = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); salva(); infos();
     const nc = contagem().nc;
-    aviso('Vistoria guardada', `<b style="color:var(--ok)">✓ Vistoria guardada com o PDF assinado.</b><br>${esc(v.obra)} • ${esc(v.unid)} • ${esc(v.cliente)}<br><br>Ela fica em <b>Vistorias guardadas</b>.${nc && !v.enviadoEm ? `<br><br>Esta vistoria tem <b>${nc} NC</b>. Quer enviar para o Retrabalhos?` : ''}`,
+    aviso('Vistoria guardada', `<b style="color:var(--ok)">✓ Vistoria guardada com o PDF.</b><br>${esc(v.obra)} • ${esc(v.unid)} • ${esc(v.cliente)}<br><br>Ela fica em <b>Vistorias guardadas</b>.${nc && !v.enviadoEm ? `<br><br>Esta vistoria tem <b>${nc} NC</b>. Quer enviar para o Retrabalhos?` : ''}`,
       [...(nc && !v.enviadoEm ? [{ txt: '🔁 Enviar NC', cls: 'sec', fn: abreEnviar }] : []), { txt: '🗑 Zerar para nova vistoria', cls: 'perigo', fn: () => $('btnZerar').click() }, { txt: 'Continuar aqui' }]);
   } catch (e) {
     if (id) await sb.from('vistorias').delete().eq('id', id);
     aviso('Não foi possível guardar', `${esc(msg(e))}<br><br>Nada foi perdido: a vistoria continua preenchida neste aparelho. Tente de novo quando a internet estiver boa.`, [{ txt: 'Entendi' }]);
   }
-  b.disabled = false; b.textContent = '💾 Guardar vistoria (PDF assinado)';
+  b.disabled = false; b.textContent = '💾 Guardar vistoria (PDF)';
 }
 $('btnGuardar').onclick = () => guardar(false);
 function infos() {
