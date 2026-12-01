@@ -1,26 +1,29 @@
 // ============================================================
-// ESTOQUE: abas 🛒 Compras (previsto da obra + lista de compras) e 📐 Modelo (1 bloco = 4 aptos)
-// Carrega ANTES do script do estoque.html; usa (só na hora de rodar) materiais, movs, obras, st, editor, perfil, render e registrar de lá
+// COMPRAS: aba 🛒 Lista de compras (previsto da obra pelo modelo de 1 bloco + lista para o fornecedor)
+// Carrega ANTES do script do material.html; usa de lá (só na hora de rodar): st.obra, obras, editor, perfil
+// O modelo de 1 bloco e os movimentos são do Estoque; aqui só são lidos.
 // ============================================================
-let modelo = null, perdaPadrao = 5, listas = [];
-const memC = memoria('tmc_est_');
-const cp = { obra: memC.ler('obraCompra'), sel: {}, listaId: null, nome: '', comPrecos: memC.ler('comPrecos', '1') === '1',
-             cat: 'TODAS', busca: '', soFalta: false, catMod: 'TODAS', buscaMod: '', semPreco: false, prev: null };
+let modelo, materiais = [], movs = [], perdaPadrao = 5, listas = [];      // modelo: undefined = carregando, null = sem acesso
+const memC = memoria('tmc_compras_');
+const cp = { sel: {}, listaId: null, nome: '', comPrecos: memC.ler('comPrecos', '1') === '1', cat: 'TODAS', busca: '', soFalta: false, prev: null, obra: '' };
+const registrarC = texto => sb.from('historico').insert({ modulo: 'material', usuario: perfil.nome, texto }).then(() => {}, () => {});
 
 async function carregarCompras() {
   try {
     let p;
-    [modelo, listas, p] = await Promise.all([
+    [modelo, listas, materiais, movs, p] = await Promise.all([
       todos(() => sb.from('modelo_bloco').select('*').order('ordem')),
       todos(() => sb.from('listas_compra').select('*').order('criado_em', { ascending: false })),
+      todos(() => sb.from('materiais').select('nome,categoria')),
+      todos(() => sb.from('movimentos').select('obra,material,tipo,quantidade,preco').order('id')),
       sb.from('parametros').select('valor').eq('chave', 'perda_padrao').maybeSingle().then(ok)
     ]);
     if (p) perdaPadrao = +p.valor;
-  } catch (e) { modelo = null; }   // banco ainda sem as tabelas novas
+  } catch (e) { modelo = null; }   // sem acesso ao estoque ou banco ainda sem as tabelas
 }
 
 // ----- cálculo: previsto, comprado, usado, saldo, falta e preço de cada material da obra -----
-const obraCompra = () => obras.find(o => o.nome === cp.obra && o.blocos > 0);
+const obraCompra = () => obras.find(o => o.nome === st.obra && o.blocos > 0);
 const previsto = (it, blocos) => Math.ceil(it.quantidade * blocos * (1 + (it.perda ?? perdaPadrao) / 100) - 1e-9);
 function planejamento() {
   const o = obraCompra(); if (!o || !modelo) return [];
@@ -43,23 +46,21 @@ const itensSelecionados = plano => plano.filter(x => cp.sel[x.material] != null)
 const totalItens = itens => itens.reduce((a, x) => a + (x.preco != null ? x.quantidade * x.preco : 0), 0);
 const filtraCat = (l, cat, busca) => l.filter(x => (cat === 'TODAS' || x.cat === cat) && x.material.toLowerCase().includes(busca.toLowerCase()));
 const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...new Set(l.map(x => x.cat))].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
-const SEM_TABELAS = '<div class="card">Rode o <b>banco_de_dados.sql</b> novo no Supabase para usar as compras e o modelo de 1 bloco.</div>';
+const SEM_TABELAS = '<div class="card">Não foi possível abrir a lista de compras. Rode o <b>banco_de_dados.sql</b> novo no Supabase.</div>';
 
 // ----- aba 🛒 Compras -----
 function rC() {
+  if (modelo === undefined) return '<div class="card">Carregando…</div>';
   if (!modelo) return SEM_TABELAS;
-  const com = obras.filter(o => o.blocos > 0);
-  if (!obraCompra()) cp.obra = (com.find(o => o.nome === st.obraFiltro) || com[0])?.nome || '';
   const o = obraCompra();
-  if (!o) return '<div class="card">Cadastre a obra com a quantidade de blocos no <b>Cronograma</b> (aba Obras).</div>';
+  if (cp.obra !== st.obra) { cp.obra = st.obra; cp.sel = {}; cp.listaId = null; cp.nome = ''; }   // trocou de obra: começa outra lista
+  if (!o) return '<div class="card">Cadastre a quantidade de blocos desta obra no <b>Cronograma</b> (aba Obras).</div>';
   const plano = planejamento(), vale = k => plano.reduce((a, x) => a + (x.preco != null ? x[k] * x.preco : 0), 0);
   const semPreco = plano.filter(x => x.preco == null).length;
   const lista = filtraCat(plano, cp.cat, cp.busca).filter(x => !cp.soFalta || x.falta > 0);
-  return `<div class="card"><label class="muted" for="cObra">Obra</label>
-    <select id="cObra">${com.map(x => `<option value="${esc(x.nome)}" ${x.nome === o.nome ? 'selected' : ''}>${esc(x.nome)} (${x.blocos} blocos)</option>`).join('')}</select>
-    <p class="muted">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
+  return `<div class="card"><p class="muted" style="margin:0">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
   <div class="resumo"><div>Previsto da obra<b>${brl(vale('prev'))}</b></div><div>Já comprado<b>${brl(vale('comp'))}</b></div><div>Falta comprar<b>${brl(vale('falta'))}</b></div></div>
-  ${semPreco ? `<p class="muted">⚠️ ${semPreco} materiais ainda sem preço não entram nesses valores. Preencha na aba 📐 Modelo.</p>` : ''}
+  ${semPreco ? `<p class="muted">⚠️ ${semPreco} materiais ainda sem preço não entram nesses valores. Preencha no Estoque, aba 📐 Modelo.</p>` : ''}
   <div class="card"><input id="cBusca" placeholder="🔍 Buscar material" value="${esc(cp.busca)}" autocomplete="off">
     ${chipsCat(plano, cp.cat, 'data-ccat')}
     <div class="cfiltro"><label class="ck"><input type="checkbox" id="cSoFalta" ${cp.soFalta ? 'checked' : ''}> Mostrar só o que falta comprar</label>
@@ -77,14 +78,14 @@ function linhaCompra(x) {
 }
 function rListas() {
   return `<div class="card"><b>Listas guardadas</b>${cp.listaId ? ` <button class="pq editor" id="cNova">+ Nova lista</button>` : ''}
-    <table>${listas.map(l => `<tr><td><b>${esc(l.nome)}</b><div class="muted">${esc(l.obra)} • ${fmtDH(l.criado_em)} • ${l.itens.length} itens${l.com_precos ? ' • ' + brl(l.total) : ''}</div></td>
+    <table>${listas.map(l => `<tr><td><b>${esc(l.nome)}</b><div class="muted">${esc(l.obra)} • ${fmtDH(l.criado_em)} • ${l.itens.length} itens${l.com_precos ? ' • ' + brl(l.total) : ''}</div>${l.comprada_em ? `<div class="comprada">✅ Comprada em ${fmtData(l.comprada_em.slice(0, 10))}${l.fornecedor ? ' • ' + esc(l.fornecedor) : ''} • lançada no estoque</div>` : ''}</td>
       <td class="n"><button class="pq" data-labrir="${l.id}">Abrir</button> <button class="pq" data-lpdf="${l.id}">📄</button> <button class="pq editor" data-ldel="${l.id}" aria-label="Excluir lista">🗑</button></td></tr>`).join('')
       || '<tr><td class="muted">Nenhuma lista guardada ainda.</td></tr>'}</table></div>`;
 }
 // barra fixa com o resumo da seleção
 function atualizaBarra() {
   const itens = itensSelecionados(planejamento()), n = itens.length;
-  $('fabC').hidden = st.tela !== 'c' || !n;
+  $('fabC').hidden = st.aba !== 'compras' || !n;
   $('fabC').querySelector('button').textContent = `🛒 ${n} ${n === 1 ? 'item' : 'itens'} • ${brl(totalItens(itens))} — Ver prévia`;
 }
 
@@ -93,6 +94,9 @@ function abrePrevia(dados) {
   cp.prev = dados;
   $('cNome').value = dados.nome; $('cPrecos').checked = dados.comPrecos; $('cGuardar').hidden = !dados.daSelecao || !editor;
   $('cGuardar').textContent = cp.listaId ? '💾 Atualizar lista' : '💾 Guardar lista';
+  const lista = listas.find(l => l.id === dados.listaId);
+  $('cComprar').hidden = !editor || !!lista?.comprada_em;           // lista já comprada não lança de novo
+  $('cForn').value = lista?.fornecedor || ''; $('cForn').hidden = $('cComprar').hidden;
   abrirJanela($('ovC')); desenhaFolha();   // abre antes, para a folha saber a largura da tela
 }
 function desenhaFolha() {
@@ -122,104 +126,76 @@ async function pdfCompras() {
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • Lista de compras • ' + d.obra, M, 290); doc.text(`Página ${i} de ${n}`, 196, 290, { align: 'right' }); }
   doc.save(nomeArquivo('lista_compras', d.obra, nome));
 }
+// grava a lista da prévia (nova ou atualizando a aberta) e devolve o id
+async function gravaLista(nome) {
+  const d = cp.prev, dados = { obra: d.obra, nome, com_precos: $('cPrecos').checked, itens: d.itens, total: totalItens(d.itens) };
+  if (cp.listaId) { ok(await sb.from('listas_compra').update(dados).eq('id', cp.listaId)); Object.assign(listas.find(l => l.id === cp.listaId), dados); }
+  else { const l = ok(await sb.from('listas_compra').insert({ ...dados, criado_por: perfil.nome }).select().single()); listas.unshift(l); cp.listaId = l.id; }
+  cp.nome = nome; return cp.listaId;
+}
 async function guardarLista() {
   const d = cp.prev, nome = $('cNome').value.trim();
   if (!nome) return toast('Dê um nome para a lista.');
-  const dados = { obra: d.obra, nome, com_precos: $('cPrecos').checked, itens: d.itens, total: totalItens(d.itens) };
   try {
-    if (cp.listaId) { ok(await sb.from('listas_compra').update(dados).eq('id', cp.listaId)); Object.assign(listas.find(l => l.id === cp.listaId), dados); }
-    else { const l = ok(await sb.from('listas_compra').insert({ ...dados, criado_por: perfil.nome }).select().single()); listas.unshift(l); cp.listaId = l.id; }
-    cp.nome = nome; registrar(`Lista de compras guardada: ${nome} (${d.obra}, ${d.itens.length} itens)`);
-    toast('Lista guardada.'); fecharJanela($('ovC')); render();
+    await gravaLista(nome); registrarC(`Lista de compras guardada: ${nome} (${d.obra}, ${d.itens.length} itens)`);
+    toast('Lista guardada.'); fecharJanela($('ovC')); renderC();
   } catch (e) { toast('Não foi possível guardar: ' + msg(e)); }
 }
-
-// ----- aba 📐 Modelo de 1 bloco -----
-function rP() {
-  if (!modelo) return SEM_TABELAS;
-  const cat = {}; materiais.forEach(m => cat[m.nome] = m.categoria);
-  const itens = modelo.map(x => ({ ...x, cat: cat[x.material] || 'OUTROS' }));
-  const semPreco = itens.filter(x => x.preco_ref == null).length;
-  const lista = filtraCat(itens, cp.catMod, cp.buscaMod).filter(x => !cp.semPreco || x.preco_ref == null);
-  const fora = materiais.filter(m => !modelo.some(x => x.material === m.nome));
-  const dis = editor ? '' : 'disabled';
-  return `<div class="card"><b>Modelo de 1 bloco (4 apartamentos)</b>
-    <p class="muted">Quantidade de cada material para 1 bloco. O previsto de cada obra é calculado com estes números. O preço daqui só é usado enquanto o material não tiver compra registrada no estoque.</p>
-    <label class="muted" for="perdaPad">Perda padrão (%)</label><input id="perdaPad" inputmode="decimal" value="${num(perdaPadrao)}" ${dis} style="max-width:120px"></div>
-  <div class="card"><input id="mBusca" placeholder="🔍 Buscar material" value="${esc(cp.buscaMod)}" autocomplete="off">
-    ${chipsCat(itens, cp.catMod, 'data-mcat')}
-    <label class="ck"><input type="checkbox" id="mSemPreco" ${cp.semPreco ? 'checked' : ''}> Mostrar só os sem preço (${semPreco})</label>
-    <div class="cl">${lista.map(x => `<div class="mi"><b>${esc(x.material)}</b> <small class="muted">${esc(x.cat)}</small>${x.preco_ref == null ? ' <small class="fx">sem preço</small>' : ''}
-      <div class="mg"><label>Qtd./bloco<input data-mod="${esc(x.material)}" data-campo="quantidade" value="${num(x.quantidade)}" inputmode="decimal" ${dis}></label>
-      <label>Unid.<input data-mod="${esc(x.material)}" data-campo="unidade" value="${esc(x.unidade)}" ${dis}></label>
-      <label>Preço R$<input data-mod="${esc(x.material)}" data-campo="preco_ref" value="${x.preco_ref != null ? num(x.preco_ref) : ''}" inputmode="decimal" placeholder="—" ${dis}></label>
-      <label>Perda %<input data-mod="${esc(x.material)}" data-campo="perda" value="${x.perda != null ? num(x.perda) : ''}" inputmode="decimal" placeholder="${num(perdaPadrao)}" ${dis}></label>
-      <button class="pq editor" data-mdel="${esc(x.material)}" aria-label="Tirar do modelo">✕</button></div></div>`).join('') || '<p class="muted">Nenhum material.</p>'}</div></div>
-  <div class="card editor"><b>Acrescentar material ao modelo</b>
-    <div class="row"><select id="mNovo"><option value="">— material —</option>${fora.map(m => `<option>${esc(m.nome)}</option>`).join('')}</select>
-    <input id="mNovoQ" inputmode="decimal" placeholder="Qtd./bloco" style="max-width:120px"></div>
-    <button class="btn" id="mAdd">Acrescentar</button></div>`;
-}
-async function salvaCampoModelo(material, campo, valor) {
-  const it = modelo.find(x => x.material === material); let v;
-  if (campo === 'unidade') v = UP(valor.trim()) || 'UN';
-  else { v = valor.trim() === '' ? null : lerNum(valor); if (v != null && (isNaN(v) || v < 0)) return toast('Valor inválido.'); }
-  if (campo === 'quantidade' && !(v > 0)) return toast('A quantidade precisa ser maior que zero.');
-  try { ok(await sb.from('modelo_bloco').update({ [campo]: v }).eq('material', material)); it[campo] = v; registrar(`Modelo: ${material} • ${campo} = ${v ?? 'vazio'}`); }
-  catch (e) { toast('Não foi possível salvar: ' + msg(e)); render(); }
+// Comprado: os itens entram como ENTRADA no estoque da obra e a lista fica marcada (não lança duas vezes)
+async function marcarComprado() {
+  const d = cp.prev, itens = d.itens.filter(x => +x.quantidade > 0), fornecedor = UP($('cForn').value.trim()), nome = $('cNome').value.trim() || d.nome;
+  if (!itens.length) return toast('A lista não tem itens com quantidade.');
+  if (!confirm(`Marcar "${nome}" como COMPRADA?\n\nOs ${itens.length} itens entram como entrada no estoque de ${d.obra}${totalItens(itens) ? `, total ${brl(totalItens(itens))}` : ''}.`)) return;
+  const b = $('cComprar'); b.disabled = true;
+  let id, marcou = false;
+  try {
+    id = d.daSelecao ? await gravaLista(nome) : d.listaId;
+    const agora = new Date().toISOString();
+    ok(await sb.from('listas_compra').update({ comprada_em: agora, comprada_por: perfil.nome, fornecedor }).eq('id', id)); marcou = true;
+    const novos = ok(await sb.from('movimentos').insert(itens.map(x => ({ tipo: 'E', material: x.material, quantidade: +x.quantidade, preco: x.preco ?? 0,
+      fornecedor, nota: '', obra: d.obra, usuario: perfil.nome }))).select());
+    movs.push(...novos);
+    Object.assign(listas.find(l => l.id === id), { comprada_em: agora, comprada_por: perfil.nome, fornecedor });
+    registrarC(`Lista comprada: ${nome} (${d.obra}, ${itens.length} itens${fornecedor ? ', ' + fornecedor : ''}) — lançada no estoque`);
+    cp.sel = {}; cp.listaId = null; cp.nome = '';
+    toast(`✅ ${itens.length} itens lançados no estoque de ${d.obra}.`); fecharJanela($('ovC')); renderC();
+  } catch (e) {
+    if (marcou) await sb.from('listas_compra').update({ comprada_em: null, comprada_por: null }).eq('id', id).then(() => {}, () => {});   // nada foi para o estoque: desfaz a marca
+    toast('Não foi possível lançar no estoque: ' + msg(e));
+  }
+  b.disabled = false;
 }
 
-// ----- eventos das duas abas -----
-const redesenha = () => { const y = scrollY; render(); scrollTo(0, y); };
-$('app').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b || !['c', 'p'].includes(st.tela)) return;
+// ----- eventos -----
+const redesenha = () => { const y = scrollY; renderC(); scrollTo(0, y); };
+$('appC').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.ccat) { cp.cat = d.ccat; redesenha(); }
-  else if (d.mcat) { cp.catMod = d.mcat; redesenha(); }
   else if (b.id === 'cNova' || b.id === 'cZerar') { cp.sel = {}; cp.listaId = null; cp.nome = ''; redesenha(); if (b.id === 'cZerar') toast('Seleção zerada.'); }
   else if (d.labrir) {
-    const l = listas.find(x => x.id == d.labrir); cp.obra = l.obra; cp.listaId = l.id; cp.nome = l.nome; cp.comPrecos = l.com_precos;
-    cp.sel = Object.fromEntries(l.itens.map(x => [x.material, +x.quantidade])); render(); scrollTo(0, 0); toast(`Lista "${l.nome}" aberta.`);
+    const l = listas.find(x => x.id == d.labrir); if (l.obra !== st.obra) { st.obra = l.obra; mem.gravar('obra', st.obra); render(); } cp.obra = l.obra; cp.listaId = l.id; cp.nome = l.nome; cp.comPrecos = l.com_precos;
+    cp.sel = Object.fromEntries(l.itens.map(x => [x.material, +x.quantidade])); renderC(); scrollTo(0, 0); toast(`Lista "${l.nome}" aberta.`);
   }
-  else if (d.lpdf) { const l = listas.find(x => x.id == d.lpdf); abrePrevia({ obra: l.obra, nome: l.nome, comPrecos: l.com_precos, itens: l.itens, daSelecao: false }); }
+  else if (d.lpdf) { const l = listas.find(x => x.id == d.lpdf); abrePrevia({ obra: l.obra, nome: l.nome, comPrecos: l.com_precos, itens: l.itens, daSelecao: false, listaId: l.id }); }
   else if (d.ldel) {
     const l = listas.find(x => x.id == d.ldel); if (!confirm(`Excluir a lista "${l.nome}"?`)) return;
     try { ok(await sb.from('listas_compra').delete().eq('id', l.id)); listas = listas.filter(x => x.id !== l.id); if (cp.listaId === l.id) cp.listaId = null; redesenha(); }
     catch (err) { toast('Não foi possível excluir: ' + msg(err)); }
   }
-  else if (d.mdel) {
-    if (!confirm(`Tirar "${d.mdel}" do modelo de 1 bloco?`)) return;
-    try { ok(await sb.from('modelo_bloco').delete().eq('material', d.mdel)); modelo = modelo.filter(x => x.material !== d.mdel); redesenha(); }
-    catch (err) { toast('Não foi possível tirar: ' + msg(err)); }
-  }
-  else if (b.id === 'mAdd') {
-    const material = $('mNovo').value, q = lerNum($('mNovoQ').value);
-    if (!material || !(q > 0)) return toast('Escolha o material e a quantidade por bloco.');
-    try { modelo.push(ok(await sb.from('modelo_bloco').insert({ material, quantidade: q, unidade: 'UN', ordem: modelo.length + 1 }).select().single())); redesenha(); toast('Material acrescentado ao modelo.'); }
-    catch (err) { toast('Não foi possível acrescentar: ' + msg(err)); }
-  }
 });
-$('app').addEventListener('change', async e => {
-  const t = e.target; if (!['c', 'p'].includes(st.tela)) return;
-  if (t.id === 'cObra') { cp.obra = t.value; memC.gravar('obraCompra', cp.obra); cp.sel = {}; cp.listaId = null; render(); }
-  else if (t.id === 'cSoFalta') { cp.soFalta = t.checked; redesenha(); }
-  else if (t.id === 'mSemPreco') { cp.semPreco = t.checked; redesenha(); }
+$('appC').addEventListener('change', async e => {
+  const t = e.target; 
+  if (t.id === 'cSoFalta') { cp.soFalta = t.checked; redesenha(); }
   else if (t.dataset.sel) {
     const x = planejamento().find(p => p.material === t.dataset.sel);
     if (t.checked) cp.sel[x.material] = x.falta; else delete cp.sel[x.material];
     redesenha();
   }
-  else if (t.dataset.mod) salvaCampoModelo(t.dataset.mod, t.dataset.campo, t.value);
-  else if (t.id === 'perdaPad') {
-    const v = lerNum(t.value); if (isNaN(v) || v < 0) return toast('Perda inválida.');
-    try { ok(await sb.from('parametros').upsert({ chave: 'perda_padrao', valor: v })); perdaPadrao = v; registrar(`Perda padrão: ${v}%`); toast('Perda padrão salva.'); redesenha(); }
-    catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
-  }
 });
-$('app').addEventListener('input', e => {
-  const t = e.target; if (!['c', 'p'].includes(st.tela)) return;
+$('appC').addEventListener('input', e => {
+  const t = e.target; 
   if (t.id === 'cBusca') { cp.busca = t.value; $('cLista').innerHTML = filtraCat(planejamento(), cp.cat, cp.busca).filter(x => !cp.soFalta || x.falta > 0).map(linhaCompra).join('') || '<p class="muted">Nenhum material.</p>'; }
-  else if (t.id === 'mBusca') { cp.buscaMod = t.value; clearTimeout(t._t); t._t = setTimeout(() => { redesenha(); const b = $('mBusca'); b.focus(); b.setSelectionRange(99, 99); }, 350); }
   else if (t.dataset.qtd) {
     const q = lerNum(t.value) || 0, x = planejamento().find(p => p.material === t.dataset.qtd);
     cp.sel[x.material] = q;
@@ -230,15 +206,18 @@ $('app').addEventListener('input', e => {
 $('fabC').querySelector('button').onclick = () => {
   const itens = itensSelecionados(planejamento()).filter(x => x.quantidade > 0);
   if (!itens.length) return toast('Coloque a quantidade dos itens selecionados.');
-  abrePrevia({ obra: cp.obra, nome: cp.nome || `Lista de compras ${new Date().toLocaleDateString('pt-BR')}`, comPrecos: cp.comPrecos, itens, daSelecao: true });
+  abrePrevia({ obra: st.obra, nome: cp.nome || `Lista de compras ${new Date().toLocaleDateString('pt-BR')}`, comPrecos: cp.comPrecos, itens, daSelecao: true, listaId: cp.listaId });
 };
 $('cPrecos').onchange = () => { cp.comPrecos = $('cPrecos').checked; memC.gravar('comPrecos', cp.comPrecos ? '1' : '0'); desenhaFolha(); };
 $('cNome').oninput = () => desenhaFolha();
 $('cFechar').onclick = () => fecharJanela($('ovC'));
 $('cGuardar').onclick = guardarLista;
+$('cComprar').onclick = marcarComprado;
 $('cBaixar').onclick = async () => {
   const b = $('cBaixar'); b.disabled = true; b.textContent = 'Gerando…';
   try { await pdfCompras(); } catch (e) { toast('Não foi possível gerar o PDF: ' + msg(e)); }
   b.disabled = false; b.textContent = '⬇ Baixar PDF';
 };
 addEventListener('resize', () => { if (!$('ovC').hidden) encaixarFolha($('scaleBoxC'), $('scalerC'), 794); });
+
+function renderC() { $('appC').innerHTML = rC(); atualizaBarra(); }

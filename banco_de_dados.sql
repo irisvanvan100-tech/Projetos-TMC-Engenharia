@@ -235,6 +235,10 @@ create table if not exists listas_compra (
   itens jsonb not null default '[]',          -- [{"material": "LAJE", "unidade": "M²", "quantidade": 20, "preco": 85}, ...]
   total numeric(14,2) not null default 0
 );
+-- lista marcada como comprada: os itens entram como entrada no estoque da obra (uma vez só)
+alter table listas_compra add column if not exists comprada_em timestamptz;
+alter table listas_compra add column if not exists comprada_por text;
+alter table listas_compra add column if not exists fornecedor text not null default '';
 create index if not exists listas_compra_idx on listas_compra (criado_em desc);
 
 -- "Apelidos" aprendidos na lista de materiais: o que foi digitado -> material do cadastro
@@ -405,7 +409,7 @@ do $$ declare
     "obras": "prestacao", "categorias": "prestacao", "lancamentos": "prestacao", "caixa": "prestacao", "comprovantes": "prestacao",
     "crono_obras": "cronograma", "crono_status": "cronograma", "crono_pesos": "cronograma",
     "materiais": "estoque", "movimentos": "estoque", "material_apelidos": "estoque",
-    "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "estoque",
+    "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "material",
     "material_precos": "material", "material_entregas": "material",
     "ff_contratos": "fisico", "ff_medicoes": "fisico",
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos"}';
@@ -433,6 +437,12 @@ create policy "estoque ve obras" on crono_obras for select to authenticated usin
 create policy "fisico ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('fisico')));      -- físico-financeiro usa o andamento
 create policy "fisico ve andamento" on crono_status for select to authenticated using ((select pode_ver_modulo('fisico')));
 create policy "fisico ve pesos" on crono_pesos for select to authenticated using ((select pode_ver_modulo('fisico')));
+-- página Compras (coluna "material" do perfil): lista de compras usa o modelo, os materiais e as entradas do Estoque
+create policy "compras ve modelo" on modelo_bloco for select to authenticated using ((select pode_ver_modulo('material')));
+create policy "compras ve parametros" on parametros for select to authenticated using ((select pode_ver_modulo('material')));
+create policy "compras ve materiais" on materiais for select to authenticated using ((select pode_ver_modulo('material')));
+create policy "compras ve movimentos" on movimentos for select to authenticated using ((select pode_ver_modulo('material')));
+create policy "compras lanca entradas" on movimentos for insert to authenticated with check (tipo = 'E' and (select pode_editar_modulo('material')));
 create policy "material ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('material')));    -- obra da entrega de material
 create policy "entrega ve vistorias" on vistorias for select to authenticated using ((select pode_ver_modulo('entrega')));    -- nome do cliente, data e PDF
 
