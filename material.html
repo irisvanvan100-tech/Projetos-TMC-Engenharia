@@ -291,7 +291,7 @@ function desenhaMats() {
     if (!precos.some(p => p.material === st.material)) st.material = precos[0]?.material || '';
     $('mats').innerHTML = precos.map(p => `<button type="button" data-m="${esc(p.material)}" aria-pressed="${p.material === st.material}"><b>${esc(p.material)}</b><small>${brl(p.preco)} / carrada</small></button>`).join('');
   }
-  $('precoBox').hidden = !ehOutros(); $('secPrecos').hidden = ehOutros(); $('secTotais').hidden = !ehOutros();
+  $('precoBox').hidden = !ehOutros(); $('secPrecos').hidden = ehOutros(); $('secTotais').hidden = false;
 }
 // escolheu cimento, gesso…: sugere a unidade e o último preço pago (para conferir com o fornecedor)
 function escolheOutro(m) {
@@ -358,7 +358,7 @@ function render() {
   $('precos').innerHTML = precos.map(p => `<span>${esc(p.material)}</span>${editor ? `<input inputmode="decimal" data-preco="${esc(p.material)}" value="${num(p.preco)}" aria-label="Preço de ${esc(p.material)}">` : `<b>${brl(p.preco)}</b>`}`).join('');
   const sel = selecionadas();
   $('gerar').disabled = !sel.length;
-  mostraAba(); if (ehOutros()) desenhaTotais();
+  mostraAba(); desenhaTotais();
   $('gerar').textContent = sel.length ? `📄 Gerar PDF para pagamento • ${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'} • ${brl(somaValor(sel))}` : '📄 Marque as entregas a pagar para gerar o PDF';
 }
 // Outros fornecedores: total pago na obra por material e quanto dá por bloco (base para o modelo de 1 bloco)
@@ -456,7 +456,7 @@ $('baixar').onclick = async () => {
 };
 $('pagar').onclick = () => {
   const sel = selecionadas();
-  $('pagarTxt').innerHTML = `Marcar <b>${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'}</b> de ${esc(st.obra)} como pagas, no total de <b>${brl(somaValor(sel))}</b>?<br><br>Use depois que o fornecedor confirmou e você fez o pagamento.${sel.some(x => unid(x) !== 'carrada') ? '<br><br>📦 Cimento, gesso e os outros itens entram também no <b>estoque da obra</b>.' : ''}`;
+  $('pagarTxt').innerHTML = `Marcar <b>${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'}</b> de ${esc(st.obra)} como pagas, no total de <b>${brl(somaValor(sel))}</b>?<br><br>Use depois que o fornecedor confirmou e você fez o pagamento.<br><br>📦 Os materiais entram também no <b>estoque da obra</b>.`;
   abrirJanela($('ovPagar'));
 };
 $('pagarNao').onclick = () => fecharJanela($('ovPagar'));
@@ -465,7 +465,7 @@ $('pagarSim').onclick = async () => {
   try {
     ok(await sb.from('material_entregas').update({ pago_em: agora, pago_por: perfil.nome }).in('id', sel.map(x => x.id)));
     sel.forEach(x => { x.pago_em = agora; x.pago_por = perfil.nome; st.sel.delete(x.id); });
-    fecharJanela($('ovPagar')); fecharJanela($('ov')); render(); toast(`${sel.length} ${sel.length === 1 ? 'entrega marcada' : 'entregas marcadas'} como paga${sel.some(x => unid(x) !== 'carrada') ? ' e lançadas no estoque' : ''}.`);
+    fecharJanela($('ovPagar')); fecharJanela($('ov')); render(); toast(`${sel.length} ${sel.length === 1 ? 'entrega marcada' : 'entregas marcadas'} como paga e lançada${sel.length === 1 ? '' : 's'} no estoque.`);
   } catch (e) { toast('Não foi possível marcar: ' + msg(e)); }
   b.disabled = false;
 };

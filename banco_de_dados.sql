@@ -274,13 +274,13 @@ create table if not exists material_entregas (
 alter table material_entregas add column if not exists unidade text not null default 'carrada';
 create index if not exists material_entregas_idx on material_entregas (obra, criado_em desc);
 
--- Compras › Outros fornecedores (cimento, gesso, telha…): ao marcar a entrega como PAGA, ela entra como
--- entrada no estoque da obra (vai somando). Feito aqui no banco para não ter como ficar paga sem ir para o estoque.
--- Carradas (areia, brita…) não entram.
+-- Compras: ao marcar uma entrega como PAGA, ela entra como entrada no estoque da obra (vai somando).
+-- Vale para tudo: carradas (areia, brita, arisco…) e outros fornecedores (cimento, gesso, telha…).
+-- Feito aqui no banco para não ter como ficar paga sem ir para o estoque, nem entrar duas vezes.
 create or replace function entrega_paga_no_estoque() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if new.pago_em is not null and old.pago_em is null and new.unidade <> 'carrada' then
+  if new.pago_em is not null and old.pago_em is null then
     insert into materiais (nome, categoria) values (new.material, 'COMPRAS') on conflict (nome) do nothing;
     insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario)
     values ('E', new.material, new.quantidade, new.preco, new.fornecedor, 'Compras: entrega nº ' || new.id, new.obra, coalesce(new.pago_por, 'Compras'));
