@@ -60,7 +60,7 @@ function rC() {
   const lista = filtraCat(plano, cp.cat, cp.busca).filter(x => !cp.soFalta || x.falta > 0);
   return `<div class="card"><p class="muted" style="margin:0">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
   <div class="resumo"><div>Previsto da obra<b>${brl(vale('prev'))}</b></div><div>Já comprado<b>${brl(vale('comp'))}</b></div><div>Falta comprar<b>${brl(vale('falta'))}</b></div></div>
-  ${semPreco ? `<p class="muted">⚠️ ${semPreco} materiais ainda sem preço não entram nesses valores. Preencha no Estoque, aba 📐 Modelo.</p>` : ''}
+  ${semPreco ? `<p class="muted">⚠️ ${semPreco} materiais ainda sem preço não entram nesses valores. Preencha no Estoque, aba 📐 Modelo. <button class="pq" id="cSemPreco" type="button">📄 PDF dos ${semPreco} sem preço</button></p>` : ''}
   <div class="card"><input id="cBusca" placeholder="🔍 Buscar material" value="${esc(cp.busca)}" autocomplete="off">
     ${chipsCat(plano, cp.cat, 'data-ccat')}
     <div class="cfiltro"><label class="ck"><input type="checkbox" id="cSoFalta" ${cp.soFalta ? 'checked' : ''}> Mostrar só o que falta comprar</label>
@@ -133,6 +133,29 @@ async function gravaLista(nome) {
   else { const l = ok(await sb.from('listas_compra').insert({ ...dados, criado_por: perfil.nome }).select().single()); listas.unshift(l); cp.listaId = l.id; }
   cp.nome = nome; return cp.listaId;
 }
+// PDF com os materiais do modelo que ainda não têm preço (nem compra registrada), por categoria, para cotar
+async function pdfSemPreco() {
+  const o = obraCompra(), l = planejamento().filter(x => x.preco == null).sort((a, b) => a.cat.localeCompare(b.cat) || a.material.localeCompare(b.material));
+  if (!l.length) return toast('Todos os materiais já têm preço.');
+  const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), OLIVA = [122, 139, 111], M = 14;
+  try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('MATERIAIS SEM PREÇO', 54, 18);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(90);
+  doc.text('Modelo de 1 bloco (4 apartamentos): itens ainda sem preço cadastrado', 54, 24); doc.setTextColor(20);
+  doc.text(`Obra: ${o.nome} (${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'})   •   Data: ${new Date().toLocaleDateString('pt-BR')}   •   Itens: ${l.length}`, M, 38);
+  const porCat = {}; l.forEach(x => (porCat[x.cat] ??= []).push(x));
+  const body = []; let n = 0;
+  Object.entries(porCat).forEach(([c, itens]) => {
+    body.push([{ content: `${c} (${itens.length})`, colSpan: 6, styles: { fillColor: [239, 232, 220], fontStyle: 'bold' } }]);
+    itens.forEach(x => body.push([++n, x.material, x.unidade, num(x.quantidade), num(x.prev), '']));
+  });
+  doc.autoTable({ startY: 42, margin: { left: M, right: M, bottom: 16 }, head: [['Nº', 'Material', 'Unid.', 'Qtd./bloco', 'Previsto na obra', 'Preço un. (preencher)']], body,
+    styles: { fontSize: 8.5, cellPadding: 1.6 }, headStyles: { fillColor: OLIVA },
+    columnStyles: { 0: { cellWidth: 9 }, 2: { cellWidth: 14 }, 3: { halign: 'right', cellWidth: 20 }, 4: { halign: 'right', cellWidth: 26 }, 5: { cellWidth: 34 } } });
+  const pags = doc.getNumberOfPages();
+  for (let i = 1; i <= pags; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • Materiais sem preço • ' + o.nome, M, 290); doc.text(`Página ${i} de ${pags}`, 196, 290, { align: 'right' }); }
+  doc.save(nomeArquivo('materiais_sem_preco', o.nome, new Date().toISOString().slice(0, 10)));
+}
 async function guardarLista() {
   const d = cp.prev, nome = $('cNome').value.trim();
   if (!nome) return toast('Dê um nome para a lista.');
@@ -172,6 +195,11 @@ $('appC').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.ccat) { cp.cat = d.ccat; redesenha(); }
+  else if (b.id === 'cSemPreco') {
+    b.disabled = true; b.textContent = 'Gerando…';
+    try { await pdfSemPreco(); } catch (err) { toast('Não foi possível gerar o PDF: ' + msg(err)); }
+    renderC();
+  }
   else if (b.id === 'cNova' || b.id === 'cZerar') { cp.sel = {}; cp.listaId = null; cp.nome = ''; redesenha(); if (b.id === 'cZerar') toast('Seleção zerada.'); }
   else if (d.labrir) {
     const l = listas.find(x => x.id == d.labrir); if (l.obra !== st.obra) { st.obra = l.obra; mem.gravar('obra', st.obra); render(); } cp.obra = l.obra; cp.listaId = l.id; cp.nome = l.nome; cp.comPrecos = l.com_precos;
