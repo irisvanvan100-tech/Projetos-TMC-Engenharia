@@ -50,14 +50,6 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .kpi b{display:block;font-size:22px;color:var(--olivaesc)}
 .kpi i{font-style:normal;font-size:12px;color:var(--suave)}
 .kpi.alerta b{color:var(--alerta)}
-.kpi.ff{grid-column:span 2}
-.kpi .dupla{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:2px}
-.kpi .dupla i{display:block}
-.kpi b.fin{color:#9a7442}
-.kpi .bar.fin span{background:#c9a16f}
-.selo{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:600;border-radius:8px;padding:5px 10px}
-.selo.mal{background:#f8e1de;color:var(--alerta)}
-.selo.bem{background:#e3f0e1;color:#3f7d3a}
 .anel.fin{background:conic-gradient(#c9a16f calc(var(--p)*1%),#e6e0d4 0);margin-left:-4px}
 .kpi .bar{height:5px;background:var(--olivaclaro);border-radius:4px;margin-top:6px;overflow:hidden}
 .kpi .bar span{display:block;height:100%;background:var(--oliva);transition:width .4s}
@@ -78,7 +70,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .nivel{font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;background:#f3efe6;border:1px solid var(--borda);color:var(--suave);white-space:nowrap}
 .esperando{color:#b9b3a6!important}
 @media (max-width:900px){.etapas{grid-template-columns:1fr 1fr}}
-@media (max-width:520px){.etapas{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi.ff{grid-column:1/-1}}
+@media (max-width:520px){.etapas{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
 @media (prefers-reduced-motion:reduce){.card,.kpi .bar span{transition:none}}
 </style>
 </head>
@@ -265,11 +257,7 @@ function desenha() {
     return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}">${p != null ? `<span class="anel" style="--p:${p.toFixed(0)}" title="Obra executada"><span class="num">${p.toFixed(0)}%</span></span>` : ''}${f?.total ? `<span class="anel fin" style="--p:${f.fin.toFixed(0)}" title="Dinheiro pago"><span class="num">${f.fin.toFixed(0)}%</span></span>` : ''}<span><b>${esc(x.nome)}</b><small>${x.blocos ? `${x.blocos} blocos • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small></span></button>`; }).join('');
   $('obras').hidden = !obras.length; $('kpis').classList.toggle('semobra', !obras.length);
   const k = [];
-  if (pode('fisico') && o && n.fisico?.total) { const f = n.fisico;
-    k.push(`<div class="kpi ff"><small>Físico × Financeiro da obra</small><div class="dupla"><div><i>Obra executada</i><b class="num">${pct(f.fis)}%</b><div class="bar"><span style="width:${Math.min(f.fis, 100)}%"></span></div></div>
-      <div><i>Dinheiro pago</i><b class="num fin">${pct(f.fin)}%</b><div class="bar fin"><span style="width:${Math.min(f.fin, 100)}%"></span></div></div></div>
-      <span class="selo ${f.frente ? 'bem' : 'mal'}">${f.frente ? `✅ Obra ${pct(f.fis - f.fin)} pontos na frente do pagamento` : `⚠️ Pagamento ${pct(f.fin - f.fis)} pontos na frente da obra`}</span></div>`); }
-  else if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%"></span></div></div>`);
+  if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%"></span></div></div>`);
   if (pode('material') && o) k.push(n.material ? kpi('Material a pagar', reais(n.material.v), `${n.material.n} ${n.material.n === 1 ? 'entrega' : 'entregas'}`, n.material.v > 0) : kpi('Material a pagar', '…'));
   if (pode('retrabalhos') && o) k.push(n.retrabalhos ? kpi('Pendências de retrabalho', n.retrabalhos.n, `${n.retrabalhos.inc} a completar`, n.retrabalhos.n > 0) : kpi('Pendências de retrabalho', '…'));
   if (pode('folha')) k.push(n.folha === undefined ? kpi('Folha da quinzena', '…') : n.folha ? kpi('Folha da quinzena', reais(n.folha.total), `${n.folha.func} funcionários • ${esc(n.folha.q.obra)}`) : kpi('Folha da quinzena', '—', 'nenhuma quinzena'));
