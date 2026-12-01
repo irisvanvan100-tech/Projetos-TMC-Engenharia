@@ -270,6 +270,8 @@ create table if not exists material_entregas (
   pago_em timestamptz,
   pago_por text
 );
+-- unidade do preço: 'carrada' (areia, brita…) ou saco, milheiro, m², lata… (cimento, gesso, telha, tijolo, cerâmica, tinta)
+alter table material_entregas add column if not exists unidade text not null default 'carrada';
 create index if not exists material_entregas_idx on material_entregas (obra, criado_em desc);
 insert into material_precos (material, preco, ordem) select * from (values
   ('AREIA GROSSA', 1000, 1), ('ARISCO', 600, 2), ('BRITA 1/2', 1350, 3), ('BRITA 5/8', 1250, 4), ('PEDRA', 1100, 5), ('ATERRO', 300, 6)
