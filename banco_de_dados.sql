@@ -273,6 +273,23 @@ create table if not exists material_entregas (
 -- unidade do preço: 'carrada' (areia, brita…) ou saco, milheiro, m², lata… (cimento, gesso, telha, tijolo, cerâmica, tinta)
 alter table material_entregas add column if not exists unidade text not null default 'carrada';
 create index if not exists material_entregas_idx on material_entregas (obra, criado_em desc);
+
+-- Compras › Outros fornecedores (cimento, gesso, telha…): ao marcar a entrega como PAGA, ela entra como
+-- entrada no estoque da obra (vai somando). Feito aqui no banco para não ter como ficar paga sem ir para o estoque.
+-- Carradas (areia, brita…) não entram.
+create or replace function entrega_paga_no_estoque() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.pago_em is not null and old.pago_em is null and new.unidade <> 'carrada' then
+    insert into materiais (nome, categoria) values (new.material, 'COMPRAS') on conflict (nome) do nothing;
+    insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario)
+    values ('E', new.material, new.quantidade, new.preco, new.fornecedor, 'Compras: entrega nº ' || new.id, new.obra, coalesce(new.pago_por, 'Compras'));
+  end if;
+  return new;
+end $$;
+drop trigger if exists entrega_paga_no_estoque on material_entregas;
+create trigger entrega_paga_no_estoque after update of pago_em on material_entregas
+  for each row execute function entrega_paga_no_estoque();
 insert into material_precos (material, preco, ordem) select * from (values
   ('AREIA GROSSA', 1000, 1), ('ARISCO', 600, 2), ('BRITA 1/2', 1350, 3), ('BRITA 5/8', 1250, 4), ('PEDRA', 1100, 5), ('ATERRO', 300, 6)
 ) v where not exists (select 1 from material_precos)

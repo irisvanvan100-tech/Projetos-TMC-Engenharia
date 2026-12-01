@@ -75,6 +75,8 @@ textarea{min-height:56px;resize:vertical}
 .abas button[aria-pressed="true"]{background:var(--oliva);color:#fff;font-weight:600}
 .tela{display:flex;flex-direction:column;gap:12px}
 @media (max-width:480px){.abas button{font-size:12.5px;padding:8px 3px}}
+.tot{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;align-items:baseline}
+.tot span{font-weight:600}.tot b{text-align:right;font-variant-numeric:tabular-nums}.tot small{color:#6b7163;text-align:right}
 .preco{display:grid;grid-template-columns:1.3fr 1fr;gap:0 10px}
 /* lista de compras (veio do Estoque) */
 .muted{color:#777;font-size:12px}
@@ -200,6 +202,11 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
     <div id="lista"></div>
   </section>
 
+  <section class="card" id="secTotais" hidden>
+    <h2 id="tituloTot">Comprado nesta obra</h2>
+    <div id="totais"></div>
+    <p class="nota">Soma das entregas <b>pagas</b>. Cada entrega paga também entra no <b>estoque da obra</b>. Com o tempo, vira a base para saber quanto um bloco (4 apartamentos) gasta.</p>
+  </section>
   <section class="card" id="secPrecos">
     <h2>Tabela de preços (por carrada)</h2>
     <div class="precos" id="precos"></div>
@@ -284,7 +291,7 @@ function desenhaMats() {
     if (!precos.some(p => p.material === st.material)) st.material = precos[0]?.material || '';
     $('mats').innerHTML = precos.map(p => `<button type="button" data-m="${esc(p.material)}" aria-pressed="${p.material === st.material}"><b>${esc(p.material)}</b><small>${brl(p.preco)} / carrada</small></button>`).join('');
   }
-  $('precoBox').hidden = !ehOutros(); $('secPrecos').hidden = ehOutros();
+  $('precoBox').hidden = !ehOutros(); $('secPrecos').hidden = ehOutros(); $('secTotais').hidden = !ehOutros();
 }
 // escolheu cimento, gesso…: sugere a unidade e o último preço pago (para conferir com o fornecedor)
 function escolheOutro(m) {
@@ -351,8 +358,17 @@ function render() {
   $('precos').innerHTML = precos.map(p => `<span>${esc(p.material)}</span>${editor ? `<input inputmode="decimal" data-preco="${esc(p.material)}" value="${num(p.preco)}" aria-label="Preço de ${esc(p.material)}">` : `<b>${brl(p.preco)}</b>`}`).join('');
   const sel = selecionadas();
   $('gerar').disabled = !sel.length;
-  mostraAba();
+  mostraAba(); if (ehOutros()) desenhaTotais();
   $('gerar').textContent = sel.length ? `📄 Gerar PDF para pagamento • ${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'} • ${brl(somaValor(sel))}` : '📄 Marque as entregas a pagar para gerar o PDF';
+}
+// Outros fornecedores: total pago na obra por material e quanto dá por bloco (base para o modelo de 1 bloco)
+function desenhaTotais() {
+  const o = obras.find(x => x.nome === st.obra), tot = {};
+  daObra().filter(x => x.pago_em).forEach(x => { const k = x.material + '|' + unid(x); const r = (tot[k] ??= { m: x.material, un: unid(x), q: 0, v: 0 }); r.q += x.quantidade; r.v += valor(x); });
+  const l = Object.values(tot).sort((a, b) => a.m.localeCompare(b.m));
+  $('tituloTot').textContent = `Comprado em ${st.obra || '—'}`;
+  $('totais').innerHTML = l.length ? `<div class="tot">${l.map(r => `<span>${esc(r.m)}</span><b>${num(r.q)} ${esc(r.un)}</b><small>${o?.blocos ? `${num(r.q / o.blocos)} por bloco` : brl(r.v)}</small>`).join('')}</div>
+    ${o?.blocos ? `<p class="nota">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} nesta obra (${o.blocos * 4} apartamentos).</p>` : ''}` : '<p class="vazio">Nenhuma entrega paga ainda.</p>';
 }
 // ===== ABAS: 🚚 Chegada de material | 🛒 Lista de compras =====
 function mostraAba() {
@@ -440,7 +456,7 @@ $('baixar').onclick = async () => {
 };
 $('pagar').onclick = () => {
   const sel = selecionadas();
-  $('pagarTxt').innerHTML = `Marcar <b>${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'}</b> de ${esc(st.obra)} como pagas, no total de <b>${brl(somaValor(sel))}</b>?<br><br>Use depois que o fornecedor confirmou e você fez o pagamento.`;
+  $('pagarTxt').innerHTML = `Marcar <b>${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'}</b> de ${esc(st.obra)} como pagas, no total de <b>${brl(somaValor(sel))}</b>?<br><br>Use depois que o fornecedor confirmou e você fez o pagamento.${sel.some(x => unid(x) !== 'carrada') ? '<br><br>📦 Cimento, gesso e os outros itens entram também no <b>estoque da obra</b>.' : ''}`;
   abrirJanela($('ovPagar'));
 };
 $('pagarNao').onclick = () => fecharJanela($('ovPagar'));
@@ -449,7 +465,7 @@ $('pagarSim').onclick = async () => {
   try {
     ok(await sb.from('material_entregas').update({ pago_em: agora, pago_por: perfil.nome }).in('id', sel.map(x => x.id)));
     sel.forEach(x => { x.pago_em = agora; x.pago_por = perfil.nome; st.sel.delete(x.id); });
-    fecharJanela($('ovPagar')); fecharJanela($('ov')); render(); toast(`${sel.length} ${sel.length === 1 ? 'entrega marcada' : 'entregas marcadas'} como paga.`);
+    fecharJanela($('ovPagar')); fecharJanela($('ov')); render(); toast(`${sel.length} ${sel.length === 1 ? 'entrega marcada' : 'entregas marcadas'} como paga${sel.some(x => unid(x) !== 'carrada') ? ' e lançadas no estoque' : ''}.`);
   } catch (e) { toast('Não foi possível marcar: ' + msg(e)); }
   b.disabled = false;
 };
