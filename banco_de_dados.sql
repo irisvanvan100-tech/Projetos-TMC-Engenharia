@@ -659,7 +659,8 @@ insert into materiais (categoria, nome) select * from (values
 ) v where not exists (select 1 from materiais)
 on conflict (nome) do nothing;
 
-insert into crono_pesos (setor, peso) select g, 7.69 from generate_series(0, 12) g on conflict do nothing;
+-- pesos iguais aos da planilha: média de 11 setores (Estrutura Superior e Extras com peso 0)
+insert into crono_pesos (setor, peso) select g, case when g in (3, 12) then 0 else 9.09 end from generate_series(0, 12) g on conflict do nothing;
 
 -- Materiais do modelo que bancos antigos ainda não tinham (só junto com a primeira carga do modelo)
 insert into materiais (categoria, nome) select * from (values
