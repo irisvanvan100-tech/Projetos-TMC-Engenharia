@@ -50,6 +50,15 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .kpi b{display:block;font-size:22px;color:var(--olivaesc)}
 .kpi i{font-style:normal;font-size:12px;color:var(--suave)}
 .kpi.alerta b{color:var(--alerta)}
+.kpi.ff{grid-column:span 2}
+.kpi .dupla{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:2px}
+.kpi .dupla i{display:block}
+.kpi b.fin{color:#9a7442}
+.kpi .bar.fin span{background:#c9a16f}
+.selo{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:600;border-radius:8px;padding:5px 10px}
+.selo.mal{background:#f8e1de;color:var(--alerta)}
+.selo.bem{background:#e3f0e1;color:#3f7d3a}
+.anel.fin{background:conic-gradient(#c9a16f calc(var(--p)*1%),#e6e0d4 0);margin-left:-4px}
 .kpi .bar{height:5px;background:var(--olivaclaro);border-radius:4px;margin-top:6px;overflow:hidden}
 .kpi .bar span{display:block;height:100%;background:var(--oliva);transition:width .4s}
 .cont{display:flex;align-items:center;gap:12px;background:var(--olivaclaro);border:1px solid #cfd8c6;border-radius:12px;padding:12px 14px;margin:14px 0 4px}
@@ -69,7 +78,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .nivel{font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;background:#f3efe6;border:1px solid var(--borda);color:var(--suave);white-space:nowrap}
 .esperando{color:#b9b3a6!important}
 @media (max-width:900px){.etapas{grid-template-columns:1fr 1fr}}
-@media (max-width:520px){.etapas{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.etapas{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi.ff{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){.card,.kpi .bar span{transition:none}}
 </style>
 </head>
@@ -112,6 +121,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <script src="config.js"></script>
 <script src="comum.js"></script>
 <script src="setores.js"></script>
+<script src="fisico.js"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -147,10 +157,11 @@ const IC = {
   retrabalhos: '<path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-7.5 7.5a2.1 2.1 0 0 1-3-3L18 10l1.7-1.3a4 4 0 0 0-5-5L16 5z"/><path d="M3 21l6-6"/>',
   entrega: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
   material: '<path d="M2 16V6h11v10M13 9h5l4 4v3h-9"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  fisico: '<path d="M12 3v18M5 21h14M4 7h16M4 7l-2 6a3 3 0 0 0 6 0zM20 7l-2 6a3 3 0 0 0 6 0z"/>',
   prestacao: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>'
 };
 const svg = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
-const ETAPAS = { Planejar: ['cronograma', 'estoque', 'material'], Executar: ['folha', 'retrabalhos'], Entregar: ['vistoria', 'entrega'], Financeiro: ['prestacao'] };
+const ETAPAS = { Planejar: ['cronograma', 'estoque', 'material'], Executar: ['folha', 'retrabalhos'], Entregar: ['vistoria', 'entrega'], Financeiro: ['fisico', 'prestacao'] };
 const mem = memoria('tmc_inicio_');
 const reais = n => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
 const pct = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -162,6 +173,13 @@ const pode = m => mods.includes(m);
 
 // Cada leitura só acontece se o usuário tem acesso ao módulo (e uma falha não derruba as outras)
 const LEITURAS = {
+  // físico-financeiro: contratos e medições (o andamento vem da leitura do Cronograma, ou é lido aqui se o usuário não tem o Cronograma)
+  async fisico() {
+    const [ct, md] = await Promise.all([todos(() => sb.from('ff_contratos').select('obra,valor_unidade,pesos')), todos(() => sb.from('ff_medicoes').select('obra,etapa,valor'))]);
+    const r = { ct, md };
+    if (!pode('cronograma')) [r.st, r.ps] = await Promise.all([todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')), todos(() => sb.from('crono_pesos').select('*'))]);
+    return r;
+  },
   async cronograma() {
     const [st, ps] = await Promise.all([todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')), todos(() => sb.from('crono_pesos').select('*'))]);
     return { st, ps };
@@ -213,14 +231,25 @@ function numeros() {
   if (D.entrega) { const l = D.entrega.filter(x => mesma(x.obra, o)); r.entrega = { n: l.length, ult: l[0]?.data_entrega }; }
   if (D.folha !== undefined) r.folha = D.folha;
   if (D.prestacao) r.prestacao = D.prestacao;
+  const f = ffDe(o); if (f !== undefined) r.fisico = f;
   return r;
+}
+// físico-financeiro de uma obra (undefined = carregando; null = sem obra com blocos)
+function ffDe(nome) {
+  const c = pode('cronograma') ? D.cronograma : D.fisico, ob = obras.find(x => x.nome === nome);
+  if (!D.fisico || !c) return undefined;
+  if (!ob || !ob.blocos) return null;
+  return fisicoFinanceiro({ blocos: ob.blocos, linhas: c.st.filter(s => s.obra === nome), ps: c.ps,
+    contrato: D.fisico.ct.find(x => x.obra === nome), medicoes: D.fisico.md.filter(m => m.obra === nome) });
 }
 // textos de cada cartão: [linha 1, linha 2, bolinha de pendência]
 function textos(k, n) {
   if (falhou.has(k)) return ['Não foi possível carregar os números', '', 0];
   const x = n[k]; if (x === undefined) return ['carregando…', '', 0];
   switch (k) {
-    case 'cronograma': return x == null ? ['Escolha uma obra com blocos', '', 0] : [`${pct(x)}% concluído`, obraSel, 0];
+    case 'cronograma': return x == null ? ['Escolha uma obra com blocos', '', 0] : [`${pct(x)}% concluído${n.fisico?.total ? ` • ${pct(n.fisico.fin)}% pago` : ''}`, obraSel, 0];
+    case 'fisico': return x == null ? ['Escolha uma obra com blocos', '', 0] : !x.total ? ['Contrato não cadastrado', 'Cadastre o valor por unidade', 0]
+      : [`Obra ${pct(x.fis)}% × Pago ${pct(x.fin)}%`, x.frente ? 'Obra na frente do pagamento ✅' : `Pago ${reais(-x.folga)} a mais que o executado`, x.frente ? 0 : '!'];
     case 'estoque': return [`${reais(x.comprado)} comprados na obra`, x.falta == null ? '' : x.falta ? `${x.falta} itens ainda faltam comprar` : 'Tudo do previsto já comprado', 0];
     case 'material': return [`${reais(x.v)} a pagar`, `${x.n} ${x.n === 1 ? 'entrega' : 'entregas'} em aberto`, x.n];
     case 'retrabalhos': return [`${x.n} ${x.n === 1 ? 'pendência' : 'pendências'}`, x.inc ? `${x.inc} a completar` : 'Nenhuma a completar', x.inc];
@@ -232,11 +261,15 @@ function textos(k, n) {
 }
 function desenha() {
   const n = numeros(), o = obras.find(x => x.nome === obraSel);
-  $('obras').innerHTML = obras.map(x => { const p = pode('cronograma') ? andamento(x.nome) : null;
-    return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}">${p != null ? `<span class="anel" style="--p:${p.toFixed(0)}"><span class="num">${p.toFixed(0)}%</span></span>` : ''}<span><b>${esc(x.nome)}</b><small>${x.blocos ? `${x.blocos} blocos • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small></span></button>`; }).join('');
+  $('obras').innerHTML = obras.map(x => { const p = pode('cronograma') ? andamento(x.nome) : null, f = pode('fisico') ? ffDe(x.nome) : null;
+    return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}">${p != null ? `<span class="anel" style="--p:${p.toFixed(0)}" title="Obra executada"><span class="num">${p.toFixed(0)}%</span></span>` : ''}${f?.total ? `<span class="anel fin" style="--p:${f.fin.toFixed(0)}" title="Dinheiro pago"><span class="num">${f.fin.toFixed(0)}%</span></span>` : ''}<span><b>${esc(x.nome)}</b><small>${x.blocos ? `${x.blocos} blocos • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small></span></button>`; }).join('');
   $('obras').hidden = !obras.length; $('kpis').classList.toggle('semobra', !obras.length);
   const k = [];
-  if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%"></span></div></div>`);
+  if (pode('fisico') && o && n.fisico?.total) { const f = n.fisico;
+    k.push(`<div class="kpi ff"><small>Físico × Financeiro da obra</small><div class="dupla"><div><i>Obra executada</i><b class="num">${pct(f.fis)}%</b><div class="bar"><span style="width:${Math.min(f.fis, 100)}%"></span></div></div>
+      <div><i>Dinheiro pago</i><b class="num fin">${pct(f.fin)}%</b><div class="bar fin"><span style="width:${Math.min(f.fin, 100)}%"></span></div></div></div>
+      <span class="selo ${f.frente ? 'bem' : 'mal'}">${f.frente ? `✅ Obra ${pct(f.fis - f.fin)} pontos na frente do pagamento` : `⚠️ Pagamento ${pct(f.fin - f.fis)} pontos na frente da obra`}</span></div>`); }
+  else if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%"></span></div></div>`);
   if (pode('material') && o) k.push(n.material ? kpi('Material a pagar', reais(n.material.v), `${n.material.n} ${n.material.n === 1 ? 'entrega' : 'entregas'}`, n.material.v > 0) : kpi('Material a pagar', '…'));
   if (pode('retrabalhos') && o) k.push(n.retrabalhos ? kpi('Pendências de retrabalho', n.retrabalhos.n, `${n.retrabalhos.inc} a completar`, n.retrabalhos.n > 0) : kpi('Pendências de retrabalho', '…'));
   if (pode('folha')) k.push(n.folha === undefined ? kpi('Folha da quinzena', '…') : n.folha ? kpi('Folha da quinzena', reais(n.folha.total), `${n.folha.func} funcionários • ${esc(n.folha.q.obra)}`) : kpi('Folha da quinzena', '—', 'nenhuma quinzena'));
@@ -262,7 +295,7 @@ function mostrarPainel() {
   tela('painel'); desenha(); continuar();
 }
 // Folha e Prestação de Contas têm valores sensíveis: não ficam na cópia do aparelho
-const NA_COPIA = m => !['folha', 'prestacao'].includes(m);
+const NA_COPIA = m => !['folha', 'prestacao', 'fisico'].includes(m);
 
 async function abrirPainel() {
   mostrarPainel();

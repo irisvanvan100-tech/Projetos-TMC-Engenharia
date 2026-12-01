@@ -331,6 +331,29 @@ create table if not exists pendencias (
 create index if not exists pendencias_obra_idx on pendencias (obra);
 
 -- ----------------------------------------------------------------------------
+-- 4d) FÍSICO-FINANCEIRO (contrato de mão de obra × andamento do Cronograma)
+--     Contrato = valor por unidade × apartamentos da obra (blocos × 4).
+--     Pesos = % de cada etapa do contrato, na ordem do arquivo fisico.js.
+-- ----------------------------------------------------------------------------
+create table if not exists ff_contratos (
+  obra text primary key references crono_obras(nome) on update cascade on delete cascade,
+  valor_unidade numeric(12,2) not null default 0 check (valor_unidade >= 0),
+  pesos jsonb not null default '[3,10,15,15,10,5,15,15,5,5,2]',
+  atualizado_em timestamptz not null default now()
+);
+create table if not exists ff_medicoes (
+  id bigint generated always as identity primary key,
+  obra text not null references crono_obras(nome) on update cascade on delete cascade,
+  data date not null default current_date,
+  descricao text not null default '',
+  etapa int not null check (etapa between 0 and 10),
+  valor numeric(12,2) not null check (valor > 0),
+  usuario text,
+  criado_em timestamptz not null default now()
+);
+create index if not exists ff_medicoes_obra_idx on ff_medicoes (obra, data);
+
+-- ----------------------------------------------------------------------------
 -- 5) USUÁRIOS E PERMISSÕES
 --    Cada usuário criado em Authentication > Users ganha uma linha em "perfis".
 --    Níveis por página: 'nenhum' (não entra) | 'ver' (só visualiza) | 'editar'
@@ -343,7 +366,7 @@ create table if not exists perfis (
 );
 -- uma coluna de permissão por módulo (para um módulo novo, basta acrescentar o nome na lista)
 do $$ declare m text; begin
-  foreach m in array array['folha','prestacao','cronograma','estoque','retrabalhos','vistoria','entrega','material'] loop
+  foreach m in array array['folha','prestacao','cronograma','estoque','retrabalhos','vistoria','entrega','material','fisico'] loop
     execute format('alter table perfis add column if not exists %I text not null default ''nenhum'' check (%I in (''nenhum'',''ver'',''editar''))', m, m);
   end loop;
 end $$;
@@ -384,6 +407,7 @@ do $$ declare
     "materiais": "estoque", "movimentos": "estoque", "material_apelidos": "estoque",
     "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "estoque",
     "material_precos": "material", "material_entregas": "material",
+    "ff_contratos": "fisico", "ff_medicoes": "fisico",
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos"}';
   p record; t text;
 begin
@@ -406,6 +430,9 @@ create policy "ver proprio perfil" on perfis for select to authenticated using (
 
 -- Acessos de leitura entre módulos
 create policy "estoque ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('estoque')));      -- campo "obra" do lançamento
+create policy "fisico ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('fisico')));      -- físico-financeiro usa o andamento
+create policy "fisico ve andamento" on crono_status for select to authenticated using ((select pode_ver_modulo('fisico')));
+create policy "fisico ve pesos" on crono_pesos for select to authenticated using ((select pode_ver_modulo('fisico')));
 create policy "material ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('material')));    -- obra da entrega de material
 create policy "entrega ve vistorias" on vistorias for select to authenticated using ((select pode_ver_modulo('entrega')));    -- nome do cliente, data e PDF
 
@@ -435,7 +462,7 @@ create policy "entrega le vistorias" on storage.objects for select to authentica
 --    Níveis: 'nenhum' | 'ver' | 'editar'. Ajuste e rode este bloco de novo quando quiser.
 -- ----------------------------------------------------------------------------
 update perfis set nome = 'Irisvan',   folha = 'editar', prestacao = 'editar', cronograma = 'editar', estoque = 'editar',
-                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar' where lower(email) = lower('irisvan.van100@gmail.com');
+                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar' where lower(email) = lower('irisvan.van100@gmail.com');
 update perfis set nome = 'Antônio',   folha = 'ver',    prestacao = 'nenhum'  where lower(email) = lower('antonio@tmc.com');
 update perfis set nome = 'Tatiane',   folha = 'editar', prestacao = 'nenhum'  where lower(email) = lower('tatiane@tmc.com');
 update perfis set nome = 'Tiago',     folha = 'editar', prestacao = 'ver', cronograma = 'editar', estoque = 'editar',

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7A8B6F">
+<title>Físico-Financeiro | TMC Engenharia</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+:root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a;--alertaclaro:#f8e1de;--ok:#3f7d3a;--okclaro:#e3f0e1;--ouro:#9a7442;--ourobarra:#c9a16f}
+.num{font-variant-numeric:tabular-nums}
+.abas{display:flex;gap:6px;padding:10px 12px 0;max-width:1000px;margin:auto}
+.abas button{flex:1;border:1px solid var(--oliva);background:#fff;color:var(--oliva);border-radius:10px;padding:9px 6px;cursor:pointer}
+.abas button.on{background:var(--oliva);color:#fff;font-weight:600}
+main{padding:12px;max-width:1000px;margin:auto}
+.caixa{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:14px;margin-bottom:12px}
+.caixa h2{font-size:13px;margin:0 0 10px;color:var(--olivaesc);text-transform:uppercase;letter-spacing:.05em}
+select,input{font:inherit;padding:9px;border:1px solid var(--borda);border-radius:8px;background:#fff;width:100%}
+label.mini,.mini{font-size:12px;color:var(--suave)}
+.btn{background:var(--oliva);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.btn:disabled{opacity:.6}
+.lado{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.medidor{border-radius:12px;padding:14px;background:var(--fundo)}
+.medidor small{display:block;color:var(--suave);font-size:12.5px}
+.medidor b{display:block;font-size:34px;line-height:1.1;margin-top:2px}
+.medidor.fis b{color:var(--olivaesc)}.medidor.fin b{color:var(--ouro)}
+.barra{height:6px;background:var(--olivaclaro);border-radius:4px;overflow:hidden}
+.barra span{display:block;height:100%;background:var(--oliva)}
+.barra.fin span{background:var(--ourobarra)}
+.medidor .barra{height:10px;margin:8px 0 6px}
+.aviso{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px}
+.aviso.mal{background:var(--alertaclaro);color:#7d2b20}.aviso.bem{background:var(--okclaro);color:#2d5c29}.aviso.neutro{background:var(--fundo)}
+.aviso .ico{font-size:20px;line-height:1}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.nums div{background:var(--fundo);border-radius:10px;padding:10px 12px}
+.nums small{display:block;color:var(--suave);font-size:12px}
+.nums b{font-size:17px}.nums .neg{color:var(--alerta)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);text-align:left;padding:6px;border-bottom:1px solid var(--borda);font-weight:600}
+td{padding:8px 6px;border-bottom:1px solid #eee6d8;vertical-align:middle}
+td.r,th.r{text-align:right;white-space:nowrap}
+.rolar{overflow-x:auto}
+.par{min-width:150px}
+.par .l{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--suave)}
+.par .barra{margin-top:3px}
+.st{font-size:12px;font-weight:700;border-radius:20px;padding:2px 9px;white-space:nowrap}
+.st.mal{background:var(--alertaclaro);color:var(--alerta)}.st.bem{background:var(--okclaro);color:var(--ok)}.st.zero{background:#f0ece3;color:var(--suave)}
+.form{display:grid;grid-template-columns:1fr 1.4fr 1.4fr 1fr auto;gap:8px;align-items:end}
+.dica{margin:8px 0 0;font-size:13px}
+.pq{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:5px 9px;cursor:pointer}
+.peso{width:72px;text-align:right;padding:5px 7px}
+.soma.erro{color:var(--alerta);font-weight:700}
+@media (max-width:760px){.nums{grid-template-columns:1fr 1fr}}
+@media (max-width:620px){
+  .lado{grid-template-columns:1fr 1fr;gap:8px}.medidor b{font-size:26px}
+  .form{grid-template-columns:1fr 1fr}.form .btn{grid-column:span 2}
+  .tab-etapas thead{display:none}
+  .tab-etapas tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid #eee6d8}
+  .tab-etapas td{border:0;padding:0}.tab-etapas td.par{grid-column:span 2}.tab-etapas td.oculta{display:none}
+}
+</style>
+</head>
+<body>
+<p id="carregando">Carregando…</p>
+<div id="sistema" class="oculto">
+<header class="topo">
+  <img class="marca" src="logo.jpg" alt="TMC Engenharia">
+  <h1>Físico-Financeiro</h1>
+  <span class="quem" id="quem"></span>
+  <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
+  <button id="btnSair" type="button">Sair</button>
+</header>
+<div class="abas">
+  <button data-tela="painel" class="on" type="button">📊 Painel</button>
+  <button data-tela="med" type="button">💵 Medições</button>
+  <button data-tela="cfg" type="button">⚙️ Contrato e pesos</button>
+</div>
+<main>
+  <div class="caixa"><label class="mini" for="selObra">Obra</label><select id="selObra"></select></div>
+  <div id="app"></div>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="comum.js"></script>
+<script src="setores.js"></script>
+<script src="fisico.js"></script>
+<script>
+let perfil, editor = false, obras = [], pesosCrono = [], contratos = [], medicoes = [], linhas = [];
+const mem = memoria('tmc_ff_');
+const st = { tela: 'painel', obra: null };
+const reais = n => (+n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const pct = n => (+n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+// valor em reais: "25.000" e "25.000,50" = milhar com ponto; "2,5" ou "2.5" = decimal
+const lerValor = v => /^\d{1,3}(\.\d{3})+$/.test(String(v).trim()) ? +String(v).trim().replace(/\./g, '') : lerNum(v);
+const registrar = texto => sb.from('historico').insert({ modulo: 'fisico', usuario: perfil.nome, texto }).then(() => {}, () => {});
+
+// ===== DADOS =====
+async function carregar() {
+  [obras, pesosCrono, contratos, medicoes] = await Promise.all([
+    todos(() => sb.from('crono_obras').select('nome,blocos').order('nome')),
+    sb.from('crono_pesos').select('setor,peso').then(ok),
+    todos(() => sb.from('ff_contratos').select('*')),
+    todos(() => sb.from('ff_medicoes').select('*').order('data').order('id'))
+  ]);
+  if (!obras.some(o => o.nome === st.obra)) st.obra = (obras.find(o => o.nome === mem.ler('obra')) || obras[0])?.nome ?? null;
+  await carregarAndamento();
+}
+// andamento (Cronograma) só da obra escolhida
+async function carregarAndamento() {
+  linhas = st.obra ? await todos(() => sb.from('crono_status').select('setor,item,apto,nivel').eq('obra', st.obra)) : [];
+}
+const ob = () => obras.find(o => o.nome === st.obra);
+const contrato = () => contratos.find(c => c.obra === st.obra) || null;
+const medsObra = () => medicoes.filter(m => m.obra === st.obra);
+const calc = () => fisicoFinanceiro({ blocos: ob().blocos, linhas, ps: pesosCrono, contrato: contrato(), medicoes: medsObra() });
+
+// ===== TELAS =====
+function rPainel(F) {
+  const semContrato = !F.total;
+  const aviso = semContrato
+    ? `<div class="aviso neutro"><span class="ico">ℹ️</span><div><b>Contrato ainda não cadastrado.</b><br>${editor ? 'Coloque o valor por unidade na aba <b>Contrato e pesos</b> para comparar a obra com o dinheiro.' : 'O valor do contrato ainda não foi cadastrado.'}</div></div>`
+    : F.frente
+      ? `<div class="aviso bem"><span class="ico">✅</span><div><b>A obra está na frente do pagamento.</b><br>Ainda dá para pagar até <b>${reais(F.folga)}</b> pelo que já foi executado.</div></div>`
+      : `<div class="aviso mal"><span class="ico">⚠️</span><div><b>O pagamento está na frente da obra.</b><br>Foi pago <b>${reais(-F.folga)}</b> a mais do que o executado. A obra precisa avançar ${pct(F.fin - F.fis)} para empatar com o que já foi pago.</div></div>`;
+  const situacao = e => !e.pago && e.fis < 0.05 ? '<span class="st zero">não começou</span>'
+    : e.pago > e.exec + 0.5 ? `<span class="st mal">🔴 pago ${reais(e.pago - e.exec)} a mais</span>`
+    : `<span class="st bem">🟢 pode pagar ${reais(e.exec - e.pago)}</span>`;
+  return `<div class="caixa">
+    <div class="lado">
+      <div class="medidor fis"><small>📐 Físico: obra executada</small><b class="num">${pct(F.fis)}</b><div class="barra"><span style="width:${Math.min(F.fis, 100)}%"></span></div><small>a mesma porcentagem do Cronograma</small></div>
+      <div class="medidor fin"><small>💵 Financeiro: dinheiro pago</small><b class="num">${semContrato ? '—' : pct(F.fin)}</b><div class="barra fin"><span style="width:${Math.min(F.fin, 100)}%"></span></div><small>medições pagas ÷ contrato</small></div>
+    </div>${aviso}
+    ${semContrato ? '' : `<div class="nums">
+      <div><small>Contrato (mão de obra)</small><b class="num">${reais(F.total)}</b><br><span class="mini">${reais(contrato().valor_unidade)} × ${F.aptos} unidades</span></div>
+      <div><small>Já pago</small><b class="num">${reais(F.pago)}</b><br><span class="mini">${medsObra().length} ${medsObra().length === 1 ? 'medição' : 'medições'} • falta ${reais(F.total - F.pago)}</span></div>
+      <div><small>Executado em R$</small><b class="num">${reais(F.exec)}</b><br><span class="mini">obra × contrato</span></div>
+      <div><small>${F.frente ? 'Pode pagar até' : 'Pago a mais'}</small><b class="num ${F.frente ? '' : 'neg'}">${reais(Math.abs(F.folga))}</b><br><span class="mini">${F.frente ? 'sem passar da obra' : 'que o executado'}</span></div>
+    </div>`}</div>
+  <div class="caixa"><h2>Etapa por etapa</h2><div class="rolar"><table class="tab-etapas">
+    <thead><tr><th>Etapa</th><th class="r">Peso</th><th class="r">Vale</th><th>Obra × Pago</th><th class="r">Pago</th><th>Situação</th></tr></thead>
+    <tbody>${F.etapas.map(e => `<tr><td><b>${esc(e.nome)}</b></td><td class="r num oculta">${e.peso}%</td><td class="r num oculta">${reais(e.vale)}</td>
+      <td class="par"><div class="l"><span>Obra ${pct(e.fis)}</span><span>Pago ${semContrato ? '—' : pct(e.fin)}</span></div>
+      <div class="barra"><span style="width:${Math.min(e.fis, 100)}%"></span></div><div class="barra fin" style="margin-top:3px"><span style="width:${Math.min(e.fin, 100)}%"></span></div></td>
+      <td class="r num oculta">${reais(e.pago)}</td><td>${semContrato ? '' : situacao(e)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="mini" style="margin:8px 0 0">🟢 obra na frente do pagamento • 🔴 pagamento na frente da obra • Cada etapa pode receber até o valor que já foi executado nela.</p></div>`;
+}
+
+function rMedicoes(F) {
+  const l = medsObra();
+  return `${editor ? `<div class="caixa"><h2>Nova medição</h2><div class="form">
+      <div><label class="mini" for="mData">Data</label><input type="date" id="mData" value="${hojeISO()}"></div>
+      <div><label class="mini" for="mDesc">Descrição</label><input id="mDesc" placeholder="Ex.: FOLHA ${l.length + 1}"></div>
+      <div><label class="mini" for="mEtapa">Etapa</label><select id="mEtapa">${FF_ETAPAS.map((e, i) => `<option value="${i}">${esc(e.nome)}</option>`).join('')}</select></div>
+      <div><label class="mini" for="mValor">Valor (R$)</label><input id="mValor" inputmode="decimal" placeholder="0,00"></div>
+      <button class="btn" id="btnMed" type="button">Lançar</button></div><p class="dica" id="mDica"></p></div>` : ''}
+    <div class="caixa"><h2>Medições pagas</h2>${l.length ? `<div class="rolar"><table><thead><tr><th>Nº</th><th>Data</th><th>Descrição</th><th>Etapa</th><th class="r">Valor</th><th class="editor"></th></tr></thead>
+      <tbody>${l.map((m, i) => `<tr><td>${i + 1}</td><td>${fmtData(m.data)}</td><td>${esc(m.descricao)}<div class="mini">${m.usuario ? esc(m.usuario) : ''}</div></td><td>${esc(FF_ETAPAS[m.etapa]?.nome || '')}</td><td class="r num">${reais(m.valor)}</td>
+        <td class="editor r"><button class="pq" data-del="${m.id}" type="button" aria-label="Excluir medição">🗑</button></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="4"><b>Total recebido</b></td><td class="r"><b class="num">${reais(F.pago)}</b></td><td class="editor"></td></tr>
+      ${F.total ? `<tr><td colspan="4">Total a receber</td><td class="r num">${reais(F.total - F.pago)}</td><td class="editor"></td></tr>` : ''}</tfoot></table></div>`
+      : '<p class="mini" style="margin:0">Nenhuma medição lançada nesta obra.</p>'}</div>`;
+}
+
+function rContrato(F) {
+  const c = contrato() || {}, pesos = c.pesos || FF_PESOS, dis = editor ? '' : 'disabled';
+  return `<div class="caixa"><h2>Contrato de mão de obra</h2><div class="lado">
+      <div><label class="mini" for="cValor">Valor por unidade (apartamento)</label><input id="cValor" inputmode="decimal" value="${c.valor_unidade ? String(+c.valor_unidade).replace('.', ',') : ''}" placeholder="Ex.: 25.000" ${dis}></div>
+      <div><label class="mini" for="cUnid">Unidades</label><input id="cUnid" value="${F.aptos}" disabled><span class="mini">vem do Cronograma: ${ob().blocos} ${ob().blocos === 1 ? 'bloco' : 'blocos'} × 4 aptos</span></div></div>
+    <p style="margin:10px 0 0">Contrato: <b class="num" id="cTotal">${reais(F.total)}</b></p></div>
+  <div class="caixa"><h2>Peso de cada etapa no contrato</h2><div class="rolar"><table><thead><tr><th>Etapa</th><th>Setores do Cronograma</th><th class="r">Peso (%)</th></tr></thead>
+    <tbody>${FF_ETAPAS.map((e, i) => `<tr><td><b>${esc(e.nome)}</b></td><td class="mini">${e.setores.map(s => esc(SETORES[s].nome)).join(' + ')}</td>
+      <td class="r"><input class="peso" data-peso="${i}" inputmode="decimal" value="${num(pesos[i])}" ${dis}></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="2"><b>Total</b></td><td class="r"><b class="soma" id="cSoma"></b></td></tr></tfoot></table></div>
+    ${editor ? '<button class="btn" id="btnContrato" type="button" style="margin-top:12px;width:100%">Salvar contrato e pesos</button>' : ''}</div>`;
+}
+
+function render() {
+  if (st.obra) mem.gravar('obra', st.obra);
+  $('selObra').innerHTML = obras.map(o => `<option ${o.nome === st.obra ? 'selected' : ''}>${esc(o.nome)}</option>`).join('');
+  if (!ob()) { $('app').innerHTML = '<div class="caixa">Nenhuma obra cadastrada. As obras são cadastradas no <b>Cronograma</b> (aba Obras).</div>'; return; }
+  const F = calc();
+  $('app').innerHTML = { painel: rPainel, med: rMedicoes, cfg: rContrato }[st.tela](F);
+  if (st.tela === 'med' && editor) dicaMedicao();
+  if (st.tela === 'cfg') somaPesos();
+}
+function go(t) { st.tela = t; document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.tela === t)); render(); }
+
+// ===== MEDIÇÕES =====
+function dicaMedicao() {
+  const F = calc(), e = F.etapas[+$('mEtapa').value];
+  if (!F.total) { $('mDica').innerHTML = 'ℹ️ Cadastre o contrato para o app avisar quando o pagamento passar da obra.'; return; }
+  $('mDica').innerHTML = `💡 <b>${esc(e.nome)}</b>: obra ${pct(e.fis)} executada = ${reais(e.exec)}; já pago ${reais(e.pago)}. ` +
+    (e.exec >= e.pago ? `Pode lançar até <b>${reais(e.exec - e.pago)}</b> sem passar da obra.` : `<b style="color:var(--alerta)">Já foi pago ${reais(e.pago - e.exec)} a mais.</b>`);
+}
+async function salvarMedicao() {
+  const valor = lerValor($('mValor').value), etapa = +$('mEtapa').value, data = $('mData').value, descricao = $('mDesc').value.trim();
+  if (!(valor > 0)) return toast('Coloque o valor da medição.');
+  if (!data) return toast('Coloque a data.');
+  const F = calc(), e = F.etapas[etapa];
+  if (F.total && e.pago + valor > e.exec + 0.5 &&
+      !confirm(`Atenção: com esta medição, ${e.nome} fica com ${reais(e.pago + valor - e.exec)} pagos a mais do que a obra executou.\n\nLançar mesmo assim?`)) return;
+  const b = $('btnMed'); b.disabled = true;
+  try {
+    const [m] = ok(await sb.from('ff_medicoes').insert({ obra: st.obra, data, descricao, etapa, valor, usuario: perfil.nome }).select());
+    medicoes.push(m); registrar(`${st.obra}: medição ${descricao || ''} de ${reais(valor)} em ${e.nome}`);
+    toast('Medição lançada.'); render();
+  } catch (x) { toast('Não foi possível lançar: ' + msg(x)); b.disabled = false; }
+}
+async function excluirMedicao(id) {
+  const m = medicoes.find(x => x.id === id); if (!m || !confirm(`Excluir a medição ${m.descricao || ''} de ${reais(m.valor)}?`)) return;
+  try {
+    ok(await sb.from('ff_medicoes').delete().eq('id', id));
+    medicoes = medicoes.filter(x => x.id !== id); registrar(`${st.obra}: medição ${m.descricao || ''} de ${reais(m.valor)} excluída`);
+    toast('Medição excluída.'); render();
+  } catch (x) { toast('Não foi possível excluir: ' + msg(x)); }
+}
+
+// ===== CONTRATO E PESOS =====
+const pesosTela = () => [...document.querySelectorAll('[data-peso]')].map(i => lerNum(i.value) || 0);
+function somaPesos() {
+  const s = pesosTela().reduce((a, b) => a + b, 0), el = $('cSoma');
+  el.textContent = num(s) + '%'; el.classList.toggle('erro', Math.abs(s - 100) > 0.01);
+  const v = lerValor($('cValor').value) || 0; $('cTotal').textContent = reais(v * calc().aptos);
+}
+async function salvarContrato() {
+  const valor_unidade = lerValor($('cValor').value), pesos = pesosTela();
+  if (!(valor_unidade > 0)) return toast('Coloque o valor por unidade.');
+  if (Math.abs(pesos.reduce((a, b) => a + b, 0) - 100) > 0.01) return toast('Os pesos precisam somar 100%.');
+  const b = $('btnContrato'); b.disabled = true;
+  try {
+    const [c] = ok(await sb.from('ff_contratos').upsert({ obra: st.obra, valor_unidade, pesos, atualizado_em: new Date().toISOString() }).select());
+    contratos = contratos.filter(x => x.obra !== st.obra).concat(c);
+    registrar(`${st.obra}: contrato ${reais(valor_unidade)} por unidade, pesos ${pesos.join('/')}`);
+    toast('Contrato salvo.'); go('painel');
+  } catch (x) { toast('Não foi possível salvar: ' + msg(x)); b.disabled = false; }
+}
+
+// ===== EVENTOS =====
+document.querySelectorAll('.abas button').forEach(b => b.onclick = () => go(b.dataset.tela));
+$('selObra').onchange = async e => {
+  st.obra = e.target.value; $('app').innerHTML = '<div class="caixa">Carregando…</div>';
+  try { await carregarAndamento(); } catch (x) { toast(msg(x)); }
+  render();
+};
+$('app').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'btnMed') salvarMedicao();
+  else if (b.id === 'btnContrato') salvarContrato();
+  else if (b.dataset.del) excluirMedicao(+b.dataset.del);
+});
+$('app').addEventListener('change', e => { if (e.target.id === 'mEtapa') dicaMedicao(); });
+$('app').addEventListener('input', e => { if (e.target.dataset.peso !== undefined || e.target.id === 'cValor') somaPesos(); });
+
+(async () => {
+  ({ perfil, editor } = await TMC.iniciarPagina('fisico', carregar));
+  TMC.mostrarPagina();
+  render();
+})().catch(TMC.falhaAoAbrir);
+</script>
+</body>
+</html>
