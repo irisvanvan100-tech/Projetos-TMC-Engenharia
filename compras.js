@@ -64,6 +64,7 @@ function rC() {
   <div class="card"><input id="cBusca" placeholder="🔍 Buscar material" value="${esc(cp.busca)}" autocomplete="off">
     ${chipsCat(plano, cp.cat, 'data-ccat')}
     <div class="cfiltro"><label class="ck"><input type="checkbox" id="cSoFalta" ${cp.soFalta ? 'checked' : ''}> Mostrar só o que falta comprar</label>
+      ${lista.some(x => x.falta > 0 && cp.sel[x.material] == null) ? `<button class="pq editor tudo" id="cTudo" type="button">☑ Selecionar tudo (${lista.filter(x => x.falta > 0 && cp.sel[x.material] == null).length})</button>` : ''}
       ${Object.keys(cp.sel).length ? `<button class="pq editor" id="cZerar" type="button">✕ Zerar seleção (${Object.keys(cp.sel).length})</button>` : ''}</div>
     <div class="cl" id="cLista">${lista.map(linhaCompra).join('') || '<p class="muted">Nenhum material.</p>'}</div></div>
   ${rListas()}`;
@@ -195,6 +196,10 @@ $('appC').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.ccat) { cp.cat = d.ccat; redesenha(); }
+  else if (b.id === 'cTudo') {   // marca o que está na tela e ainda falta comprar, com a quantidade que falta
+    const l = filtraCat(planejamento(), cp.cat, cp.busca).filter(x => (!cp.soFalta || x.falta > 0) && x.falta > 0 && cp.sel[x.material] == null);
+    l.forEach(x => { cp.sel[x.material] = x.falta; }); redesenha(); toast(`${l.length} ${l.length === 1 ? 'item selecionado' : 'itens selecionados'}.`);
+  }
   else if (b.id === 'cSemPreco') {
     b.disabled = true; b.textContent = 'Gerando…';
     try { await pdfSemPreco(); } catch (err) { toast('Não foi possível gerar o PDF: ' + msg(err)); }
