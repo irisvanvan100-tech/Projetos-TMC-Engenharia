@@ -284,7 +284,9 @@ function mostrarPainel() {
   tela('painel'); desenha(); continuar();
 }
 // Folha e Prestação de Contas têm valores sensíveis: não ficam na cópia do aparelho
-const NA_COPIA = m => !['folha', 'prestacao', 'fisico'].includes(m);
+const NA_COPIA = m => !['folha', 'prestacao'].includes(m);
+// Físico-financeiro na cópia: só o total pago por obra e etapa (sem a lista das medições)
+const resumoFF = v => { const t = {}; v.md.forEach(m => { const k = m.obra + '|' + m.etapa; (t[k] ??= { obra: m.obra, etapa: m.etapa, valor: 0 }).valor += +m.valor; }); return { ...v, md: Object.values(t) }; };
 
 async function abrirPainel() {
   mostrarPainel();
@@ -297,7 +299,7 @@ async function abrirPainel() {
     leituras.push(sb.from('crono_obras').select('nome,blocos').order('nome').then(ok).then(o => { obras = o; escolheObra(); desenha(); }, () => { algumFalhou = true; }));
   await Promise.all(leituras);
   avisoCopia(algumFalhou ? '⚠️ Alguns números não atualizaram. Confira a internet.' : '');
-  copia.gravar('inicio', P, { obras, D: Object.fromEntries(Object.entries(D).filter(([m]) => NA_COPIA(m) && pode(m))) });
+  copia.gravar('inicio', P, { obras, D: Object.fromEntries(Object.entries(D).filter(([m]) => NA_COPIA(m) && pode(m)).map(([m, v]) => [m, m === 'fisico' ? resumoFF(v) : v])) });
 }
 
 async function rotear() {
