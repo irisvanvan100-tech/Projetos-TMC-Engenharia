@@ -17,7 +17,7 @@ const TMC = {
     vistoria:   { pagina: 'vistoria.html',         titulo: 'Vistoria' },
     retrabalhos:{ pagina: 'retrabalhos.html',      titulo: 'Retrabalhos' },
     entrega:    { pagina: 'entrega_chaves.html',   titulo: 'Entrega de Chaves' },
-    material:   { pagina: 'material.html',         titulo: 'Compras' },
+    material:   { pagina: 'material.html',         titulo: 'Material' },
     fisico:     { pagina: 'fisico_financeiro.html', titulo: 'Físico-Financeiro' },
     prestacao:  { pagina: 'prestacao_contas.html', titulo: 'Prestação de Contas' }
   },
