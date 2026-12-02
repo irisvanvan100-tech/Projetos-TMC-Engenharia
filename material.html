@@ -244,10 +244,13 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=20261202b"></script>
 <script src="comum.js?v=20261202b"></script>
+<script src="setores.js?v=20261202b"></script>
+<script src="fisico.js?v=20261202b"></script>
 <script src="compras.js?v=20261202b"></script>
 <script>
 const mem = memoria('tmc_mat_');
 let perfil, editor = false, aoVivo = false, obras = [], precos = [], entregas = [];
+{ const q = new URLSearchParams(location.search); if (q.get('obra')) mem.gravar('obra', q.get('obra')); if (q.get('aba')) mem.gravar('aba', q.get('aba')); }   // vindo de um aviso do Início
 const st = { obra: mem.ler('obra'), material: '', status: 'apagar', fornecedor: '', sel: new Set(), aba: ['compras', 'outros'].includes(mem.ler('aba')) ? mem.ler('aba') : 'chegada' };
 const data = d => new Date(d).toLocaleDateString('pt-BR');
 const hora = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });

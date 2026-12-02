@@ -105,6 +105,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <main class="gut"><div class="lim">
     <div class="obras" id="obras"></div>
     <div class="kpis" id="kpis"></div>
+    <div id="avisos" hidden></div>
     <a class="cont" id="cont" hidden></a>
     <div class="etapas" id="etapas"></div>
   </div></main>
@@ -180,9 +181,9 @@ const LEITURAS = {
   material: () => todos(() => sb.from('material_entregas').select('obra,quantidade,preco').is('pago_em', null)),
   retrabalhos: () => todos(() => sb.from('pendencias').select('obra,responsavel,material')),
   estoque: async () => {
-    const [mv, mo, pa] = await Promise.all([todos(() => sb.from('movimentos').select('obra,material,tipo,quantidade,preco')), todos(() => sb.from('modelo_bloco').select('material,quantidade,perda')).catch(() => []),
+    const [mv, mo, mt, pa] = await Promise.all([todos(() => sb.from('movimentos').select('obra,material,tipo,quantidade,preco')), todos(() => sb.from('modelo_bloco').select('material,quantidade,perda')).catch(() => []), todos(() => sb.from('materiais').select('nome,categoria')).catch(() => []),
       sb.from('parametros').select('valor').eq('chave', 'perda_padrao').maybeSingle().then(r => r.data?.valor ?? 5)]);
-    return { mv, mo, perda: +pa };
+    return { mv, mo, mt, perda: +pa };
   },
   vistoria: () => todos(() => sb.from('vistorias').select('obra,total_nc,criado_em')),
   entrega: () => todos(() => sb.from('entregas_chaves').select('obra,data_entrega').order('data_entrega', { ascending: false })),
@@ -252,6 +253,18 @@ function textos(k, n) {
     case 'prestacao': return [`Saldo ${reais(x.saldo)}`, x.sem ? `${x.sem} sem comprovante` : 'Todos com comprovante', 0];
   }
 }
+// 🔔 avisos de compra de todas as obras (precisa do andamento e do estoque)
+function desenhaAvisos() {
+  const st = D.cronograma?.st || D.fisico?.st, e = D.estoque, l = [];
+  if (st && e?.mt?.length && e.mo?.length) obras.filter(o => o.blocos > 0).forEach(o => {
+    const pct = setoresPct(st.filter(s => s.obra === o.nome), o.blocos * 4);
+    avisosCompra(pct, faltasDaObra(e.mo, o, e.mt, e.mv, e.perda)).forEach(a => l.push({ o, a }));
+  });
+  $('avisos').className = 'avisos'; $('avisos').hidden = !l.length;
+  const porObra = {}; l.forEach(({ o, a }) => (porObra[o.nome] ??= []).push(a));
+  $('avisos').innerHTML = `<h3>🔔 Hora de comprar</h3>` + Object.entries(porObra).map(([nome, av]) =>
+    `<a href="material.html?obra=${encodeURIComponent(nome)}&aba=compras"><span>${esc(nome)} ›</span>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</a>`).join('');
+}
 function desenha() {
   const n = numeros(), o = obras.find(x => x.nome === obraSel);
   $('obras').innerHTML = obras.map(x => { const p = pode('cronograma') ? andamento(x.nome) : null, f = pode('fisico') ? ffDe(x.nome) : null;
@@ -263,6 +276,7 @@ function desenha() {
   if (pode('retrabalhos') && o) k.push(n.retrabalhos ? kpi('Pendências de retrabalho', n.retrabalhos.n, `${n.retrabalhos.inc} a completar`, n.retrabalhos.n > 0) : kpi('Pendências de retrabalho', '…'));
   if (pode('folha')) k.push(n.folha === undefined ? kpi('Folha da quinzena', '…') : n.folha ? kpi('Folha da quinzena', reais(n.folha.total), `${n.folha.func} funcionários • ${esc(n.folha.q.obra)}`) : kpi('Folha da quinzena', '—', 'nenhuma quinzena'));
   $('kpis').innerHTML = k.join(''); $('kpis').hidden = !k.length;
+  desenhaAvisos();
   $('etapas').innerHTML = Object.entries(ETAPAS).map(([e, ks], i) => { const l = ks.filter(pode); if (!l.length) return '';
     return `<section class="etapa"><h3><i>${i + 1}</i>${e}</h3>${l.map(m => { const [a, b, bd] = textos(m, n), esp = a === 'carregando…';
       return `<a class="card" href="${TMC.MODULOS[m].pagina}"><span class="ic">${svg(m)}</span><div><b>${esc(TMC.MODULOS[m].titulo)}</b><small class="${esp ? 'esperando' : ''}">${esc(a)}</small><small>${esc(b)}</small></div>${bd ? `<span class="bd num">${bd}</span>` : P[m] === 'ver' ? '<span class="nivel">só ver</span>' : ''}</a>`; }).join('')}</section>`; }).join('');

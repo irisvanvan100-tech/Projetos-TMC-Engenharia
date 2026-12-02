@@ -510,6 +510,8 @@ create policy "compras ve modelo" on modelo_bloco for select to authenticated us
 create policy "compras ve parametros" on parametros for select to authenticated using ((select pode_ver_modulo('material')));
 create policy "compras ve materiais" on materiais for select to authenticated using ((select pode_ver_modulo('material')));
 create policy "compras ve movimentos" on movimentos for select to authenticated using ((select pode_ver_modulo('material')));
+drop policy if exists "compras ve andamento" on crono_status;
+create policy "compras ve andamento" on crono_status for select to authenticated using ((select pode_ver_modulo('material')));   -- avisos de compra
 create policy "compras lanca entradas" on movimentos for insert to authenticated with check (tipo = 'E' and (select pode_editar_modulo('material')));
 create policy "material ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('material')));    -- obra da entrega de material
 create policy "entrega ve vistorias" on vistorias for select to authenticated using ((select pode_ver_modulo('entrega')));    -- nome do cliente, data e PDF

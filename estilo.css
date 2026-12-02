@@ -39,3 +39,12 @@ body.view .editor{display:none!important}
 .ovnote ul{margin:4px 0 0;padding-left:18px;color:#b3261e}
 #scaleBox{overflow:hidden;max-width:1123px;margin:0 auto}
 .scaler{transform-origin:top left}
+
+/* 🔔 avisos de compra (Início e Compras) */
+.avisos{background:#fff8e6;border:1px solid #f0c96a;border-radius:12px;padding:10px 14px;margin:10px 0}
+.avisos h3{margin:0 0 6px;font-size:15px;color:#8a5a00}
+.avisos a,.avisos p{display:block;margin:0;padding:8px 0;border-top:1px solid #f3dfae;color:inherit;text-decoration:none;font-size:14px;line-height:1.4}
+.avisos h3+a,.avisos h3+p{border-top:0}
+.avisos a span{display:block;font-weight:700;color:var(--olivaesc)}
+.avisos a p{border:0;padding:3px 0 0}
+.avisos small{display:block;color:var(--suave);font-size:12px}

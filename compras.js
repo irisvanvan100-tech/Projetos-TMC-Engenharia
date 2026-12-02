@@ -3,7 +3,7 @@
 // Carrega ANTES do script do material.html; usa de lá (só na hora de rodar): st.obra, obras, editor, perfil
 // O modelo de 1 bloco e os movimentos são do Estoque; aqui só são lidos.
 // ============================================================
-let modelo, materiais = [], movs = [], perdaPadrao = 5, listas = [];      // modelo: undefined = carregando, null = sem acesso
+let modelo, materiais = [], movs = [], perdaPadrao = 5, listas = [], andamento = [];      // modelo: undefined = carregando, null = sem acesso
 const memC = memoria('tmc_compras_');
 const cp = { sel: {}, listaId: null, nome: '', comPrecos: memC.ler('comPrecos', '1') === '1', cat: 'TODAS', busca: '', soFalta: false, prev: null, obra: '' };
 const registrarC = texto => sb.from('historico').insert({ modulo: 'material', usuario: perfil.nome, texto }).then(() => {}, () => {});
@@ -18,6 +18,7 @@ async function carregarCompras() {
       todos(() => sb.from('movimentos').select('obra,material,tipo,quantidade,preco').order('id')),
       sb.from('parametros').select('valor').eq('chave', 'perda_padrao').maybeSingle().then(ok)
     ]);
+    andamento = await todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')).catch(() => []);   // para os avisos de compra
     if (p) perdaPadrao = +p.valor;
   } catch (e) { modelo = null; }   // sem acesso ao estoque ou banco ainda sem as tabelas
 }
@@ -62,7 +63,8 @@ function rC() {
   const plano = planejamento(), vale = k => plano.reduce((a, x) => a + (x.preco != null ? x[k] * x.preco : 0), 0);
   const semPreco = plano.filter(x => x.preco == null).length;
   const lista = filtraCat(plano, cp.cat, cp.busca).filter(x => !cp.soFalta || x.falta > 0);
-  return `<div class="card"><p class="muted" style="margin:0">${o.poste ? `🔌 Obra <b>${textoPoste(o.poste)}</b>: ${o.poste === 'contrario' ? 'poste de 6 m, rack, barra roscada e +1 roldana por bloco incluídos' : 'sem poste, rack e barra roscada'}.<br>` : '⚠️ Posição do poste não informada (Cronograma › Obras › ✏️ Editar): previsto pelo modelo normal.<br>'}${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
+  const av = avisosCompra(setoresPct(andamento.filter(s => s.obra === o.nome), o.blocos * 4), plano);
+  return (av.length ? `<div class="avisos"><h3>🔔 Hora de comprar</h3>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</div>` : '') + `<div class="card"><p class="muted" style="margin:0">${o.poste ? `🔌 Obra <b>${textoPoste(o.poste)}</b>: ${o.poste === 'contrario' ? 'poste de 6 m, rack, barra roscada e +1 roldana por bloco incluídos' : 'sem poste, rack e barra roscada'}.<br>` : '⚠️ Posição do poste não informada (Cronograma › Obras › ✏️ Editar): previsto pelo modelo normal.<br>'}${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
   <div class="resumo"><div>Previsto da obra<b>${brl(vale('prev'))}</b></div><div>Já comprado<b>${brl(vale('comp'))}</b></div><div>Falta comprar<b>${brl(vale('falta'))}</b></div></div>
   ${semPreco ? `<p class="muted">⚠️ ${semPreco} materiais ainda sem preço não entram nesses valores. Preencha no Estoque, aba 📐 Modelo. <button class="pq" id="cSemPreco" type="button">📄 PDF dos ${semPreco} sem preço</button></p>` : ''}
   <div class="card"><input id="cBusca" placeholder="🔍 Buscar material" value="${esc(cp.busca)}" autocomplete="off">

@@ -46,6 +46,40 @@ function modeloDaObra(modelo, obra, materiais = []) {
 }
 const textoPoste = p => p === 'contrario' ? 'contrário ao poste' : p === 'lado' ? 'do lado do poste' : 'poste não informado';
 
+// ----- Avisos de compra: quando o setor "gatilho" chega a 70%, avisa o que falta comprar para o setor que vem -----
+// Cada linha: categorias de material (Estoque) → setor onde são usadas ← setor que dispara o aviso.
+// O aviso some quando o setor de uso chega a 100% ou quando não falta mais nada daquelas categorias.
+const AVISO_PCT = 70;
+const AVISOS_COMPRA = [
+  { cats: ['MATERIAL'], usa: 'FUNDAÇÃO', gatilho: 'SERVIÇOS PRELIMINARES' },
+  { cats: ['IMPERMEABILIZANTES'], usa: 'IMPERMEABILIZAÇÃO', gatilho: 'SERVIÇOS PRELIMINARES' },
+  { cats: ['PRÉ-MOLDADOS'], usa: 'ESTRUTURA E ALVENARIA - TÉRREO', gatilho: 'FUNDAÇÃO' },
+  { cats: ['ELÉTRICA', 'HIDRÁULICA - ÁGUA', 'HIDRÁULICA - ESGOTO'], usa: 'INSTALAÇÕES', gatilho: 'FUNDAÇÃO' },
+  { cats: ['COBERTA', 'MADEIREIRA / FÔRMAS'], usa: 'COBERTURA', gatilho: 'ESTRUTURA E ALVENARIA - SUPERIOR' },
+  { cats: ['ESQUADRIAS', 'LOUÇAS E METAIS', 'ACABAMENTOS'], usa: 'ACABAMENTOS', gatilho: 'ACABAMENTOS DE ESTRUTURAS E ALVENARIAS' },
+  { cats: ['TINTAS'], usa: 'PINTURA', gatilho: 'ACABAMENTOS' }
+];
+// pct: % de cada setor da obra (0–100, na ordem de SETORES) | faltas: [{ material, cat, falta }]
+function avisosCompra(pct, faltas) {
+  const p = nome => pct[SETORES.findIndex(s => s.nome === nome)] || 0;
+  return AVISOS_COMPRA.map(a => {
+    const g = p(a.gatilho), u = p(a.usa);
+    if (g < AVISO_PCT || u >= 100) return null;
+    const cats = a.cats.map(c => ({ cat: c, n: faltas.filter(x => x.cat === c && x.falta > 0).length })).filter(x => x.n);
+    return cats.length ? { ...a, g, u, cats } : null;
+  }).filter(Boolean);
+}
+// o que falta comprar de cada material do modelo numa obra (mesma conta da Lista de compras)
+function faltasDaObra(modelo, obra, materiais, movs, perdaPadrao) {
+  const cat = {}, comp = {};
+  materiais.forEach(m => cat[m.nome] = m.categoria);
+  movs.forEach(m => { if (m.obra === obra.nome && m.tipo === 'E') comp[m.material] = (comp[m.material] || 0) + +m.quantidade; });
+  return modeloDaObra(modelo, obra, materiais).map(it => ({ material: it.material, cat: cat[it.material] || 'OUTROS',
+    falta: Math.max(0, Math.ceil(it.quantidade * obra.blocos * (1 + (it.perda ?? perdaPadrao) / 100) - 1e-9) - (comp[it.material] || 0)) }));
+}
+const textoAviso = a => { const cap = t => t.charAt(0) + t.slice(1).toLowerCase();
+  return `<b>${esc(cap(a.usa))}</b>: falta ${a.cats.map(c => `${esc(c.cat.toLowerCase())} (${c.n})`).join(', ')}<small>${esc(cap(a.gatilho))} em ${Math.round(a.g)}%</small>`; };
+
 // ----- Supabase -----
 const ok = r => { if (r.error) throw r.error; return r.data; };
 const msg = e => (e && e.message) || 'Erro inesperado.';
