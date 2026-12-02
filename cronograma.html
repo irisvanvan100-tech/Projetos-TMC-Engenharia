@@ -77,7 +77,7 @@ const st = { tela: 'c', obra: null, bloco: 0, apt: -1, aberta: -1, edita: null }
 async function carregar() {
   let linhas, ps;
   [obras, linhas, ps] = await Promise.all([
-    todos(() => sb.from('crono_obras').select('nome,blocos,endereco,poste').order('nome')),
+    todos(() => sb.from('crono_obras').select('*').order('nome')),
     todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')),
     sb.from('crono_pesos').select('setor,peso').then(ok)
   ]);

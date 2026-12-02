@@ -296,7 +296,7 @@ async function abrirPainel() {
   const leituras = mods.filter(m => LEITURAS[m]).map(m => LEITURAS[m]().then(r => { D[m] = r; desenha(); }, () => { algumFalhou = true; if (D[m] === undefined) falhou.add(m); desenha(); }));
   // obras (lista do cronograma), se o usuário tiver algum módulo que as use
   if (['cronograma', 'estoque', 'material', 'retrabalhos', 'vistoria', 'entrega'].some(pode))
-    leituras.push(sb.from('crono_obras').select('nome,blocos,poste').order('nome').then(ok).then(o => { obras = o; escolheObra(); desenha(); }, () => { algumFalhou = true; }));
+    leituras.push(sb.from('crono_obras').select('*').order('nome').then(ok).then(o => { obras = o; escolheObra(); desenha(); }, () => { algumFalhou = true; }));
   await Promise.all(leituras);
   avisoCopia(algumFalhou ? '⚠️ Alguns números não atualizaram. Confira a internet.' : '');
   copia.gravar('inicio', P, { obras, D: Object.fromEntries(Object.entries(D).filter(([m]) => NA_COPIA(m) && pode(m)).map(([m, v]) => [m, m === 'fisico' ? resumoFF(v) : v])) });
