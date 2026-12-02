@@ -292,7 +292,7 @@ begin
     delete from movimentos where nota = 'Compras: entrega nº ' || old.id;
     return null;
   end if;
-  insert into materiais (nome, categoria) values (new.material, 'COMPRAS') on conflict (nome) do nothing;
+  insert into materiais (nome, categoria) values (new.material, 'MATERIAL') on conflict (nome) do nothing;
   if tg_op = 'INSERT' then
     insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario)
     values ('E', new.material, new.quantidade, new.preco, new.fornecedor, 'Compras: entrega nº ' || new.id, new.obra, coalesce(new.criado_por, 'Compras'));
@@ -306,8 +306,11 @@ drop trigger if exists entrega_no_estoque on material_entregas;
 create trigger entrega_no_estoque after insert or update or delete on material_entregas
   for each row execute function entrega_no_estoque();
 
+-- materiais que entraram pelas compras ficam na categoria MATERIAL (antes era COMPRAS)
+update materiais set categoria = 'MATERIAL' where categoria = 'COMPRAS';
+
 -- entregas registradas antes desta regra (pagas ou não): entram no estoque uma vez só
-insert into materiais (nome, categoria) select distinct material, 'COMPRAS' from material_entregas on conflict (nome) do nothing;
+insert into materiais (nome, categoria) select distinct material, 'MATERIAL' from material_entregas on conflict (nome) do nothing;
 insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario, criado_em)
 select 'E', e.material, e.quantidade, e.preco, e.fornecedor, 'Compras: entrega nº ' || e.id, e.obra, coalesce(e.criado_por, 'Compras'), e.criado_em
 from material_entregas e
