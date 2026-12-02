@@ -394,6 +394,9 @@ do $$ declare m text; begin
   end loop;
 end $$;
 
+-- administrador do sistema: só ele renomeia ou apaga materiais do Estoque
+alter table perfis add column if not exists admin boolean not null default false;
+
 create or replace function novo_usuario() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -413,6 +416,8 @@ language sql stable security definer set search_path = public as $$
                    where n in ('nenhum','ver','editar')), 'nenhum') $$;
 create or replace function pode_ver_modulo(modulo text) returns boolean
 language sql stable security definer set search_path = public as $$ select nivel_modulo(modulo) <> 'nenhum' $$;
+create or replace function eh_admin() returns boolean
+language sql stable security definer set search_path = public as $$ select coalesce((select admin from perfis where id = auth.uid()), false) $$;
 create or replace function pode_editar_modulo(modulo text) returns boolean
 language sql stable security definer set search_path = public as $$ select nivel_modulo(modulo) = 'editar' $$;
 
@@ -450,6 +455,12 @@ end $$;
 
 alter table perfis enable row level security;
 create policy "ver proprio perfil" on perfis for select to authenticated using (id = (select auth.uid()));
+
+-- Materiais do Estoque: editores cadastram; renomear e apagar só o administrador
+drop policy "alterar materiais" on materiais;
+create policy "cadastrar materiais" on materiais for insert to authenticated with check ((select pode_editar_modulo('estoque')));
+create policy "admin altera materiais" on materiais for update to authenticated using ((select eh_admin())) with check ((select eh_admin()));
+create policy "admin apaga materiais" on materiais for delete to authenticated using ((select eh_admin()));
 
 -- Acessos de leitura entre módulos
 create policy "estoque ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('estoque')));      -- campo "obra" do lançamento
@@ -491,7 +502,7 @@ create policy "entrega le vistorias" on storage.objects for select to authentica
 --    Níveis: 'nenhum' | 'ver' | 'editar'. Ajuste e rode este bloco de novo quando quiser.
 -- ----------------------------------------------------------------------------
 update perfis set nome = 'Irisvan',   folha = 'editar', prestacao = 'editar', cronograma = 'editar', estoque = 'editar',
-                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar' where lower(email) = lower('irisvan.van100@gmail.com');
+                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', admin = true where lower(email) = lower('irisvan.van100@gmail.com');
 update perfis set nome = 'Antônio',   folha = 'ver',    prestacao = 'nenhum'  where lower(email) = lower('antonio@tmc.com');
 update perfis set nome = 'Tatiane',   folha = 'editar', prestacao = 'nenhum'  where lower(email) = lower('tatiane@tmc.com');
 update perfis set nome = 'Tiago',     folha = 'editar', prestacao = 'ver', cronograma = 'editar', estoque = 'editar',

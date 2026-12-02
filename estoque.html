@@ -65,6 +65,7 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 @media (max-width:480px){.abas{flex-wrap:wrap}.abas button{flex:1 1 45%;font-size:13px;padding:8px 4px}}
 /* modelo de 1 bloco */
 .fx{color:var(--erro);font-weight:700}
+.adm{display:flex;gap:6px;margin-top:4px}.adm .pq{font-size:12px;padding:3px 8px}
 .cl{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .ck{display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer}
 .ck input{width:auto;margin:3px 0 0}
@@ -285,6 +286,33 @@ async function novoMatLinha(i) {
   const c = st.conf[i], nome = await cadastrarMaterial(UP(c.nome), 'OUTROS');
   if (nome) { c.mat = nome; c.score = 1; desenhaConf(); }
 }
+// ===== SÓ O ADMINISTRADOR: renomear ou apagar material (o banco também só deixa o administrador) =====
+async function renomearMat(nome) {
+  const novo = UP((prompt(`Novo nome para "${nome}":`, nome) || '').trim());
+  if (!novo || novo === nome) return;
+  if (materiais.some(m => m.nome === novo)) return toast(`Já existe um material chamado ${novo}.`);
+  const mat = materiais.find(m => m.nome === nome);
+  try {
+    const r = ok(await sb.from('materiais').update({ nome: novo }).eq('nome', nome).select());
+    if (!r.length) return toast('O banco não deixou renomear (só o administrador).');
+    mat.nome = novo;                       // lançamentos e modelo acompanham no banco
+    movs.forEach(m => { if (m.material === nome) m.material = novo; });
+    (modelo || []).forEach(x => { if (x.material === nome) x.material = novo; });
+    registrar(`Material renomeado: ${nome} → ${novo}`); calcula(); render(); toast(`Renomeado para ${novo}.`);
+  } catch (e) { toast('Não foi possível renomear: ' + msg(e)); }
+}
+async function apagarMat(nome) {
+  const n = movs.filter(m => m.material === nome).length;
+  if (n) return toast(`${nome} tem ${n} ${n === 1 ? 'lançamento' : 'lançamentos'} e não pode ser apagado. Se o nome está errado, use ✏️ Renomear.`);
+  const noModelo = (modelo || []).some(x => x.material === nome);
+  if (!confirm(`Apagar o material "${nome}"?${noModelo ? '\n\nEle também sai do modelo de 1 bloco.' : ''}`)) return;
+  try {
+    const r = ok(await sb.from('materiais').delete().eq('nome', nome).select());
+    if (!r.length) return toast('O banco não deixou apagar (só o administrador).');
+    materiais = materiais.filter(m => m.nome !== nome); if (modelo) modelo = modelo.filter(x => x.material !== nome);
+    registrar(`Material apagado: ${nome}`); calcula(); render(); toast(`${nome} apagado.`);
+  } catch (e) { toast('Não foi possível apagar: ' + msg(e)); }
+}
 async function novoMat() {
   const nome = await cadastrarMaterial('', st.cat !== 'TODAS' ? st.cat : '');
   if (nome) { render(); const mm = $('mm'); if (mm) mm.value = nome; }
@@ -342,7 +370,7 @@ function linhasSaldo() {
   let total = 0;
   const linhas = lista.map(m => {
     const r = resumo[m.nome], s = r ? r.saldo : 0, p = medio(m.nome), v = r ? r.emEstoque : 0; total += v;
-    return `<tr><td>${esc(m.nome)}<div class="muted">${esc(m.categoria)}</div></td><td class="n ${s < 0 ? 'neg' : ''}">${num(s)}</td>
+    return `<tr><td>${esc(m.nome)}<div class="muted">${esc(m.categoria)}</div>${perfil?.admin ? `<div class="adm"><button class="pq" data-ren="${esc(m.nome)}" type="button">✏️ Renomear</button><button class="pq" data-apaga="${esc(m.nome)}" type="button">🗑 Apagar</button></div>` : ''}</td><td class="n ${s < 0 ? 'neg' : ''}">${num(s)}</td>
       <td class="n">${v ? '<b>' + brl(v) + '</b>' : s > 0 && p == null ? '<span class="muted">sem preço</span>' : '–'}${p != null ? '<div class="muted">méd. ' + brl(p) + '/un</div>' : ''}</td></tr>`;
   }).join('');
   if (!linhas) return '<tr><td colspan="3" class="muted">Nenhum material encontrado.</td></tr>';
@@ -390,6 +418,8 @@ $('app').addEventListener('click', e => {
   else if (b.dataset.foto) verFoto(b.dataset.foto);
   else if (b.dataset.del) delMov(+b.dataset.del);
   else if (b.id === 'btnNovoMat') novoMat();
+  else if (b.dataset.ren) renomearMat(b.dataset.ren);
+  else if (b.dataset.apaga) apagarMat(b.dataset.apaga);
   else if (b.id === 'btnSalvar') salvaMov();
   else if (b.dataset.modo) { st.modo = b.dataset.modo; mem.gravar('modo', st.modo); render(); }
   else if (b.id === 'btnIdent') { st.lista = $('ml').value; st.conf = lerLista(st.lista); if (!st.conf.length) toast('Escreva pelo menos um item.'); desenhaConf(); }
