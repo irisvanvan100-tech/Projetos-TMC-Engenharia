@@ -30,7 +30,7 @@ function rP() {
   const fora = materiais.filter(m => !modelo.some(x => x.material === m.nome));
   const dis = editor ? '' : 'disabled';
   return `<div class="card"><b>Modelo de 1 bloco (4 apartamentos)</b>
-    <p class="muted">Quantidade de cada material para 1 bloco. O previsto de cada obra é calculado com estes números. O preço daqui só é usado enquanto o material não tiver compra registrada no estoque. A lista de compras fica na página <b>Material</b>.</p>
+    <p class="muted">Quantidade de cada material para 1 bloco. O previsto de cada obra é calculado com estes números. O preço daqui só é usado enquanto o material não tiver compra registrada no estoque. A lista de compras fica na página <b>Compras</b>.</p>
     <label class="muted" for="perdaPad">Perda padrão (%)</label><input id="perdaPad" inputmode="decimal" value="${num(perdaPadrao)}" ${dis} style="max-width:120px"></div>
   <div class="card editor"><b>Acrescentar material ao modelo</b>
     <div class="row"><select id="mNovo"><option value="">— material —</option>${fora.map(m => `<option>${esc(m.nome)}</option>`).join('')}</select>
