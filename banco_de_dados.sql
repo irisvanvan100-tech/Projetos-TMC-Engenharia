@@ -458,6 +458,15 @@ begin
   end loop;
 end $$;
 
+-- Tabelas de cópia de segurança (crono_status_sem_obra, crono_status_antigo…): RLS ligado e sem regras,
+-- assim o site não lê nem altera; só dá para consultar pelo SQL Editor do Supabase.
+do $$ declare t text; begin
+  for t in select tablename from pg_tables where schemaname = 'public'
+           and (tablename = 'crono_status_sem_obra' or tablename like 'crono_status_antigo%') loop
+    execute format('alter table %I enable row level security', t);
+  end loop;
+end $$;
+
 alter table perfis enable row level security;
 create policy "ver proprio perfil" on perfis for select to authenticated using (id = (select auth.uid()));
 
