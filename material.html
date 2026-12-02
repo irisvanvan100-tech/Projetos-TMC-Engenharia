@@ -255,7 +255,7 @@ const valor = x => x.quantidade * x.preco;
 const somaValor = l => l.reduce((a, x) => a + valor(x), 0);
 const precoDe = m => precos.find(p => p.material === m)?.preco ?? 0;
 // Aba 🧱 Outros fornecedores: o preço unitário é digitado a cada pedido (muda muito); a unidade vem sugerida
-const OUTROS = [{ m: 'CIMENTO', un: 'saco' }, { m: 'GESSO', un: 'saco' }, { m: 'TELHA', un: 'milheiro' }, { m: 'TIJOLO', un: 'milheiro' }, { m: 'CERÂMICA', un: 'm²' }, { m: 'TINTA', un: 'lata' }];
+const OUTROS = [{ m: 'CIMENTO', un: 'saco' }, { m: 'GESSO', un: 'saco' }, { m: 'TELHA', un: 'milheiro' }, { m: 'TIJOLO', un: 'milheiro' }, { m: 'TIJOLO BRANCO', un: 'milheiro' }, { m: 'CERÂMICA', un: 'm²' }, { m: 'TINTA', un: 'lata' }];
 const unid = x => x.unidade || 'carrada';
 const ehOutros = () => st.aba === 'outros';
 const daAba = x => (unid(x) === 'carrada') !== ehOutros();
