@@ -14,7 +14,7 @@ async function carregarCompras() {
     [modelo, listas, materiais, movs, p] = await Promise.all([
       todos(() => sb.from('modelo_bloco').select('*').order('ordem')),
       todos(() => sb.from('listas_compra').select('*').order('criado_em', { ascending: false })),
-      todos(() => sb.from('materiais').select('nome,categoria')),
+      todos(() => sb.from('materiais').select('nome,categoria,unidade,comprimento')),
       todos(() => sb.from('movimentos').select('obra,material,tipo,quantidade,preco').order('id')),
       sb.from('parametros').select('valor').eq('chave', 'perda_padrao').maybeSingle().then(ok)
     ]);
@@ -34,7 +34,7 @@ function planejamento() {
     const r = (mov[m.material] ??= { e: 0, s: 0 }); if (m.tipo === 'E') r.e += +m.quantidade; else r.s += +m.quantidade;
   });
   materiais.forEach(m => cat[m.nome] = m.categoria);
-  return modelo.map(it => {
+  return modeloDaObra(modelo, o, materiais).map(it => {
     const r = mov[it.material] || { e: 0, s: 0 }, prev = previsto(it, o.blocos);
     const tam = it.comprimento ? +it.comprimento : null;                     // peça com tamanho: preco_ref é por metro
     const preco = ult[it.material] ?? (it.preco_ref != null ? +it.preco_ref * (tam || 1) : null);   // sempre por peça/unidade
@@ -62,7 +62,7 @@ function rC() {
   const plano = planejamento(), vale = k => plano.reduce((a, x) => a + (x.preco != null ? x[k] * x.preco : 0), 0);
   const semPreco = plano.filter(x => x.preco == null).length;
   const lista = filtraCat(plano, cp.cat, cp.busca).filter(x => !cp.soFalta || x.falta > 0);
-  return `<div class="card"><p class="muted" style="margin:0">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
+  return `<div class="card"><p class="muted" style="margin:0">${o.poste ? `🔌 Obra <b>${textoPoste(o.poste)}</b>: ${o.poste === 'contrario' ? 'poste de 6 m, rack, barra roscada e +1 roldana por bloco incluídos' : 'sem poste, rack e barra roscada'}.<br>` : '⚠️ Posição do poste não informada (Cronograma › Obras › ✏️ Editar): previsto pelo modelo normal.<br>'}${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
   <div class="resumo"><div>Previsto da obra<b>${brl(vale('prev'))}</b></div><div>Já comprado<b>${brl(vale('comp'))}</b></div><div>Falta comprar<b>${brl(vale('falta'))}</b></div></div>
   ${semPreco ? `<p class="muted">⚠️ ${semPreco} materiais ainda sem preço não entram nesses valores. Preencha no Estoque, aba 📐 Modelo. <button class="pq" id="cSemPreco" type="button">📄 PDF dos ${semPreco} sem preço</button></p>` : ''}
   <div class="card"><input id="cBusca" placeholder="🔍 Buscar material" value="${esc(cp.busca)}" autocomplete="off">

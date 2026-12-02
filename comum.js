@@ -28,6 +28,24 @@ function cpfValido(s) {
   return dv(9) === +d[9] && dv(10) === +d[10];
 }
 
+// ----- Modelo de 1 bloco conforme a posição da obra em relação ao poste (por bloco) -----
+// Contrário ao poste: entram 1 poste de 6 m, 1 rack elétrico e 1 barra roscada por bloco, e 1 roldana a mais.
+// Do lado do poste: poste, rack e barra roscada não entram (a roldana fica com as do modelo). Sem informar: modelo normal.
+const ITENS_POSTE = [/^POSTE\b.*\b6/, /^RACK EL/, /^BARRAS? ROSCADA/], ROLDANA = /^ROLDANA/;
+function modeloDaObra(modelo, obra, materiais = []) {
+  if (!obra?.poste || !modelo) return modelo;
+  const doPoste = n => ITENS_POSTE.some(r => r.test(n));
+  if (obra.poste === 'lado') return modelo.filter(x => !doPoste(x.material));
+  const l = modelo.map(x => doPoste(x.material) ? { ...x, quantidade: 1, perda: 0 } : ROLDANA.test(x.material) ? { ...x, quantidade: +x.quantidade + 1 } : x);
+  [...ITENS_POSTE, ROLDANA].forEach(r => {                 // item do poste que não está no modelo: entra 1 por bloco
+    if (l.some(x => r.test(x.material))) return;
+    const m = materiais.find(y => r.test(y.nome));
+    if (m) l.push({ material: m.nome, quantidade: 1, unidade: m.comprimento ? 'UN' : (m.unidade || 'UN'), preco_ref: null, comprimento: m.comprimento || null, perda: r === ROLDANA ? null : 0, ordem: 9999 });
+  });
+  return l;
+}
+const textoPoste = p => p === 'contrario' ? 'contrário ao poste' : p === 'lado' ? 'do lado do poste' : 'poste não informado';
+
 // ----- Supabase -----
 const ok = r => { if (r.error) throw r.error; return r.data; };
 const msg = e => (e && e.message) || 'Erro inesperado.';

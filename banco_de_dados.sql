@@ -111,6 +111,10 @@ create table if not exists crono_obras (
   blocos int not null default 1 check (blocos > 0),
   criado_em timestamptz not null default now()
 );
+-- endereço e posição em relação ao poste: 'contrario' = cada bloco leva poste de 6 m, rack elétrico, barra roscada e 1 roldana a mais;
+-- 'lado' = poste, rack e barra roscada não entram (a roldana fica com as do modelo)
+alter table crono_obras add column if not exists endereco text not null default '';
+alter table crono_obras add column if not exists poste text check (poste in ('lado', 'contrario'));
 
 -- Se já existir uma tabela crono_status de outra versão (sem as colunas ou a chave esperadas),
 -- ela é renomeada para crono_status_antigo (os dados ficam guardados) e a tabela certa é criada.

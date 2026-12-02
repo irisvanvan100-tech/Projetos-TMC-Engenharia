@@ -267,7 +267,7 @@ const precoAtual = () => ehOutros() ? (lerValor($('precoUn').value) || 0) : prec
 // ===== DADOS =====
 async function carregar() {
   [obras, precos, entregas] = await Promise.all([
-    todos(() => sb.from('crono_obras').select('nome,blocos').order('nome')),
+    todos(() => sb.from('crono_obras').select('nome,blocos,poste').order('nome')),
     todos(() => sb.from('material_precos').select('*').order('ordem')),
     todos(() => sb.from('material_entregas').select('*').order('criado_em', { ascending: false })),
     carregarCompras()
