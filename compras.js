@@ -66,7 +66,6 @@ function rC() {
   const av = avisosCompra(setoresPct(andamento.filter(s => s.obra === o.nome), o.blocos * 4), plano);
   return (av.length ? `<div class="avisos"><h3>⚠️ Hora de comprar</h3>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</div>` : '') + `<div class="card"><p class="muted" style="margin:0">${o.poste ? `🔌 Obra <b>${textoPoste(o.poste)}</b>: ${o.poste === 'contrario' ? 'poste de 6 m, rack, barra roscada e +1 roldana por bloco incluídos' : 'sem poste, rack e barra roscada'}.<br>` : '⚠️ Posição do poste não informada (Cronograma › Obras › ✏️ Editar): previsto pelo modelo normal.<br>'}${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
   <div class="resumo"><div>Previsto da obra<b>${brl(vale('prev'))}</b></div><div>Já comprado<b>${brl(vale('comp'))}</b></div><div>Falta comprar<b>${brl(vale('falta'))}</b></div></div>
-  ${semPreco ? `<p class="muted">⚠️ ${semPreco} materiais ainda sem preço não entram nesses valores. Preencha no Estoque, aba 📐 Modelo. <button class="pq" id="cSemPreco" type="button">📄 PDF dos ${semPreco} sem preço</button></p>` : ''}
   <div class="card"><input id="cBusca" placeholder="🔍 Buscar material" value="${esc(cp.busca)}" autocomplete="off">
     ${chipsCat(plano, cp.cat, 'data-ccat')}
     <div class="cfiltro"><label class="ck"><input type="checkbox" id="cSoFalta" ${cp.soFalta ? 'checked' : ''}> Mostrar só o que falta comprar</label>
