@@ -206,7 +206,7 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
   <section class="card" id="secTotais" hidden>
     <h2 id="tituloTot">Comprado nesta obra</h2>
     <div id="totais"></div>
-    <p class="nota">Soma das entregas <b>pagas</b>. Cada entrega paga também entra no <b>estoque da obra</b>. Com o tempo, vira a base para saber quanto um bloco (4 apartamentos) gasta.</p>
+    <p class="nota">Soma de tudo o que <b>chegou</b> nesta obra (pago ou a pagar). Cada entrega entra no <b>estoque da obra</b> assim que é registrada. Com o tempo, vira a base para saber quanto um bloco (4 apartamentos) gasta.</p>
   </section>
   <section class="card" id="secPrecos">
     <h2>Tabela de preços (por carrada)</h2>
@@ -325,7 +325,7 @@ $('registrar').onclick = async () => {
     nova.quantidade = +nova.quantidade; nova.preco = +nova.preco;
     entregas.unshift(nova); st.sel.add(nova.id);
     $('qtd').value = '1'; $('obs').value = ''; desenhaMats(); calcula(); render();
-    toast(`Registrado em ${st.obra}: ${num(q)} × ${st.material} — ${brl(valor(nova))}`);
+    toast(`Registrado em ${st.obra}: ${num(q)} × ${st.material} — ${brl(valor(nova))}. Já entrou no estoque da obra.`);
   } catch (e) { $('erro').textContent = 'Não foi possível registrar: ' + msg(e); }
   b.disabled = false;
 };
@@ -365,11 +365,11 @@ function render() {
 // Outros fornecedores: total pago na obra por material e quanto dá por bloco (base para o modelo de 1 bloco)
 function desenhaTotais() {
   const o = obras.find(x => x.nome === st.obra), tot = {};
-  daObra().filter(x => x.pago_em).forEach(x => { const k = x.material + '|' + unid(x); const r = (tot[k] ??= { m: x.material, un: unid(x), q: 0, v: 0 }); r.q += x.quantidade; r.v += valor(x); });
+  daObra().forEach(x => { const k = x.material + '|' + unid(x); const r = (tot[k] ??= { m: x.material, un: unid(x), q: 0, v: 0 }); r.q += x.quantidade; r.v += valor(x); });
   const l = Object.values(tot).sort((a, b) => a.m.localeCompare(b.m));
   $('tituloTot').textContent = `Comprado em ${st.obra || '—'}`;
   $('totais').innerHTML = l.length ? `<div class="tot">${l.map(r => `<span>${esc(r.m)}</span><b>${num(r.q)} ${esc(r.un)}</b><small>${o?.blocos ? `${num(r.q / o.blocos)} por bloco` : brl(r.v)}</small>`).join('')}</div>
-    ${o?.blocos ? `<p class="nota">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} nesta obra (${o.blocos * 4} apartamentos).</p>` : ''}` : '<p class="vazio">Nenhuma entrega paga ainda.</p>';
+    ${o?.blocos ? `<p class="nota">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} nesta obra (${o.blocos * 4} apartamentos).</p>` : ''}` : '<p class="vazio">Nenhuma entrega registrada ainda.</p>';
 }
 // ===== ABAS: 🚚 Chegada de material | 🛒 Lista de compras =====
 function mostraAba() {
@@ -386,7 +386,7 @@ $('lista').onchange = e => { const id = +e.target.dataset.sel; if (!id) return; 
 $('lista').onclick = async e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
   const x = entregas.find(y => y.id == b.dataset.del);
-  if (!confirm(`Excluir a entrega de ${num(x.quantidade)} × ${x.material} (${data(x.criado_em)} às ${hora(x.criado_em)})?`)) return;
+  if (!confirm(`Excluir a entrega de ${num(x.quantidade)} × ${x.material} (${data(x.criado_em)} às ${hora(x.criado_em)})?\n\nA entrada dela no estoque da obra também sai.`)) return;
   try { ok(await sb.from('material_entregas').delete().eq('id', x.id)); entregas = entregas.filter(y => y.id !== x.id); st.sel.delete(x.id); render(); toast('Entrega excluída.'); }
   catch (err) { toast('Não foi possível excluir: ' + msg(err)); }
 };
@@ -457,7 +457,7 @@ $('baixar').onclick = async () => {
 };
 $('pagar').onclick = () => {
   const sel = selecionadas();
-  $('pagarTxt').innerHTML = `Marcar <b>${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'}</b> de ${esc(st.obra)} como pagas, no total de <b>${brl(somaValor(sel))}</b>?<br><br>Use depois que o fornecedor confirmou e você fez o pagamento.<br><br>📦 Os materiais entram também no <b>estoque da obra</b>.`;
+  $('pagarTxt').innerHTML = `Marcar <b>${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'}</b> de ${esc(st.obra)} como pagas, no total de <b>${brl(somaValor(sel))}</b>?<br><br>Use depois que o fornecedor confirmou e você fez o pagamento.`;
   abrirJanela($('ovPagar'));
 };
 $('pagarNao').onclick = () => fecharJanela($('ovPagar'));
@@ -466,7 +466,7 @@ $('pagarSim').onclick = async () => {
   try {
     ok(await sb.from('material_entregas').update({ pago_em: agora, pago_por: perfil.nome }).in('id', sel.map(x => x.id)));
     sel.forEach(x => { x.pago_em = agora; x.pago_por = perfil.nome; st.sel.delete(x.id); });
-    fecharJanela($('ovPagar')); fecharJanela($('ov')); render(); toast(`${sel.length} ${sel.length === 1 ? 'entrega marcada' : 'entregas marcadas'} como paga e lançada${sel.length === 1 ? '' : 's'} no estoque.`);
+    fecharJanela($('ovPagar')); fecharJanela($('ov')); render(); toast(`${sel.length} ${sel.length === 1 ? 'entrega marcada' : 'entregas marcadas'} como paga.`);
   } catch (e) { toast('Não foi possível marcar: ' + msg(e)); }
   b.disabled = false;
 };

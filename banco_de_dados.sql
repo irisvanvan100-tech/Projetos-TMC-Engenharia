@@ -279,22 +279,39 @@ create table if not exists material_entregas (
 alter table material_entregas add column if not exists unidade text not null default 'carrada';
 create index if not exists material_entregas_idx on material_entregas (obra, criado_em desc);
 
--- Compras: ao marcar uma entrega como PAGA, ela entra como entrada no estoque da obra (vai somando).
--- Vale para tudo: carradas (areia, brita, arisco…) e outros fornecedores (cimento, gesso, telha…).
--- Feito aqui no banco para não ter como ficar paga sem ir para o estoque, nem entrar duas vezes.
-create or replace function entrega_paga_no_estoque() returns trigger
+-- Compras: o material entra no estoque da obra JÁ NA CHEGADA (quando a entrega é registrada), porque já está na obra.
+-- Vale para carradas (areia, brita, arisco…) e outros fornecedores (cimento, gesso, telha…). Pagar controla só o dinheiro.
+-- Entrega excluída: a entrada no estoque sai junto. Entrega corrigida: a entrada acompanha.
+-- Cada entrada leva a nota "Compras: entrega nº X" (é assim que uma não entra duas vezes).
+drop trigger if exists entrega_paga_no_estoque on material_entregas;
+drop function if exists entrega_paga_no_estoque();
+create or replace function entrega_no_estoque() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if new.pago_em is not null and old.pago_em is null then
-    insert into materiais (nome, categoria) values (new.material, 'COMPRAS') on conflict (nome) do nothing;
-    insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario)
-    values ('E', new.material, new.quantidade, new.preco, new.fornecedor, 'Compras: entrega nº ' || new.id, new.obra, coalesce(new.pago_por, 'Compras'));
+  if tg_op = 'DELETE' then
+    delete from movimentos where nota = 'Compras: entrega nº ' || old.id;
+    return null;
   end if;
-  return new;
+  insert into materiais (nome, categoria) values (new.material, 'COMPRAS') on conflict (nome) do nothing;
+  if tg_op = 'INSERT' then
+    insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario)
+    values ('E', new.material, new.quantidade, new.preco, new.fornecedor, 'Compras: entrega nº ' || new.id, new.obra, coalesce(new.criado_por, 'Compras'));
+  else
+    update movimentos set material = new.material, quantidade = new.quantidade, preco = new.preco, fornecedor = new.fornecedor, obra = new.obra
+    where nota = 'Compras: entrega nº ' || new.id;
+  end if;
+  return null;
 end $$;
-drop trigger if exists entrega_paga_no_estoque on material_entregas;
-create trigger entrega_paga_no_estoque after update of pago_em on material_entregas
-  for each row execute function entrega_paga_no_estoque();
+drop trigger if exists entrega_no_estoque on material_entregas;
+create trigger entrega_no_estoque after insert or update or delete on material_entregas
+  for each row execute function entrega_no_estoque();
+
+-- entregas registradas antes desta regra (pagas ou não): entram no estoque uma vez só
+insert into materiais (nome, categoria) select distinct material, 'COMPRAS' from material_entregas on conflict (nome) do nothing;
+insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario, criado_em)
+select 'E', e.material, e.quantidade, e.preco, e.fornecedor, 'Compras: entrega nº ' || e.id, e.obra, coalesce(e.criado_por, 'Compras'), e.criado_em
+from material_entregas e
+where not exists (select 1 from movimentos m where m.nota = 'Compras: entrega nº ' || e.id);
 insert into material_precos (material, preco, ordem) select * from (values
   ('AREIA GROSSA', 1000, 1), ('ARISCO', 600, 2), ('BRITA 1/2', 1350, 3), ('BRITA 5/8', 1250, 4), ('PEDRA', 1100, 5), ('ATERRO', 300, 6)
 ) v where not exists (select 1 from material_precos)
