@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>TMC Engenharia | Sistema</title>
-<link rel="stylesheet" href="estilo.css?v=20261202c">
+<link rel="stylesheet" href="estilo.css?v=20261202d">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a}
 a{color:inherit;text-decoration:none}
@@ -35,6 +35,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .topo2 .marca{height:40px;background:#fff;border-radius:8px;padding:3px 8px}
 .topo2 h1{margin:0;font-size:22px;flex:1;min-width:200px}
 .topo2 small{display:block;font-size:13px;opacity:.85;font-weight:400}
+.topo2 .sino{position:relative;background:#ffffff26;border:0;border-radius:8px;padding:5px 10px;font-size:18px;line-height:1.2}
+.topo2 .sino b{position:absolute;top:-7px;right:-7px;background:#c62828;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;font-family:inherit}
+.topo2 .sino[aria-expanded=true]{background:#fff}
+.topo2 .acoes{display:flex;gap:10px;align-items:center;margin-left:auto}
 .topo2 .sair{background:#ffffff26;border:0;color:#fff;border-radius:8px;padding:8px 14px}
 .obras{display:flex;gap:10px;overflow-x:auto;margin-top:-48px;padding-bottom:4px}
 .obra{display:flex;align-items:center;gap:12px;border:1.5px solid transparent;border-radius:14px;padding:10px 14px;background:#fff;min-width:230px;text-align:left;box-shadow:0 4px 14px #2f352b14}
@@ -101,7 +105,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 <div id="painel" hidden>
   <header class="topo2 gut"><div class="lim"><img class="marca" src="logo.jpg" alt="TMC Engenharia">
-    <h1 id="ola"></h1><button class="sair" data-sair type="button">Sair</button></div></header>
+    <h1 id="ola"></h1><span class="acoes"><button class="sino" id="sino" type="button" hidden aria-label="Avisos de compra" title="Avisos de compra">⚠️<b id="sinoN"></b></button><button class="sair" data-sair type="button">Sair</button></span></div></header>
   <main class="gut"><div class="lim">
     <div class="obras" id="obras"></div>
     <div class="kpis" id="kpis"></div>
@@ -112,10 +116,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202c"></script>
-<script src="comum.js?v=20261202c"></script>
-<script src="setores.js?v=20261202c"></script>
-<script src="fisico.js?v=20261202c"></script>
+<script src="config.js?v=20261202d"></script>
+<script src="comum.js?v=20261202d"></script>
+<script src="setores.js?v=20261202d"></script>
+<script src="fisico.js?v=20261202d"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -141,6 +145,8 @@ $('form').onsubmit = async e => {
   $('senha').value = ''; rotear();
 };
 document.querySelectorAll('[data-sair]').forEach(b => b.onclick = () => TMC.sair());
+$('sino').onclick = () => { avisosAbertos = !avisosAbertos; desenhaAvisos(); if (avisosAbertos) $('avisos').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+$('avisos').addEventListener('click', e => { if (e.target.closest('.fechaAv')) { avisosAbertos = false; desenhaAvisos(); } });
 
 // ===== PAINEL =====
 const IC = {
@@ -253,16 +259,18 @@ function textos(k, n) {
     case 'prestacao': return [`Saldo ${reais(x.saldo)}`, x.sem ? `${x.sem} sem comprovante` : 'Todos com comprovante', 0];
   }
 }
-// 🔔 avisos de compra de todas as obras (precisa do andamento e do estoque)
+let avisosAbertos = false;   // a lista só aparece ao tocar no ⚠️ do topo
+// ⚠️ avisos de compra de todas as obras (precisa do andamento e do estoque)
 function desenhaAvisos() {
   const st = D.cronograma?.st || D.fisico?.st, e = D.estoque, l = [];
   if (st && e?.mt?.length && e.mo?.length) obras.filter(o => o.blocos > 0).forEach(o => {
     const pct = setoresPct(st.filter(s => s.obra === o.nome), o.blocos * 4);
     avisosCompra(pct, faltasDaObra(e.mo, o, e.mt, e.mv, e.perda)).forEach(a => l.push({ o, a }));
   });
-  $('avisos').className = 'avisos'; $('avisos').hidden = !l.length;
+  $('avisos').className = 'avisos'; $('avisos').hidden = !l.length || !avisosAbertos;
+  $('sino').hidden = !l.length; $('sinoN').textContent = l.length; $('sino').setAttribute('aria-expanded', avisosAbertos && l.length > 0);
   const porObra = {}; l.forEach(({ o, a }) => (porObra[o.nome] ??= []).push(a));
-  $('avisos').innerHTML = `<h3>🔔 Hora de comprar</h3>` + Object.entries(porObra).map(([nome, av]) =>
+  $('avisos').innerHTML = `<h3>⚠️ Hora de comprar <button type="button" class="fechaAv" aria-label="Fechar">✕</button></h3>` + Object.entries(porObra).map(([nome, av]) =>
     `<a href="material.html?obra=${encodeURIComponent(nome)}&aba=compras"><span>${esc(nome)} ›</span>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</a>`).join('');
 }
 function desenha() {
