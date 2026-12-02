@@ -65,7 +65,18 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 @media (max-width:480px){.abas{flex-wrap:wrap}.abas button{flex:1 1 45%;font-size:13px;padding:8px 4px}}
 /* modelo de 1 bloco */
 .fx{color:var(--erro);font-weight:700}
-.adm{display:flex;gap:6px;margin-top:4px}.adm .pq{font-size:12px;padding:3px 8px}
+.adm{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+/* janela de material (nome, categoria, unidade e tamanho) */
+.dlgmat{max-width:620px;margin:0 auto}
+.lf{display:block;font-size:12px;font-weight:600;color:#6b7163;text-transform:uppercase;letter-spacing:.05em;margin:14px 0 5px}
+.ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.op{border:1.5px solid var(--borda);border-radius:10px;padding:9px 11px;background:#fff;text-align:left;cursor:pointer;color:var(--tinta)}
+.op b{display:block;font-size:14px}.op small{color:#777;font-size:12px}
+.op[aria-pressed="true"]{border-color:var(--oliva);background:#eef2ea;box-shadow:0 0 0 1px var(--oliva)}
+.op.destaque{grid-column:1/-1}
+.extra{background:#fff6dc;border:1px solid #ecd9a0;border-radius:10px;padding:12px;margin-top:10px}
+.res{background:var(--fundo);border-radius:10px;padding:10px 12px;margin:12px 0 0;font-size:14px}
+.err{color:var(--erro);font-size:13px;min-height:1em;margin:8px 0 0}.adm .pq{font-size:12px;padding:3px 8px}
 .cl{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .ck{display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer}
 .ck input{width:auto;margin:3px 0 0}
@@ -96,6 +107,19 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
   <main id="app"></main>
 </div>
 <div class="modal oculto" id="mod"><img id="modimg" alt="Foto da nota fiscal"></div>
+<div class="overlay" id="ovMat" role="dialog" aria-modal="true" aria-label="Material" hidden>
+  <div class="ovbar"><b id="matTitulo">+ Novo material</b><button class="vidro" id="matFechar" type="button">Cancelar</button></div>
+  <div class="ovbody"><div class="card dlgmat">
+    <label class="lf" for="matNome">1. Nome do material</label><input id="matNome" autocomplete="off" autocapitalize="characters" placeholder="Ex.: TRILHO 5,50M">
+    <label class="lf" for="matCat">2. Categoria</label><input id="matCat" list="matCatList" autocomplete="off" autocapitalize="characters" placeholder="Ex.: ESQUADRIAS"><datalist id="matCatList"></datalist>
+    <label class="lf">3. Como esse material é comprado?</label><div class="ops" id="matOps"></div>
+    <div class="extra" id="matTamBox" hidden><label class="lf" for="matTam" style="margin-top:0">Tamanho de cada peça (metros)</label><input id="matTam" inputmode="decimal" placeholder="Ex.: 5,50">
+      <p class="muted" style="margin:6px 0 0">O preço vai ser cadastrado <b>por metro</b>. O app multiplica pelo tamanho para saber o valor de cada peça.</p></div>
+    <div class="extra" id="matOutroBox" hidden><label class="lf" for="matOutro" style="margin-top:0">Qual unidade?</label><input id="matOutro" autocapitalize="characters" placeholder="Ex.: ROLO, BALDE, PAR"></div>
+    <p class="res" id="matResumo"></p><p class="err" id="matErro"></p>
+    <button class="btn" id="matSalvar" type="button">Cadastrar material</button>
+  </div></div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
@@ -271,16 +295,78 @@ async function salvaLista() {
   toast(`${rows.length} ${rows.length === 1 ? 'item salvo' : 'itens salvos'} em ${r.obra}.`); render();
 }
 // Cadastra um material novo (pergunta nome e categoria); devolve o nome ou null
+// ===== JANELA DE MATERIAL: nome, categoria e como é comprado (unidade / peça com tamanho) =====
+const UNIDADES = [
+  { k: 'UN', t: 'Unidade / peça', s: 'porta, tomada, louça…' },
+  { k: 'TAM', t: 'Peça com tamanho, preço por metro', s: 'trilho, barra, perfil… (compra em peças)', destaque: true },
+  { k: 'M', t: 'Metro corrido', s: 'cabo, ripa, mangueira…' },
+  { k: 'SACO', t: 'Saco', s: 'cimento, argamassa…' },
+  { k: 'M²', t: 'Metro quadrado (M²)', s: 'cerâmica, lona…' },
+  { k: 'M³', t: 'Metro cúbico (M³)', s: 'concreto, areia…' },
+  { k: 'KG', t: 'Quilo (KG)', s: 'rejunte, arame…' },
+  { k: 'LATA', t: 'Lata / galão', s: 'tinta, selador…' },
+  { k: 'MILHEIRO', t: 'Milheiro', s: 'tijolo, telha…' },
+  { k: 'OUTRO', t: 'Outra unidade', s: 'escreva qual' }
+];
+const jm = { k: 'UN', fim: null, editar: null };
+// unidade como o material é comprado (para o modelo e a lista de compras)
+const unidadeMat = m => m?.comprimento ? 'UN' : (m?.unidade || 'UN');
+function desenhaJanelaMat() {
+  $('matOps').innerHTML = UNIDADES.map(u => `<button type="button" class="op ${u.destaque ? 'destaque' : ''}" data-k="${u.k}" aria-pressed="${u.k === jm.k}"><b>${u.t}</b><small>${u.s}</small></button>`).join('');
+  $('matTamBox').hidden = jm.k !== 'TAM'; $('matOutroBox').hidden = jm.k !== 'OUTRO'; resumoMat();
+}
+const unidadeJanela = () => jm.k === 'OUTRO' ? UP($('matOutro').value.trim()) : jm.k === 'TAM' ? 'UN' : jm.k;
+function resumoMat() {
+  const nome = UP($('matNome').value.trim()) || '—', t = lerNum($('matTam').value);
+  $('matResumo').innerHTML = jm.k === 'TAM' ? `Vai ficar: <b>${esc(nome)}</b> • peça de <b>${t > 0 ? metros(t) : '?'} m</b> • comprado em <b>peças</b> • preço <b>por metro</b>.`
+    : `Vai ficar: <b>${esc(nome)}</b> • unidade <b>${esc(unidadeJanela() || '?')}</b>.`;
+}
+// abre a janela; devolve { nome, categoria, unidade, comprimento } ou null se cancelar
+function janelaMaterial({ nome = '', categoria = '', unidade = null, comprimento = null, editar = null } = {}) {
+  jm.editar = editar; jm.k = comprimento ? 'TAM' : !unidade ? 'UN' : UNIDADES.some(u => u.k === unidade) ? unidade : 'OUTRO';
+  $('matTitulo').textContent = editar ? `📏 ${editar}` : '+ Novo material';
+  $('matSalvar').textContent = editar ? 'Salvar' : 'Cadastrar material';
+  $('matNome').value = nome; $('matNome').disabled = !!editar; $('matCat').value = categoria;
+  $('matTam').value = comprimento ? num(comprimento) : ''; $('matOutro').value = jm.k === 'OUTRO' ? unidade : ''; $('matErro').textContent = '';
+  $('matCatList').innerHTML = [...new Set(materiais.map(m => m.categoria))].sort().map(c => `<option value="${esc(c)}">`).join('');
+  desenhaJanelaMat(); abrirJanela($('ovMat')); (editar ? $('matCat') : $('matNome')).focus();
+  return new Promise(ok => { jm.fim = ok; });
+}
+function fechaJanelaMat(r) { fecharJanela($('ovMat')); const f = jm.fim; jm.fim = null; f?.(r); }
+$('matOps').onclick = e => { const b = e.target.closest('.op'); if (b) { jm.k = b.dataset.k; desenhaJanelaMat(); } };
+['matNome', 'matTam', 'matOutro'].forEach(id => $(id).oninput = resumoMat);
+$('matFechar').onclick = () => fechaJanelaMat(null);
+$('matSalvar').onclick = () => {
+  const nome = UP($('matNome').value.trim()), categoria = UP($('matCat').value.trim()) || 'OUTROS', unidade = unidadeJanela();
+  const comprimento = jm.k === 'TAM' ? lerNum($('matTam').value) : null;
+  if (!nome) { $('matErro').textContent = '1. Escreva o nome do material.'; return $('matNome').focus(); }
+  if (!jm.editar && materiais.some(m => m.nome === nome)) { $('matErro').textContent = `Já existe um material chamado ${nome}.`; return; }
+  if (!unidade) { $('matErro').textContent = '3. Escreva qual é a unidade.'; return $('matOutro').focus(); }
+  if (jm.k === 'TAM' && !(comprimento > 0)) { $('matErro').textContent = 'Coloque o tamanho de cada peça, em metros.'; return $('matTam').focus(); }
+  fechaJanelaMat({ nome, categoria, unidade, comprimento });
+};
 async function cadastrarMaterial(nomeSugerido, categoriaSugerida) {
-  const nome = UP((prompt('Nome do novo material:', nomeSugerido) || '').trim()); if (!nome) return null;
-  if (materiais.some(m => m.nome === nome)) return nome;
-  const categoria = UP((prompt('Categoria:', categoriaSugerida) || 'OUTROS').trim());
+  const r = await janelaMaterial({ nome: nomeSugerido, categoria: categoriaSugerida }); if (!r) return null;
   try {
-    materiais.push(ok(await sb.from('materiais').insert({ nome, categoria }).select().single()));
+    materiais.push(ok(await sb.from('materiais').insert(r).select().single()));
     materiais.sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome));
-    registrar(`Material cadastrado: ${nome} (${categoria})`);
-    return nome;
+    registrar(`Material cadastrado: ${r.nome} (${r.categoria}, ${r.comprimento ? 'peça de ' + metros(r.comprimento) + ' m' : r.unidade})`);
+    return r.nome;
   } catch (e) { toast('Não foi possível cadastrar: ' + msg(e)); return null; }
+}
+// administrador: muda categoria, unidade e tamanho de um material já cadastrado (o modelo acompanha)
+async function unidadeMaterial(nome) {
+  const m = materiais.find(x => x.nome === nome);
+  const r = await janelaMaterial({ nome, categoria: m.categoria, unidade: m.unidade || (modelo || []).find(x => x.material === nome)?.unidade, comprimento: m.comprimento, editar: nome }); if (!r) return;
+  try {
+    const d = { categoria: r.categoria, unidade: r.unidade, comprimento: r.comprimento };
+    if (!ok(await sb.from('materiais').update(d).eq('nome', nome).select()).length) return toast('O banco não deixou alterar (só o administrador).');
+    Object.assign(m, d);
+    const it = (modelo || []).find(x => x.material === nome);
+    if (it) { ok(await sb.from('modelo_bloco').update({ unidade: r.unidade, comprimento: r.comprimento }).eq('material', nome)); Object.assign(it, { unidade: r.unidade, comprimento: r.comprimento }); }
+    registrar(`Material ${nome}: ${r.categoria}, ${r.comprimento ? 'peça de ' + metros(r.comprimento) + ' m (preço por metro)' : r.unidade}`);
+    render(); toast(`${nome} atualizado.`);
+  } catch (e) { toast('Não foi possível alterar: ' + msg(e)); }
 }
 async function novoMatLinha(i) {
   const c = st.conf[i], nome = await cadastrarMaterial(UP(c.nome), 'OUTROS');
@@ -370,7 +456,7 @@ function linhasSaldo() {
   let total = 0;
   const linhas = lista.map(m => {
     const r = resumo[m.nome], s = r ? r.saldo : 0, p = medio(m.nome), v = r ? r.emEstoque : 0; total += v;
-    return `<tr><td>${esc(m.nome)}<div class="muted">${esc(m.categoria)}</div>${perfil?.admin ? `<div class="adm"><button class="pq" data-ren="${esc(m.nome)}" type="button">✏️ Renomear</button><button class="pq" data-apaga="${esc(m.nome)}" type="button">🗑 Apagar</button></div>` : ''}</td><td class="n ${s < 0 ? 'neg' : ''}">${num(s)}</td>
+    return `<tr><td>${esc(m.nome)}<div class="muted">${esc(m.categoria)}${m.comprimento ? ` • peça de ${metros(m.comprimento)} m` : m.unidade ? ' • ' + esc(m.unidade) : ''}</div>${perfil?.admin ? `<div class="adm"><button class="pq" data-ren="${esc(m.nome)}" type="button">✏️ Renomear</button><button class="pq" data-unid="${esc(m.nome)}" type="button">📏 Unidade</button><button class="pq" data-apaga="${esc(m.nome)}" type="button">🗑 Apagar</button></div>` : ''}</td><td class="n ${s < 0 ? 'neg' : ''}">${num(s)}</td>
       <td class="n">${v ? '<b>' + brl(v) + '</b>' : s > 0 && p == null ? '<span class="muted">sem preço</span>' : '–'}${p != null ? '<div class="muted">méd. ' + brl(p) + '/un</div>' : ''}</td></tr>`;
   }).join('');
   if (!linhas) return '<tr><td colspan="3" class="muted">Nenhum material encontrado.</td></tr>';
@@ -419,6 +505,7 @@ $('app').addEventListener('click', e => {
   else if (b.dataset.del) delMov(+b.dataset.del);
   else if (b.id === 'btnNovoMat') novoMat();
   else if (b.dataset.ren) renomearMat(b.dataset.ren);
+  else if (b.dataset.unid) unidadeMaterial(b.dataset.unid);
   else if (b.dataset.apaga) apagarMat(b.dataset.apaga);
   else if (b.id === 'btnSalvar') salvaMov();
   else if (b.dataset.modo) { st.modo = b.dataset.modo; mem.gravar('modo', st.modo); render(); }

@@ -174,6 +174,10 @@ create table if not exists materiais (
   categoria text not null default 'OUTROS',
   nome text not null unique
 );
+-- como o material é comprado: unidade (UN, SACO, M…) e, para peça com tamanho (trilho), o tamanho em metros
+-- (quando tem tamanho, o preço é por metro e a compra é em peças)
+alter table materiais add column if not exists unidade text;
+alter table materiais add column if not exists comprimento numeric(8,3) check (comprimento > 0);
 create table if not exists movimentos (
   id bigint generated always as identity primary key,
   criado_em timestamptz not null default now(),
@@ -219,6 +223,7 @@ create table if not exists modelo_bloco (
   perda numeric(5,2) check (perda >= 0),      -- % de perda só deste material (vazio = usa a perda padrão)
   ordem int
 );
+alter table modelo_bloco add column if not exists comprimento numeric(8,3) check (comprimento > 0);   -- peça com tamanho: preco_ref é por metro
 -- Ajustes gerais (ex.: perda_padrao = 5 → 5%)
 create table if not exists parametros (
   chave text primary key,

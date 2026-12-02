@@ -38,7 +38,8 @@ function rP() {
     <div class="cl">${lista.map(x => `<div class="mi"><b>${esc(x.material)}</b> <small class="muted">${esc(x.cat)}</small>${x.preco_ref == null ? ' <small class="fx">sem preço</small>' : ''}
       <div class="mg"><label>Qtd./bloco<input data-mod="${esc(x.material)}" data-campo="quantidade" value="${num(x.quantidade)}" inputmode="decimal" ${dis}></label>
       <label>Unid.<input data-mod="${esc(x.material)}" data-campo="unidade" value="${esc(x.unidade)}" ${dis}></label>
-      <label>Preço R$<input data-mod="${esc(x.material)}" data-campo="preco_ref" value="${x.preco_ref != null ? num(x.preco_ref) : ''}" inputmode="decimal" placeholder="—" ${dis}></label>
+      <label>Tam. m<input data-mod="${esc(x.material)}" data-campo="comprimento" value="${x.comprimento ? num(x.comprimento) : ''}" inputmode="decimal" placeholder="—" title="Só para peça com tamanho (trilho): o preço passa a ser por metro" ${dis}></label>
+      <label>Preço R$${x.comprimento ? '/m' : ''}<input data-mod="${esc(x.material)}" data-campo="preco_ref" value="${x.preco_ref != null ? num(x.preco_ref) : ''}" inputmode="decimal" placeholder="—" ${dis}></label>
       <label>Perda %<input data-mod="${esc(x.material)}" data-campo="perda" value="${x.perda != null ? num(x.perda) : ''}" inputmode="decimal" placeholder="${num(perdaPadrao)}" ${dis}></label>
       <button class="pq editor" data-mdel="${esc(x.material)}" aria-label="Tirar do modelo">✕</button></div></div>`).join('') || '<p class="muted">Nenhum material.</p>'}</div></div>
   <div class="card editor"><b>Acrescentar material ao modelo</b>
@@ -50,8 +51,9 @@ async function salvaCampoModelo(material, campo, valor) {
   const it = modelo.find(x => x.material === material); let v;
   if (campo === 'unidade') v = UP(valor.trim()) || 'UN';
   else { v = valor.trim() === '' ? null : lerNum(valor); if (v != null && (isNaN(v) || v < 0)) return toast('Valor inválido.'); }
+  if (campo === 'comprimento' && !v) v = null;                       // vazio ou 0 = não é peça com tamanho
   if (campo === 'quantidade' && !(v > 0)) return toast('A quantidade precisa ser maior que zero.');
-  try { ok(await sb.from('modelo_bloco').update({ [campo]: v }).eq('material', material)); it[campo] = v; registrar(`Modelo: ${material} • ${campo} = ${v ?? 'vazio'}`); }
+  try { ok(await sb.from('modelo_bloco').update({ [campo]: v }).eq('material', material)); it[campo] = v; registrar(`Modelo: ${material} • ${campo} = ${v ?? 'vazio'}`); if (campo === 'comprimento') redesenha(); }
   catch (e) { toast('Não foi possível salvar: ' + msg(e)); render(); }
 }
 
@@ -69,7 +71,9 @@ $('app').addEventListener('click', async e => {
   else if (b.id === 'mAdd') {
     const material = $('mNovo').value, q = lerNum($('mNovoQ').value);
     if (!material || !(q > 0)) return toast('Escolha o material e a quantidade por bloco.');
-    try { modelo.push(ok(await sb.from('modelo_bloco').insert({ material, quantidade: q, unidade: 'UN', ordem: modelo.length + 1 }).select().single())); redesenha(); toast('Material acrescentado ao modelo.'); }
+    const m = materiais.find(x => x.nome === material);                // unidade e tamanho vêm do cadastro do material
+    try { modelo.push(ok(await sb.from('modelo_bloco').insert({ material, quantidade: q, unidade: unidadeMat(m), comprimento: m?.comprimento || null, ordem: modelo.length + 1 }).select().single()));
+      cp.buscaMod = material; redesenha(); toast(`${material} acrescentado: ${num(q)} ${m?.comprimento ? 'peças de ' + metros(m.comprimento) + ' m' : unidadeMat(m)} por bloco. Coloque o preço${m?.comprimento ? ' por metro' : ''}.`); }
     catch (err) { toast('Não foi possível acrescentar: ' + msg(err)); }
   }
 });

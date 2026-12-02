@@ -36,13 +36,17 @@ function planejamento() {
   materiais.forEach(m => cat[m.nome] = m.categoria);
   return modelo.map(it => {
     const r = mov[it.material] || { e: 0, s: 0 }, prev = previsto(it, o.blocos);
-    const preco = ult[it.material] ?? (it.preco_ref != null ? +it.preco_ref : null);
+    const tam = it.comprimento ? +it.comprimento : null;                     // peça com tamanho: preco_ref é por metro
+    const preco = ult[it.material] ?? (it.preco_ref != null ? +it.preco_ref * (tam || 1) : null);   // sempre por peça/unidade
+    const precoM = tam && preco != null ? preco / tam : null;
     return { ...it, cat: cat[it.material] || 'OUTROS', prev, comp: r.e, usado: r.s, saldo: r.e - r.s, falta: Math.max(0, prev - r.e),
-             preco, fonte: ult[it.material] != null ? 'último pago' : it.preco_ref != null ? 'planilha' : '' };
+             preco, tam, precoM, fonte: ult[it.material] != null ? 'último pago' : it.preco_ref != null ? 'planilha' : '' };
   });
 }
 const itensSelecionados = plano => plano.filter(x => cp.sel[x.material] != null)
-  .map(x => ({ material: x.material, unidade: x.unidade, quantidade: cp.sel[x.material], preco: x.preco }));
+  .map(x => ({ material: x.material, unidade: x.unidade, quantidade: cp.sel[x.material], preco: x.preco, tam: x.tam, precoM: x.precoM }));
+// texto da metragem de peça com tamanho: "26 × 5,50 m = 143 m • R$ 10,98/m"
+const metragem = x => x.tam ? `${num(x.quantidade)} × ${metros(x.tam)} m = ${num(x.quantidade * x.tam)} m${x.precoM != null ? ` • ${brl(x.precoM)}/m` : ''}` : '';
 const totalItens = itens => itens.reduce((a, x) => a + (x.preco != null ? x.quantidade * x.preco : 0), 0);
 const filtraCat = (l, cat, busca) => l.filter(x => (cat === 'TODAS' || x.cat === cat) && x.material.toLowerCase().includes(busca.toLowerCase()));
 const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...new Set(l.map(x => x.cat))].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
@@ -74,8 +78,8 @@ function linhaCompra(x) {
   return `<div class="ci ${on ? 'on' : ''}">
     <label class="ck"><input type="checkbox" class="editor" data-sel="${esc(x.material)}" ${on ? 'checked' : ''}><span><b>${esc(x.material)}</b><small>${esc(x.cat)} • ${esc(x.unidade)}</small></span></label>
     <div class="nums"><span>Previsto<b>${num(x.prev)}</b></span><span>Comprado<b>${num(x.comp)}</b></span><span>Usado<b>${num(x.usado)}</b></span><span>Saldo<b>${num(x.saldo)}</b></span><span class="${x.falta ? 'fx' : ''}">Falta<b>${num(x.falta)}</b></span></div>
-    <div class="pr">${x.preco != null ? `${brl(x.preco)}/${esc(x.unidade)} <small>(${x.fonte})</small>` : '<small>sem preço</small>'}
-      ${on ? `<span class="qt">Comprar <input data-qtd="${esc(x.material)}" value="${num(q)}" inputmode="decimal" aria-label="Quantidade a comprar"> <b data-tt="${esc(x.material)}">${x.preco != null ? brl(q * x.preco) : ''}</b></span>` : ''}</div></div>`;
+    <div class="pr">${x.preco == null ? '<small>sem preço</small>' : x.tam ? `${brl(x.precoM)}/m • peça de ${metros(x.tam)} m = ${brl(x.preco)} <small>(${x.fonte})</small>` : `${brl(x.preco)}/${esc(x.unidade)} <small>(${x.fonte})</small>`}
+      ${on ? `<span class="qt">Comprar <input data-qtd="${esc(x.material)}" value="${num(q)}" inputmode="decimal" aria-label="Quantidade a comprar"> <b data-tt="${esc(x.material)}">${x.preco != null ? brl(q * x.preco) : ''}</b>${x.tam ? ` <small data-tm="${esc(x.material)}">= ${num(q * x.tam)} m</small>` : ''}</span>` : ''}</div></div>`;
 }
 function rListas() {
   return `<div class="card"><b>Listas guardadas</b>${cp.listaId ? ` <button class="pq editor" id="cNova">+ Nova lista</button>` : ''}
@@ -105,7 +109,7 @@ function desenhaFolha() {
   $('paperC').innerHTML = `<div class="fc-cab"><img src="logo.jpg" alt="TMC Engenharia"><div><h3>LISTA DE COMPRAS</h3><div>${esc($('cNome').value || d.nome)}</div></div></div>
     <div class="fc-info"><span><small>Obra</small>${esc(d.obra)}</span><span><small>Data</small>${new Date().toLocaleDateString('pt-BR')}</span><span><small>Itens</small>${d.itens.length}</span>${p ? `<span><small>Total</small>${brl(tot)}</span>` : ''}</div>
     <table><thead><tr><th>Nº</th><th>Material</th><th>Unid.</th><th class="n">Qtd.</th>${p ? '<th class="n">Preço un.</th><th class="n">Total</th>' : ''}</tr></thead>
-    <tbody>${d.itens.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.material)}</td><td>${esc(x.unidade)}</td><td class="n">${num(x.quantidade)}</td>${p ? `<td class="n">${x.preco != null ? brl(x.preco) : '—'}</td><td class="n">${x.preco != null ? brl(x.quantidade * x.preco) : '—'}</td>` : ''}</tr>`).join('')}</tbody>
+    <tbody>${d.itens.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.material)}${x.tam ? `<div class="fc-nota">${esc(metragem(x))}</div>` : ''}</td><td>${esc(x.unidade)}</td><td class="n">${num(x.quantidade)}</td>${p ? `<td class="n">${x.preco != null ? brl(x.preco) : '—'}</td><td class="n">${x.preco != null ? brl(x.quantidade * x.preco) : '—'}</td>` : ''}</tr>`).join('')}</tbody>
     ${p ? `<tfoot><tr><td colspan="5">TOTAL</td><td class="n">${brl(tot)}</td></tr></tfoot>` : ''}</table>
     ${p && d.itens.some(x => x.preco == null) ? '<p class="fc-nota">— item sem preço cadastrado (não entra no total).</p>' : ''}`;
   encaixarFolha($('scaleBoxC'), $('scalerC'), 794);
@@ -118,7 +122,7 @@ async function pdfCompras() {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(nome, 54, 25);
   doc.text(`Obra: ${d.obra}   •   Data: ${new Date().toLocaleDateString('pt-BR')}   •   Itens: ${d.itens.length}`, M, 38);
   const head = ['Nº', 'Material', 'Unid.', 'Qtd.', ...(p ? ['Preço un.', 'Total'] : [])];
-  const body = d.itens.map((x, i) => [i + 1, x.material, x.unidade, num(x.quantidade), ...(p ? [x.preco != null ? brl(x.preco) : '—', x.preco != null ? brl(x.quantidade * x.preco) : '—'] : [])]);
+  const body = d.itens.map((x, i) => [i + 1, x.tam ? `${x.material}\n${metragem(x)}` : x.material, x.unidade, num(x.quantidade), ...(p ? [x.preco != null ? brl(x.preco) : '—', x.preco != null ? brl(x.quantidade * x.preco) : '—'] : [])]);
   doc.autoTable({ startY: 42, margin: { left: M, right: M, bottom: 16 }, head: [head], body,
     foot: p ? [[{ content: 'TOTAL', colSpan: 5, styles: { halign: 'right' } }, brl(totalItens(d.itens))]] : undefined,
     styles: { fontSize: 9, cellPadding: 1.8 }, headStyles: { fillColor: OLIVA }, footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold' },
@@ -148,7 +152,7 @@ async function pdfSemPreco() {
   const body = []; let n = 0;
   Object.entries(porCat).forEach(([c, itens]) => {
     body.push([{ content: `${c} (${itens.length})`, colSpan: 6, styles: { fillColor: [239, 232, 220], fontStyle: 'bold' } }]);
-    itens.forEach(x => body.push([++n, x.material, x.unidade, num(x.quantidade), num(x.prev), '']));
+    itens.forEach(x => body.push([++n, x.tam ? `${x.material} (peça de ${metros(x.tam)} m)` : x.material, x.unidade, num(x.quantidade), num(x.prev), x.tam ? 'R$          /m' : '']));
   });
   doc.autoTable({ startY: 42, margin: { left: M, right: M, bottom: 16 }, head: [['Nº', 'Material', 'Unid.', 'Qtd./bloco', 'Previsto na obra', 'Preço un. (preencher)']], body,
     styles: { fontSize: 8.5, cellPadding: 1.6 }, headStyles: { fillColor: OLIVA },
@@ -233,6 +237,7 @@ $('appC').addEventListener('input', e => {
     const q = lerNum(t.value) || 0, x = planejamento().find(p => p.material === t.dataset.qtd);
     cp.sel[x.material] = q;
     const tt = document.querySelector(`[data-tt="${CSS.escape(x.material)}"]`); if (tt && x.preco != null) tt.textContent = brl(q * x.preco);
+    const tm = document.querySelector(`[data-tm="${CSS.escape(x.material)}"]`); if (tm && x.tam) tm.textContent = `= ${num(q * x.tam)} m`;
     atualizaBarra();
   }
 });

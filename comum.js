@@ -12,6 +12,7 @@ const nomeArquivo = (...partes) => semAcento(partes.join('_')).replace(/[^\w-]+/
 // ----- números e datas -----
 const brl = n => (+n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = n => (+n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const metros = n => (+n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });   // tamanho de peça: 5,50
 // aceita "1.234,5", "2,5" e "2.5"
 const lerNum = v => { v = String(v).trim(); return parseFloat(v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v); };
 const hojeISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
