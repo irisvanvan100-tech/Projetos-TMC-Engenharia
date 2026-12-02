@@ -154,7 +154,7 @@ const IC = {
   prestacao: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>'
 };
 const svg = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
-const ETAPAS = { Planejar: ['cronograma', 'estoque', 'material'], Executar: ['folha', 'retrabalhos'], Entregar: ['vistoria', 'entrega'], Financeiro: ['fisico', 'prestacao'] };
+const ETAPAS = { Planejar: ['cronograma', 'material', 'estoque'], Executar: ['folha', 'retrabalhos'], Entregar: ['vistoria', 'entrega'], Financeiro: ['fisico', 'prestacao'] };
 const mem = memoria('tmc_inicio_');
 const reais = n => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
 const pct = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
