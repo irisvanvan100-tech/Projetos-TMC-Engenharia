@@ -50,3 +50,13 @@ body.view .editor{display:none!important}
 .avisos small{display:block;color:var(--suave);font-size:12px}
 .avisos h3{display:flex;align-items:center;justify-content:space-between}
 .avisos .fechaAv{background:none;border:0;font-size:16px;color:#8a5a00;padding:2px 6px;cursor:pointer}
+
+/* campo na própria página (no lugar da janela do navegador) */
+.campoPg>td,div.campoPg{background:#fffbf0;border:1px solid #f0c96a;border-radius:8px;padding:10px 12px;text-align:left;white-space:normal}
+div.campoPg{margin:8px 0}
+.campoPg label{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
+.campoPg input{width:100%;padding:9px 10px;border:1px solid #cfc6b4;border-radius:6px;background:#fff;font:inherit;box-sizing:border-box}
+.campoPgBt{display:flex;gap:8px;margin-top:8px}
+.campoPgBt button{border:1px solid #cfc6b4;background:#fff;color:#333;border-radius:6px;padding:7px 14px;font-weight:600;cursor:pointer;width:auto;margin:0}
+.campoPgBt button.sim{background:#3f8f4f;border-color:#3f8f4f;color:#fff}
+.campoPgBt button.sim.perigo{background:#b3261e;border-color:#b3261e}

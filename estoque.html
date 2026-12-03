@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Estoque | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261203c">
+<link rel="stylesheet" href="estilo.css?v=20261203d">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -122,9 +122,9 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261203c"></script>
-<script src="comum.js?v=20261203c"></script>
-<script src="estoque_modelo.js?v=20261203c"></script>
+<script src="config.js?v=20261203d"></script>
+<script src="comum.js?v=20261203d"></script>
+<script src="estoque_modelo.js?v=20261203d"></script>
 <script>
 
 let perfil, editor = false, aoVivo = false, materiais = [], movs = [], obras = [], resumo = {}, apelidos = {};
@@ -373,8 +373,8 @@ async function novoMatLinha(i) {
   if (nome) { c.mat = nome; c.score = 1; desenhaConf(); }
 }
 // ===== SÓ O ADMINISTRADOR: renomear ou apagar material (o banco também só deixa o administrador) =====
-async function renomearMat(nome) {
-  const novo = UP((prompt(`Novo nome para "${nome}":`, nome) || '').trim());
+async function renomearMat(nome, ancora) {
+  const novo = UP((await campoNaPagina(ancora, { rotulo: `Novo nome para ${esc(nome)}`, valor: nome, botao: 'Renomear' }) || '').trim());
   if (!novo || novo === nome) return;
   if (materiais.some(m => m.nome === novo)) return toast(`Já existe um material chamado ${novo}.`);
   const mat = materiais.find(m => m.nome === nome);
@@ -504,7 +504,7 @@ $('app').addEventListener('click', e => {
   else if (b.dataset.foto) verFoto(b.dataset.foto);
   else if (b.dataset.del) delMov(+b.dataset.del);
   else if (b.id === 'btnNovoMat') novoMat();
-  else if (b.dataset.ren) renomearMat(b.dataset.ren);
+  else if (b.dataset.ren) renomearMat(b.dataset.ren, b.closest('.adm') || b);
   else if (b.dataset.unid) unidadeMaterial(b.dataset.unid);
   else if (b.dataset.apaga) apagarMat(b.dataset.apaga);
   else if (b.id === 'btnSalvar') salvaMov();

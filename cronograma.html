@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Cronograma | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261203c">
+<link rel="stylesheet" href="estilo.css?v=20261203d">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -64,9 +64,9 @@ body.busy{cursor:progress}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261203c"></script>
-<script src="comum.js?v=20261203c"></script>
-<script src="setores.js?v=20261203c"></script>
+<script src="config.js?v=20261203d"></script>
+<script src="comum.js?v=20261203d"></script>
+<script src="setores.js?v=20261203d"></script>
 <script>
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
@@ -148,10 +148,12 @@ async function salvarObra() {
   } catch (e) { toast('Não foi possível salvar: ' + msg(e)); }
 }
 function editObra(i) { st.edita = i; render(); scrollTo(0, 0); $('on').focus(); }
-async function delObra(i) {
+async function delObra(i, ancora) {
   const o = obras[i];
   if (!confirm(`Excluir a obra "${o.nome}" e todo o andamento dela? Isso não pode ser desfeito.`)) return;
-  if (prompt(`Para confirmar, digite o nome da obra: ${o.nome}`)?.trim().toUpperCase() !== o.nome) return toast('Nome diferente. Nada foi excluído.');
+  const nome = await campoNaPagina(ancora, { rotulo: `Para confirmar, digite o nome da obra: <b>${esc(o.nome)}</b>`, placeholder: o.nome, botao: 'Excluir obra', perigo: true });
+  if (nome == null) return;
+  if (nome.toUpperCase() !== o.nome) return toast('Nome diferente. Nada foi excluído.');
   try {
     ok(await sb.from('crono_obras').delete().eq('nome', o.nome));
     obras.splice(i, 1); delete status[o.nome];
@@ -223,7 +225,7 @@ $('app').addEventListener('click', e => {
   else if (d.abre) { st.aberta = st.aberta === +d.abre ? -1 : +d.abre; render(); }
   else if (d.marca) { const [si, ii, L] = d.marca.split('|'); marca(+si, +ii, L); }
   else if (d.edobra) editObra(+d.edobra);
-  else if (d.delobra) delObra(+d.delobra);
+  else if (d.delobra) delObra(+d.delobra, b.closest('tr') || b);
   else if (b.id === 'btnAddObra') salvarObra();
   else if (b.id === 'btnCancelaObra') { st.edita = null; render(); }
 });

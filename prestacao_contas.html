@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prestação de Contas | Obras</title>
-<link rel="stylesheet" href="estilo.css?v=20261203c">
+<link rel="stylesheet" href="estilo.css?v=20261203d">
 <style>
 :root{--bg:#F3EFE6;--card:#fff9f0;--sand:#E3C4A8;--olive:#7A8B6F;--ink:#2e342a;--mute:#6b7163;--line:#e2d8c6;--bad:#b4533c}
 *{box-sizing:border-box}
@@ -131,8 +131,8 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 <input type="file" id="inCamR" accept="image/*" capture="environment" class="hide">
 <input type="file" id="inGalR" accept="image/*" multiple class="hide">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261203c"></script>
-<script src="comum.js?v=20261203c"></script>
+<script src="config.js?v=20261203d"></script>
+<script src="comum.js?v=20261203d"></script>
 <script>
 const BUCKET = "comprovantes";
 let leitor = false, rows = [], obras = [], cats = [], recebido = 0, fotos = [], urls = {}, pend = [], alvo = null, fotoAberta = null;
@@ -264,8 +264,8 @@ async function salvarCaixa(n) {
   if (!data.length || data.some(r => +r.recebido !== n)) throw new Error(`o banco não gravou (continua ${data.map(r => brl(r.recebido)).join(", ") || "vazio"})`);
 }
 $("bRec").onclick = async () => {
-  const v = prompt("Dinheiro recebido / adiantamentos (R$):", recebido); if (v === null) return;
-  const n = parseFloat(String(v).replace(",", ".")); if (isNaN(n)) return;
+  const v = await campoNaPagina($("bRec").closest(".card")?.parentElement || $("bRec"), { rotulo: "Dinheiro recebido / adiantamentos (R$)", valor: recebido, tipo: "number" }); if (v === null) return;
+  const n = parseFloat(String(v).replace(",", ".")); if (isNaN(n)) return alert("Digite só o valor, por exemplo 1500,00.");
   try { await salvarCaixa(n); } catch (x) { alert("Não consegui salvar o valor recebido: " + (x.message || x)); }
   load();
 };
@@ -360,7 +360,9 @@ $("zOk").onclick = () => $("dZerar").close();
 $("bZerar").onclick = async () => {
   if (leitor) return;
   if (!confirm("Você já gerou o PDF da prestação de contas?\n\nIsso vai APAGAR todos os lançamentos, todas as fotos e zerar o caixa. Não dá para desfazer.")) return;
-  if ((prompt("Para confirmar, digite ZERAR:") || "").trim().toUpperCase() !== "ZERAR") return alert("Cancelado. Nada foi apagado.");
+  const z = await campoNaPagina($("bZerar"), { rotulo: "Para confirmar, digite <b>ZERAR</b>", placeholder: "ZERAR", botao: "Zerar tudo", perigo: true });
+  if (z === null) return;
+  if (z.toUpperCase() !== "ZERAR") return alert("Texto diferente de ZERAR. Nada foi apagado.");
   $("bZerar").disabled = true; $("zPassos").innerHTML = ""; $("zTit").textContent = "Zerando a prestação de contas…"; $("zRes").textContent = ""; $("zOk").disabled = true;
   $("dZerar").showModal();
   const ok = r => { if (r.error) throw r.error; return r; };

@@ -115,6 +115,27 @@ function toast(m) {
   let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
   t.textContent = m; t.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 3500);
 }
+// Campo na própria página, no lugar da janela do navegador (prompt): abre logo abaixo de "ancora"
+// e devolve o texto digitado, ou null se cancelar. Enter confirma, Esc cancela. Ancora pode ser uma linha de tabela (TR).
+function campoNaPagina(ancora, { rotulo, valor = '', placeholder = '', botao = 'Salvar', tipo = 'text', perigo = false }) {
+  document.querySelectorAll('.campoPg').forEach(x => x.cancelar?.());          // só um campo aberto por vez
+  return new Promise(res => {
+    const linha = ancora.tagName === 'TR', box = document.createElement(linha ? 'tr' : 'div');
+    box.className = 'campoPg';
+    const corpo = `<label>${rotulo}</label><input type="${tipo}" ${tipo === 'number' ? 'step="0.01" inputmode="decimal"' : ''} placeholder="${esc(placeholder)}" value="${esc(String(valor ?? ''))}">
+      <div class="campoPgBt"><button type="button" class="sim ${perigo ? 'perigo' : ''}">${botao}</button><button type="button" class="nao">Cancelar</button></div>`;
+    box.innerHTML = linha ? `<td colspan="${ancora.cells.length}">${corpo}</td>` : corpo;
+    ancora.after(box);
+    const inp = box.querySelector('input'), fim = v => { box.remove(); res(v); };
+    box.cancelar = () => fim(null);
+    box.addEventListener('click', e => e.stopPropagation());                   // não aciona os cliques da página
+    box.querySelector('.sim').onclick = () => fim(inp.value.trim());
+    box.querySelector('.nao').onclick = () => fim(null);
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); fim(inp.value.trim()); } else if (e.key === 'Escape') fim(null); };
+    inp.focus(); inp.select();
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+}
 // localStorage protegido (navegador anônimo ou bloqueado não quebra a página)
 const memoria = prefixo => ({
   ler(k, padrao = '') { try { return localStorage.getItem(prefixo + k) ?? padrao; } catch (e) { return padrao; } },
