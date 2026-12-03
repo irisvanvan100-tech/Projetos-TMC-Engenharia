@@ -71,7 +71,7 @@ body.busy{cursor:progress}
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
 let perfil, editor = false, aoVivo = false, obras = [], status = {}, pesos = [], hist = [];
-const st = { tela: 'c', obra: null, bloco: 0, apt: -1, aberta: -1, edita: null };
+const st = { tela: new URLSearchParams(location.search).get('tela') === 'o' ? 'o' : 'c', obra: null, bloco: 0, apt: -1, aberta: -1, edita: null };   // ?tela=o: menu Obras › Cadastro
 
 // ===== DADOS =====
 async function carregar() {

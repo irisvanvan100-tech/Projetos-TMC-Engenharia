@@ -32,7 +32,7 @@ const pendAbertas = s => T.pend.filter(p => p.servico_id === s.id && !p.resolvid
 const emAberto = s => !s.pago_em || pendAbertas(s).length > 0;     // sai da lista quando está pago e sem pendência
 const funcoesT = () => [...new Set([...FUNCOES_TERC, ...T.ter.map(x => x.funcao)])];
 const local = s => `Bloco ${s.bloco} • Apto ${s.apto}`;
-const ordemT = (a, b) => terDe(a.terceirizado_id).nome.localeCompare(terDe(b.terceirizado_id).nome) || a.bloco - b.bloco || a.apto.localeCompare(b.apto);
+const ordemT = (a, b) => terDe(a.terceirizado_id).nome.localeCompare(terDe(b.terceirizado_id).nome) || a.bloco - b.bloco || String(a.apto || '').localeCompare(String(b.apto || ''));
 const mesmaObraT = (a, b) => semAcento(String(a || '').trim().toUpperCase()) === semAcento(String(b || '').trim().toUpperCase());
 // Folha da quinzena: serviços de terceirizados da obra concluídos até o fim da quinzena e ainda a pagar, ou pagos dentro dela
 function tercDaQuinzena(q) {

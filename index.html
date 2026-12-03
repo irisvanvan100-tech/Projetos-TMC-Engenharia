@@ -15,7 +15,7 @@ a{color:inherit;text-decoration:none}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .num{font-variant-numeric:tabular-nums}
 .gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.lim{max-width:1080px;margin:0 auto}
+.lim{max-width:1280px;margin:0 auto}
 
 /* login */
 .entrada{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
@@ -48,7 +48,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .anel{--p:0;width:48px;height:48px;border-radius:50%;background:conic-gradient(var(--oliva) calc(var(--p)*1%),#e6e0d4 0);display:grid;place-items:center;flex:none}
 .anel span{width:38px;height:38px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
 .semobra{margin-top:-48px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
 .obra small.docx{display:block;max-width:250px;color:#8a5a00;white-space:normal;line-height:1.3;margin-top:2px}
 .kpi.kdoc b{font-size:18px}
 .kpi.kdoc i{display:block;font-style:normal;font-size:12px;color:var(--suave)}
@@ -77,8 +77,40 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .bd{background:var(--alerta);color:#fff;border-radius:20px;font-size:11px;font-weight:700;padding:1px 7px;white-space:nowrap}
 .nivel{font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;background:#f3efe6;border:1px solid var(--borda);color:var(--suave);white-space:nowrap}
 .esperando{color:#b9b3a6!important}
-@media (max-width:900px){.etapas{grid-template-columns:1fr 1fr}}
-@media (max-width:520px){.etapas{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
+/* gráficos do Início */
+:root{--exec:#3f8f4f;--pago:#257de0}
+.graficos{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;padding-block:14px 36px;align-items:start}
+.graficos .g{grid-column:span 3}.graficos .p{grid-column:span 2}
+@media (max-width:1200px){.graficos{grid-template-columns:1fr 1fr}.graficos .g,.graficos .p{grid-column:span 1}}
+.pc{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:16px 18px;min-width:0}
+.pc h2{margin:0 0 2px;font-size:16px}
+.pc .sub2{margin:0 0 12px;font-size:12.5px;color:var(--suave)}
+.pc .vazio2{color:var(--suave);font-size:14px;margin:6px 0 0}
+.leg{display:flex;gap:16px;font-size:13px;margin:0 0 10px}.leg span{display:flex;align-items:center;gap:6px}.leg i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.hb{display:grid;grid-template-columns:minmax(110px,170px) 1fr 44px;gap:7px 10px;align-items:center;font-size:13px}
+.hb .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4f564a}
+.hb .t{height:14px;background:#f0ece3;border-radius:4px;position:relative;overflow:hidden}
+.hb .t span{position:absolute;left:0;top:0;bottom:0;background:var(--exec);border-radius:0 4px 4px 0}
+.hb .v{text-align:right;font-weight:600}
+.hb2{display:grid;grid-template-columns:minmax(100px,150px) 1fr 88px;gap:9px 10px;align-items:center;font-size:13px}
+.hb2 .n{color:#4f564a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb2 .t{display:flex;flex-direction:column;gap:2px}
+.hb2 .t div{height:9px;background:#f0ece3;border-radius:3px;position:relative;overflow:hidden}
+.hb2 .t span{position:absolute;left:0;top:0;bottom:0;border-radius:0 3px 3px 0}
+.hb2 .v{text-align:right;font-size:12px;line-height:1.25;color:#4f564a}
+.blocos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.blocos>div{background:#f7f4ee;border-radius:10px;padding:10px 6px;text-align:center}
+.blocos small{color:var(--suave);font-size:12px}.blocos b{display:block;font-size:20px;color:var(--olivaesc)}
+.mini{display:flex;gap:3px;justify-content:center;margin-top:6px}.mini i{width:17px;height:17px;border-radius:3px;display:block}
+.escala{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--suave);margin-top:10px}.escala i{width:14px;height:10px;border-radius:2px;display:block}
+.passos{display:flex;flex-direction:column;gap:8px}
+.passos div{display:flex;gap:10px;align-items:center;font-size:14px}
+.passos .b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#eee;color:#555;flex:none}
+.passos .ok .b{background:var(--exec);color:#fff}.passos .na .b{background:#bbb;color:#fff}.passos .at{font-weight:700}.passos .at .b{background:#f2c94c;color:#4a3800}
+.compra{list-style:none;padding:0;margin:0}.compra li{margin:0 0 9px;font-size:14px;line-height:1.35}.compra small{display:block;color:var(--suave);font-size:12.5px}
+.pc .mais{display:inline-block;margin-top:8px;font-size:13px;font-weight:600;color:var(--oliva)}
+@media (max-width:900px){.graficos{grid-template-columns:1fr}}
+@media (max-width:520px){.kpis{grid-template-columns:1fr 1fr}.hb{grid-template-columns:110px 1fr 40px}.hb2{grid-template-columns:96px 1fr 80px}.pc{padding:14px}}
 @media (prefers-reduced-motion:reduce){.card,.kpi .bar span{transition:none}}
 </style>
 </head>
@@ -114,7 +146,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
     <div class="kpis" id="kpis"></div>
     <div id="avisos" hidden></div>
     <a class="cont" id="cont" hidden></a>
-    <div class="etapas" id="etapas"></div>
+    <div class="graficos" id="graficos"></div>
   </div></main>
 </div>
 
@@ -286,18 +318,60 @@ function desenha() {
     return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}">${p != null ? `<span class="anel" style="--p:${p.toFixed(0)}" title="Obra executada"><span class="num">${p.toFixed(0)}%</span></span>` : ''}${f?.total ? `<span class="anel fin" style="--p:${f.fin.toFixed(0)}" title="Dinheiro pago"><span class="num">${f.fin.toFixed(0)}%</span></span>` : ''}<span><b>${esc(x.nome)}</b><small>${f?.total ? `Obra <em class="vf">${pct(f.fis)}%</em> • Pago <em class="vp">${pct(f.fin)}%</em>` : x.blocos ? `${x.blocos} blocos • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small>${dc ? `<small class="docx">${dc.atual ? '📄 ' + esc(dc.atual) + (dc.proxima ? ' → ' + esc(dc.proxima) : '') : '📄 Documentação concluída'}</small>` : ''}</span></button>`; }).join('');
   $('obras').hidden = !obras.length; $('kpis').classList.toggle('semobra', !obras.length);
   const k = [];
-  if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%"></span></div></div>`);
+  if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%;background:var(--exec)"></span></div></div>`);
   if (pode('documentacao') && o && n.documentacao) k.push(n.documentacao.atual
     ? `<div class="kpi kdoc"><small>Documentação • ${n.documentacao.feitos} de ${n.documentacao.total}</small><b>📄 ${esc(n.documentacao.atual)}</b><i>${n.documentacao.proxima ? 'Próxima: ' + esc(n.documentacao.proxima) : 'É o último documento'}</i></div>`
     : kpi('Documentação', '✅', 'toda concluída'));
+  if (pode('fisico') && o && n.fisico?.total) k.push(`<div class="kpi"><small>Dinheiro pago</small><b class="num">${pct(n.fisico.fin)}%</b><div class="bar"><span style="width:${n.fisico.fin}%;background:var(--pago)"></span></div><i>${n.fisico.frente ? 'Obra na frente do pagamento ✅' : 'Pago ' + reais(-n.fisico.folga) + ' a mais que o executado'}</i></div>`);
   if (pode('material') && o) k.push(n.material ? kpi('Material a pagar', reais(n.material.v), `${n.material.n} ${n.material.n === 1 ? 'entrega' : 'entregas'}`, n.material.v > 0) : kpi('Material a pagar', '…'));
   if (pode('retrabalhos') && o) k.push(n.retrabalhos ? kpi('Pendências de retrabalho', n.retrabalhos.n, `${n.retrabalhos.inc} a completar`, n.retrabalhos.n > 0) : kpi('Pendências de retrabalho', '…'));
+  if (pode('folha') && o && D.terc) { const l = D.terc.filter(x => mesma(x.obra, o.nome)), v = l.reduce((a, x) => a + (+x.valor || 0), 0); k.push(kpi('Terceirizados a pagar', reais(v), `${l.length} ${l.length === 1 ? 'serviço concluído' : 'serviços concluídos'}`, v > 0)); }
   if (pode('folha')) k.push(n.folha === undefined ? kpi('Folha da quinzena', '…') : n.folha ? kpi('Folha da quinzena', reais(n.folha.total), `${n.folha.func} funcionários • ${esc(n.folha.q.obra)}`) : kpi('Folha da quinzena', '—', 'nenhuma quinzena'));
   $('kpis').innerHTML = k.join(''); $('kpis').hidden = !k.length;
   desenhaAvisos();
-  $('etapas').innerHTML = Object.entries(ETAPAS).map(([e, ks], i) => { const l = ks.filter(pode); if (!l.length) return '';
-    return `<section class="etapa"><h3><i>${i + 1}</i>${e}</h3>${l.map(m => { const [a, b, bd] = textos(m, n), esp = a === 'carregando…';
-      return `<a class="card" href="${TMC.MODULOS[m].pagina}"><span class="ic">${svg(m)}</span><div><b>${esc(TMC.MODULOS[m].titulo)}</b><small class="${esp ? 'esperando' : ''}">${esc(a)}</small><small>${esc(b)}</small></div>${bd ? `<span class="bd num">${bd}</span>` : P[m] === 'ver' ? '<span class="nivel">só ver</span>' : ''}</a>`; }).join('')}</section>`; }).join('');
+  desenhaGraficos(n, o);
+}
+// ===== GRÁFICOS da obra escolhida =====
+const APTS = ['101', '102', '201', '202'];
+const nomeCurto = s => { const t = { 'ACABAMENTOS DE ESTRUTURAS E ALVENARIAS': 'Reboco e gesso', 'ÁREAS EXTERNAS - PRÉDIO': 'Áreas externas' }[s] || s.replace('ESTRUTURA E ALVENARIA - ', 'ESTRUTURA ');
+  return t.charAt(0) + t.slice(1).toLowerCase(); };
+// % de cada apartamento (mesma conta do andamento da obra, com os pesos dos setores)
+function aptosPct(linhas, aptos, ps) {
+  const m = {}; linhas.forEach(r => m[r.setor + '|' + r.item + '|' + r.apto] = VAL[r.nivel] || 0);
+  const pw = pesosSetores(ps), tot = pw.reduce((a, b) => a + b, 0);
+  return Array.from({ length: aptos }, (_, ap) => SETORES.reduce((a, s, si) => a + pw[si] * s.itens.reduce((b, _, ii) => b + (m[si + '|' + ii + '|' + ap] || 0), 0) / s.itens.length, 0) / tot);
+}
+// um tom de verde, do mais claro (pouco feito) ao mais escuro (pronto)
+const RAMPA = ['#ece7dc', '#d3e5cb', '#a8cc9a', '#73ad69', '#3f8f4f', '#28683a'];
+const tom = v => RAMPA[v >= 100 ? 5 : v >= 75 ? 4 : v >= 50 ? 3 : v >= 25 ? 2 : v > 0 ? 1 : 0];
+function avisosDaObra(ob) {
+  const st = D.cronograma?.st || D.fisico?.st, e = D.estoque;
+  if (!st || !e?.mt?.length || !e.mo?.length || !ob?.blocos) return null;
+  return avisosCompra(setoresPct(st.filter(s => s.obra === ob.nome), ob.blocos * 4), faltasDaObra(e.mo, ob, e.mt, e.mv, e.perda));
+}
+function desenhaGraficos(n, ob) {
+  const c = pode('cronograma') ? D.cronograma : D.fisico, cards = [];
+  if (ob && c?.st && ob.blocos) {
+    const linhas = c.st.filter(s => s.obra === ob.nome), aptos = ob.blocos * 4, sp = setoresPct(linhas, aptos);
+    cards.push(`<section class="pc g"><h2>Andamento por setor</h2><p class="sub2">% de cada setor do Cronograma — média dos ${aptos} apartamentos de ${esc(ob.nome)}</p>
+      <div class="hb">${SETORES.map((s, i) => `<span class="n" title="${esc(s.nome)}">${esc(nomeCurto(s.nome))}</span><span class="t" title="${esc(nomeCurto(s.nome))}: ${pct(sp[i])}%"><span style="width:${sp[i]}%"></span></span><span class="v num">${Math.round(sp[i])}%</span>`).join('')}</div></section>`);
+    if (n.fisico?.total) cards.push(`<section class="pc g"><h2>Executado × Pago por etapa</h2><p class="sub2">Físico-Financeiro: quanto cada etapa do contrato andou e quanto dela já foi pago</p>
+      <div class="leg"><span><i style="background:var(--exec)"></i>Executado</span><span><i style="background:var(--pago)"></i>Pago</span></div>
+      <div class="hb2">${n.fisico.etapas.map(e => `<span class="n" title="${esc(e.nome)}">${esc(e.nome.replace('Estrutura e alvenaria - ', 'Estrutura '))}</span><span class="t" title="${esc(e.nome)}: executado ${pct(e.fis)}% • pago ${pct(e.fin)}%"><div><span style="width:${Math.min(100, e.fis)}%;background:var(--exec)"></span></div><div><span style="width:${Math.min(100, e.fin)}%;background:var(--pago)"></span></div></span><span class="v num">${Math.round(e.fis)}% exec.<br>${Math.round(e.fin)}% pago</span>`).join('')}</div></section>`);
+    const ap = aptosPct(linhas, aptos, c.ps);
+    cards.push(`<section class="pc p"><h2>Andamento por bloco</h2><p class="sub2">Cada quadrinho é um apartamento (101, 102, 201, 202)</p><div class="blocos">${Array.from({ length: ob.blocos }, (_, b) => { const l = ap.slice(b * 4, b * 4 + 4);
+      return `<div><small>Bloco ${b + 1}</small><b class="num">${Math.round(l.reduce((a, v) => a + v, 0) / 4)}%</b><span class="mini">${l.map((v, i) => `<i style="background:${tom(v)}" title="Bloco ${b + 1} • Apto ${APTS[i]}: ${pct(v)}%"></i>`).join('')}</span></div>`; }).join('')}</div>
+      <div class="escala">0%${RAMPA.map(r => `<i style="background:${r}"></i>`).join('')}100%</div></section>`);
+  }
+  if (pode('documentacao') && ob && n.documentacao) {
+    const s = n.documentacao, i = s.atual ? DOCUMENTOS.indexOf(s.atual) : DOCUMENTOS.length, ini = Math.max(0, Math.min(i - 2, DOCUMENTOS.length - 5));
+    cards.push(`<section class="pc p"><h2>📄 Documentação</h2><p class="sub2">${s.feitos} de ${s.total} concluídos${s.atual ? '' : ' — toda concluída 🎉'}</p><div class="passos">${DOCUMENTOS.slice(ini, ini + 5).map((d, k) => { const st = s.porDoc[d]?.status, j = ini + k;
+      return `<div class="${st === 'ok' ? 'ok' : st === 'na' ? 'na' : d === s.atual ? 'at' : ''}"><span class="b">${st === 'ok' ? '✓' : j + 1}</span>${esc(d)}${st === 'na' ? ' (não se aplica)' : d === s.atual ? ' — atual' : d === s.proxima ? ' — próxima' : ''}</div>`; }).join('')}</div><a class="mais" href="documentacao.html">Abrir a Documentação ›</a></section>`);
+  }
+  const av = avisosDaObra(ob);
+  if (av) cards.push(`<section class="pc p"><h2>⚠️ Hora de comprar</h2><p class="sub2">Setores perto do fim e o que falta comprar para a próxima etapa</p>${av.length
+    ? `<ul class="compra">${av.map(a => `<li>${textoAviso(a)}</li>`).join('')}</ul><a class="mais" href="material.html?obra=${encodeURIComponent(ob.nome)}&aba=compras">Abrir a Lista de compras ›</a>` : '<p class="vazio2">Nada para comprar agora nesta obra ✅</p>'}</section>`);
+  $('graficos').innerHTML = cards.join(''); $('graficos').hidden = !cards.length;
 }
 const kpi = (t, v, s = '', alerta = false) => v === '…' && falhou.size && [...falhou].some(m => t.toLowerCase().includes({ cronograma: 'andamento', material: 'material', retrabalhos: 'retrabalho', folha: 'folha' }[m])) ? kpi(t, '—', 'não carregou') : `<div class="kpi ${alerta ? 'alerta' : ''}"><small>${t}</small><b class="num">${v}</b><i>${s}</i></div>`;
 // "Continuar de onde parou": vistoria em andamento guardada neste aparelho
@@ -313,10 +387,10 @@ $('obras').onclick = e => { const b = e.target.closest('[data-obra]'); if (b) { 
 const escolheObra = () => { obraSel = obras.find(o => o.nome === mem.ler('obra'))?.nome || obras[0]?.nome || ''; };
 function mostrarPainel() {
   $('ola').innerHTML = `${ola()}, ${esc(P.nome)}<small>${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</small>`;
-  tela('painel'); desenha(); continuar();
+  tela('painel'); TMC.menuLateral(P); desenha(); continuar();
 }
 // Folha e Prestação de Contas têm valores sensíveis: não ficam na cópia do aparelho
-const NA_COPIA = m => !['folha', 'prestacao'].includes(m);
+const NA_COPIA = m => !['folha', 'prestacao', 'terc'].includes(m);
 // Físico-financeiro na cópia: só o total pago por obra e etapa (sem a lista das medições)
 const resumoFF = v => { const t = {}; v.md.forEach(m => { const k = m.obra + '|' + m.etapa; (t[k] ??= { obra: m.obra, etapa: m.etapa, valor: 0 }).valor += +m.valor; }); return { ...v, md: Object.values(t) }; };
 
@@ -327,7 +401,9 @@ async function abrirPainel() {
   let algumFalhou = false;
   const leituras = mods.filter(m => LEITURAS[m]).map(m => LEITURAS[m]().then(r => { D[m] = r; desenha(); }, () => { algumFalhou = true; if (D[m] === undefined) falhou.add(m); desenha(); }));
   // obras (lista do cronograma), se o usuário tiver algum módulo que as use
-  if (['cronograma', 'estoque', 'material', 'retrabalhos', 'vistoria', 'entrega', 'documentacao'].some(pode))
+  // terceirizados: serviços concluídos (100%) ainda não pagos (aba Terceirizados da Folha)
+  if (pode('folha')) leituras.push(todos(() => sb.from('terceiro_servicos').select('obra,valor').eq('nivel', 'D').is('pago_em', null)).then(r => { D.terc = r; desenha(); }, () => { D.terc = []; }));
+  if (['cronograma', 'estoque', 'material', 'retrabalhos', 'vistoria', 'entrega', 'documentacao', 'fisico', 'folha'].some(pode))
     leituras.push(sb.from('crono_obras').select('*').order('nome').then(ok).then(o => { obras = o; escolheObra(); desenha(); }, () => { algumFalhou = true; }));
   await Promise.all(leituras);
   avisoCopia(algumFalhou ? '⚠️ Alguns números não atualizaram. Confira a internet.' : '');

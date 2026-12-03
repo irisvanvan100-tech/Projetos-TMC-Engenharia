@@ -216,7 +216,58 @@ async function logoPdf() {
 // ----- abertura padrão de cada página -----
 TMC.sair = async function () { copia.apagarTudo(); await sb.auth.signOut(); location.replace('index.html'); };
 // Cabeçalho: nome, nível de acesso, Início e Sair
+// ----- Painel lateral (todas as páginas): grupos e páginas; cada pessoa vê só o que tem permissão -----
+// m = módulo que libera o item | novo = ainda em construção (aparece só para o administrador)
+TMC.MENU = [
+  { t: 'Início', ic: '🏠', p: 'index.html', sempre: true },
+  { t: 'Obras', ic: '🏗', sub: [
+    { t: 'Cadastro', p: 'cronograma.html?tela=o', m: 'cronograma' },
+    { t: 'Andamento', p: 'cronograma.html', m: 'cronograma' },
+    { t: 'Entregues', p: 'construcao.html?p=entregues', novo: true },
+    { t: 'Orçamentos', p: 'construcao.html?p=orcamentos', novo: true }] },
+  { t: 'Compras', ic: '🛒', p: 'material.html', m: 'material' },
+  { t: 'Estoque', ic: '📦', sub: [
+    { t: 'Materiais', p: 'estoque.html', m: 'estoque' },
+    { t: 'Ferramentas', p: 'construcao.html?p=ferramentas', novo: true }] },
+  { t: 'Medições', ic: '📏', sub: [
+    { t: 'Cronograma', p: 'cronograma.html', m: 'cronograma' },
+    { t: 'Físico-financeiro', p: 'fisico_financeiro.html', m: 'fisico' },
+    { t: 'Folha de ponto', p: 'folha_ponto.html', m: 'folha' }] },
+  { t: 'Entregas', ic: '🔑', sub: [
+    { t: 'Vistorias', p: 'vistoria.html', m: 'vistoria' },
+    { t: 'Entrega das chaves', p: 'entrega_chaves.html', m: 'entrega' }] },
+  { t: 'Retrabalhos', ic: '🔧', p: 'retrabalhos.html', m: 'retrabalhos' },
+  { t: 'Documentação', ic: '📄', p: 'documentacao.html', m: 'documentacao' },
+  { t: 'Financeiro', ic: '💵', sub: [{ t: 'Prestação de contas', p: 'prestacao_contas.html', m: 'prestacao' }] },
+  { t: 'Vendas', ic: '💰', p: 'construcao.html?p=vendas', novo: true },
+  { t: 'Locações', ic: '🏘', p: 'construcao.html?p=locacoes', novo: true }
+];
+TMC.menuLateral = function (perfil) {
+  if (!perfil) return;
+  document.querySelector('nav.lat')?.remove(); document.querySelector('.latFundo')?.remove();
+  const ve = x => x.sempre || (x.novo ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
+  const aqui = location.pathname.split('/').pop() || 'index.html', busca = location.search;
+  const ativo = x => { const [arq, q] = x.p.split('?'); return arq === aqui && (q ? busca.includes(q) : !/tela=|p=/.test(busca)); };
+  const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${x.ic}</span>` : ''}${esc(x.t)}${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
+  const html = TMC.MENU.map(g => {
+    if (!g.sub) return ve(g) ? link(g) : '';
+    const l = g.sub.filter(ve); if (!l.length) return '';
+    return `<div class="grupo"><a href="${l[0].p}" class="${l.some(ativo) ? 'dentro' : ''}"><span class="ic">${g.ic}</span>${esc(g.t)}</a><div class="sub">${l.map(x => link(x)).join('')}</div></div>`;
+  }).join('');
+  document.body.insertAdjacentHTML('afterbegin', `<nav class="lat" aria-label="Menu do sistema"><a class="latMarca" href="index.html"><img src="logo.jpg" alt="TMC Engenharia"></a>${html}
+    <div class="latPe">${esc(perfil.nome)}${perfil.admin ? ' (admin)' : ''}<button type="button" class="latSair">Sair</button></div></nav><div class="latFundo"></div>`);
+  document.body.classList.add('comLat');
+  document.querySelector('.latSair').onclick = () => this.sair();
+  document.querySelector('.latFundo').onclick = () => document.body.classList.remove('menuAberto');
+  // botão ☰ (celular) no começo do cabeçalho da página
+  const cab = document.querySelector('header.topo, header.topo2 .lim');
+  if (cab && !cab.querySelector('.menuBtn')) {
+    cab.insertAdjacentHTML('afterbegin', '<button type="button" class="menuBtn" aria-label="Abrir o menu">☰</button>');
+    cab.querySelector('.menuBtn').onclick = () => document.body.classList.toggle('menuAberto');
+  }
+};
 TMC.cabecalho = function (perfil, editor, nivel = editor ? 'editor' : 'somente visualização') {
+  this.menuLateral(perfil);
   document.body.classList.toggle('view', !editor);
   if ($('quem')) $('quem').textContent = `${perfil.nome} (${nivel})`;
   if ($('linkInicio')) $('linkInicio').hidden = this.modulos(perfil).length < 2;

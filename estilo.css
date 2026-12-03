@@ -60,3 +60,34 @@ div.campoPg{margin:8px 0}
 .campoPgBt button{border:1px solid #cfc6b4;background:#fff;color:#333;border-radius:6px;padding:7px 14px;font-weight:600;cursor:pointer;width:auto;margin:0}
 .campoPgBt button.sim{background:#3f8f4f;border-color:#3f8f4f;color:#fff}
 .campoPgBt button.sim.perigo{background:#b3261e;border-color:#b3261e}
+
+/* ===== painel lateral (todas as páginas) ===== */
+.lat{position:fixed;left:0;top:0;bottom:0;width:240px;z-index:15;background:#3d4a35;color:#e9eee3;padding:14px 10px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:1px}
+.lat a{display:flex;align-items:center;gap:10px;color:#e9eee3;text-decoration:none;padding:8px 10px;border-radius:8px;font-size:14.5px;font-weight:600;line-height:1.25}
+.lat a:hover{background:#ffffff14}
+.lat a.on{background:#ffffff2e;color:#fff}
+.lat .ic{width:22px;text-align:center;flex:none}
+.lat .sub{margin:0 0 6px 30px;border-left:1px solid #ffffff2a;padding-left:6px}
+.lat .sub a{font-size:13.5px;font-weight:400;padding:6px 10px;color:#c3cdb9}
+.lat .sub a.on{color:#fff;font-weight:600}
+.lat .novo{margin-left:auto;font-size:10px;font-weight:700;background:#f2c94c;color:#4a3800;border-radius:10px;padding:1px 7px}
+.lat .latMarca{background:#fff;border-radius:10px;justify-content:center;padding:6px;margin:0 2px 12px}
+.lat .latMarca:hover{background:#fff}
+.lat .latMarca img{height:36px}
+.lat .latPe{margin-top:auto;padding:14px 10px 0;border-top:1px solid #ffffff22;font-size:13px;color:#c3cdb9;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.lat .latSair{background:#ffffff1f;color:#fff;border:0;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+.latFundo{display:none}
+body.comLat{padding-left:240px}
+body.comLat #linkInicio,body.comLat #btnSair,body.comLat .topo2 .marca,body.comLat .topo2 .sair{display:none!important}
+body.comLat .fab,body.comLat .fabC{left:240px}
+.menuBtn{display:none}
+@media (max-width:900px){
+  body.comLat{padding-left:0}
+  body.comLat .fab,body.comLat .fabC{left:0}
+  body.comLat #btnSair,body.comLat .topo2 .sair{display:inline-block!important}
+  .lat{width:270px;transform:translateX(-100%);transition:transform .2s;z-index:60}
+  body.menuAberto .lat{transform:none}
+  body.menuAberto .latFundo{display:block;position:fixed;inset:0;background:#0007;z-index:59}
+  .menuBtn{display:inline-flex;align-items:center;justify-content:center;background:#ffffff26;color:#fff;border:0;border-radius:8px;width:40px;height:40px;font-size:20px;cursor:pointer;flex:none}
+}
+@media print{.lat,.latFundo,.menuBtn{display:none!important}body.comLat{padding-left:0}}
