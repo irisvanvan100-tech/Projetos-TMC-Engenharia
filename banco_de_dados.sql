@@ -447,6 +447,20 @@ create table if not exists ff_medicoes (
 create index if not exists ff_medicoes_obra_idx on ff_medicoes (obra, data);
 
 -- ----------------------------------------------------------------------------
+-- 4e) DOCUMENTAÇÃO DA OBRA (certidão, ITBI, alvará, habite-se…). A lista e a ordem ficam no comum.js (DOCUMENTOS).
+--     Uma linha por obra + documento; sem linha = pendente. status: andamento | ok | na (não se aplica).
+-- ----------------------------------------------------------------------------
+create table if not exists docs_obra (
+  obra text not null,
+  doc text not null,
+  status text check (status in ('andamento','ok','na')),
+  obs text not null default '',
+  atualizado_em timestamptz not null default now(),
+  atualizado_por text,
+  primary key (obra, doc)
+);
+
+-- ----------------------------------------------------------------------------
 -- 5) USUÁRIOS E PERMISSÕES
 --    Cada usuário criado em Authentication > Users ganha uma linha em "perfis".
 --    Níveis por página: 'nenhum' (não entra) | 'ver' (só visualiza) | 'editar'
@@ -459,7 +473,7 @@ create table if not exists perfis (
 );
 -- uma coluna de permissão por módulo (para um módulo novo, basta acrescentar o nome na lista)
 do $$ declare m text; begin
-  foreach m in array array['folha','prestacao','cronograma','estoque','retrabalhos','vistoria','entrega','material','fisico'] loop
+  foreach m in array array['folha','prestacao','cronograma','estoque','retrabalhos','vistoria','entrega','material','fisico','documentacao'] loop
     execute format('alter table perfis add column if not exists %I text not null default ''nenhum'' check (%I in (''nenhum'',''ver'',''editar''))', m, m);
   end loop;
 end $$;
@@ -507,7 +521,8 @@ do $$ declare
     "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "material",
     "material_precos": "material", "material_entregas": "material",
     "ff_contratos": "fisico", "ff_medicoes": "fisico",
-    "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos"}';
+    "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos",
+    "docs_obra": "documentacao"}';
   p record; t text;
 begin
   -- apaga as regras antigas destas tabelas e das fotos/PDFs, e cria de novo
@@ -543,6 +558,7 @@ create policy "admin altera materiais" on materiais for update to authenticated 
 create policy "admin apaga materiais" on materiais for delete to authenticated using ((select eh_admin()));
 
 -- Acessos de leitura entre módulos
+create policy "documentacao ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('documentacao')));   -- lista de obras da Documentação
 create policy "folha ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('folha')));        -- terceirizados: obra e blocos
 create policy "estoque ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('estoque')));      -- campo "obra" do lançamento
 create policy "fisico ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('fisico')));      -- físico-financeiro usa o andamento
@@ -585,11 +601,11 @@ create policy "entrega le vistorias" on storage.objects for select to authentica
 --    Níveis: 'nenhum' | 'ver' | 'editar'. Ajuste e rode este bloco de novo quando quiser.
 -- ----------------------------------------------------------------------------
 update perfis set nome = 'Irisvan',   folha = 'editar', prestacao = 'editar', cronograma = 'editar', estoque = 'editar',
-                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', admin = true where lower(email) = lower('irisvan.van100@gmail.com');
+                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', admin = true where lower(email) = lower('irisvan.van100@gmail.com');
 update perfis set nome = 'Antônio',   folha = 'ver',    prestacao = 'nenhum'  where lower(email) = lower('antonio@tmc.com');
 update perfis set nome = 'Tatiane',   folha = 'editar', prestacao = 'nenhum'  where lower(email) = lower('tatiane@tmc.com');
 update perfis set nome = 'Tiago',     folha = 'editar', prestacao = 'ver', cronograma = 'editar', estoque = 'editar',
-                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', admin = false where lower(email) = lower('tiago@tmc.com');   -- edita tudo, menos a Prestação de Contas (só vê); admin é só o Irisvan
+                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', admin = false where lower(email) = lower('tiago@tmc.com');   -- edita tudo, menos a Prestação de Contas (só vê); admin é só o Irisvan
 update perfis set nome = 'Dona Clea', folha = 'nenhum', prestacao = 'ver'     where lower(email) = lower('donaclea@tmc.com');
 -- Exemplos para liberar os módulos novos (tire o "--" do começo e ajuste):
 -- update perfis set cronograma = 'ver'                       where lower(email) = lower('antonio@tmc.com');   -- chefe só acompanha

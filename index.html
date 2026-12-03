@@ -49,6 +49,9 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .anel span{width:38px;height:38px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
 .semobra{margin-top:-48px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+.obra small.docx{display:block;max-width:250px;color:#8a5a00;white-space:normal;line-height:1.3;margin-top:2px}
+.kpi.kdoc b{font-size:18px}
+.kpi.kdoc i{display:block;font-style:normal;font-size:12px;color:var(--suave)}
 .kpi{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:12px 14px;min-width:0}
 .kpi small{display:block;color:var(--suave);font-size:12px}
 .kpi b{display:block;font-size:22px;color:var(--olivaesc)}
@@ -158,10 +161,11 @@ const IC = {
   entrega: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
   material: '<path d="M2 16V6h11v10M13 9h5l4 4v3h-9"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
   fisico: '<path d="M12 3v18M5 21h14M4 7h16M4 7l-2 6a3 3 0 0 0 6 0zM20 7l-2 6a3 3 0 0 0 6 0z"/>',
-  prestacao: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>'
+  prestacao: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  documentacao: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/>'
 };
 const svg = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
-const ETAPAS = { Planejar: ['cronograma', 'material', 'estoque'], Executar: ['folha', 'retrabalhos'], Entregar: ['vistoria', 'entrega'], Financeiro: ['fisico', 'prestacao'] };
+const ETAPAS = { Planejar: ['cronograma', 'material', 'estoque'], Executar: ['folha', 'retrabalhos'], Entregar: ['vistoria', 'entrega'], Financeiro: ['fisico', 'prestacao'], Documentação: ['documentacao'] };
 const mem = memoria('tmc_inicio_');
 const reais = n => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
 const pct = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -192,6 +196,7 @@ const LEITURAS = {
     return { mv, mo, mt, perda: +pa };
   },
   vistoria: () => todos(() => sb.from('vistorias').select('obra,total_nc,criado_em')),
+  documentacao: () => todos(() => sb.from('docs_obra').select('obra,doc,status')),
   entrega: () => todos(() => sb.from('entregas_chaves').select('obra,data_entrega').order('data_entrega', { ascending: false })),
   async folha() {
     const q = ok(await sb.from('quinzenas').select('*').order('data_inicio', { ascending: false }).limit(1).maybeSingle()); if (!q) return null;
@@ -219,6 +224,7 @@ function andamento(nome) {
 function numeros() {
   const o = obraSel, r = {};
   if (D.cronograma) r.cronograma = andamento(o);
+  if (D.documentacao) r.documentacao = docsSituacao(D.documentacao.filter(x => x.obra === o));
   if (D.material) { const l = D.material.filter(x => mesma(x.obra, o)); r.material = { v: l.reduce((a, x) => a + x.quantidade * x.preco, 0), n: l.length }; }
   if (D.retrabalhos) { const l = D.retrabalhos.filter(x => mesma(x.obra, o)); r.retrabalhos = { n: l.length, inc: l.filter(x => !x.responsavel || !x.material).length }; }
   if (D.estoque) {
@@ -256,6 +262,7 @@ function textos(k, n) {
     case 'vistoria': return [`${x.n} ${x.n === 1 ? 'vistoria guardada' : 'vistorias guardadas'}`, x.nc ? `${x.nc} itens não conformes` : '', 0];
     case 'entrega': return [`${x.n} ${x.n === 1 ? 'chave entregue' : 'chaves entregues'}`, x.ult ? 'Última em ' + fmtData(x.ult) : '', 0];
     case 'folha': return x ? [`Quinzena ${fmtData(x.q.data_inicio).slice(0, 5)} a ${fmtData(x.q.data_fim).slice(0, 5)}`, `${x.func} funcionários • ${reais(x.total)}`, 0] : ['Nenhuma quinzena ainda', '', 0];
+    case 'documentacao': return x.atual ? [`${x.feitos} de ${x.total} documentos • atual: ${x.atual}`, x.proxima ? `Próxima: ${x.proxima}` : 'É o último documento', 0] : ['Documentação concluída 🎉', '', 0];
     case 'prestacao': return [`Saldo ${reais(x.saldo)}`, x.sem ? `${x.sem} sem comprovante` : 'Todos com comprovante', 0];
   }
 }
@@ -275,11 +282,14 @@ function desenhaAvisos() {
 }
 function desenha() {
   const n = numeros(), o = obras.find(x => x.nome === obraSel);
-  $('obras').innerHTML = obras.map(x => { const p = pode('cronograma') ? andamento(x.nome) : null, f = pode('fisico') ? ffDe(x.nome) : null;
-    return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}">${p != null ? `<span class="anel" style="--p:${p.toFixed(0)}" title="Obra executada"><span class="num">${p.toFixed(0)}%</span></span>` : ''}${f?.total ? `<span class="anel fin" style="--p:${f.fin.toFixed(0)}" title="Dinheiro pago"><span class="num">${f.fin.toFixed(0)}%</span></span>` : ''}<span><b>${esc(x.nome)}</b><small>${f?.total ? `Obra <em class="vf">${pct(f.fis)}%</em> • Pago <em class="vp">${pct(f.fin)}%</em>` : x.blocos ? `${x.blocos} blocos • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small></span></button>`; }).join('');
+  $('obras').innerHTML = obras.map(x => { const p = pode('cronograma') ? andamento(x.nome) : null, f = pode('fisico') ? ffDe(x.nome) : null, dc = pode('documentacao') && D.documentacao ? docsSituacao(D.documentacao.filter(d => d.obra === x.nome)) : null;
+    return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}">${p != null ? `<span class="anel" style="--p:${p.toFixed(0)}" title="Obra executada"><span class="num">${p.toFixed(0)}%</span></span>` : ''}${f?.total ? `<span class="anel fin" style="--p:${f.fin.toFixed(0)}" title="Dinheiro pago"><span class="num">${f.fin.toFixed(0)}%</span></span>` : ''}<span><b>${esc(x.nome)}</b><small>${f?.total ? `Obra <em class="vf">${pct(f.fis)}%</em> • Pago <em class="vp">${pct(f.fin)}%</em>` : x.blocos ? `${x.blocos} blocos • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small>${dc ? `<small class="docx">${dc.atual ? '📄 ' + esc(dc.atual) + (dc.proxima ? ' → ' + esc(dc.proxima) : '') : '📄 Documentação concluída'}</small>` : ''}</span></button>`; }).join('');
   $('obras').hidden = !obras.length; $('kpis').classList.toggle('semobra', !obras.length);
   const k = [];
   if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%"></span></div></div>`);
+  if (pode('documentacao') && o && n.documentacao) k.push(n.documentacao.atual
+    ? `<div class="kpi kdoc"><small>Documentação • ${n.documentacao.feitos} de ${n.documentacao.total}</small><b>📄 ${esc(n.documentacao.atual)}</b><i>${n.documentacao.proxima ? 'Próxima: ' + esc(n.documentacao.proxima) : 'É o último documento'}</i></div>`
+    : kpi('Documentação', '✅', 'toda concluída'));
   if (pode('material') && o) k.push(n.material ? kpi('Material a pagar', reais(n.material.v), `${n.material.n} ${n.material.n === 1 ? 'entrega' : 'entregas'}`, n.material.v > 0) : kpi('Material a pagar', '…'));
   if (pode('retrabalhos') && o) k.push(n.retrabalhos ? kpi('Pendências de retrabalho', n.retrabalhos.n, `${n.retrabalhos.inc} a completar`, n.retrabalhos.n > 0) : kpi('Pendências de retrabalho', '…'));
   if (pode('folha')) k.push(n.folha === undefined ? kpi('Folha da quinzena', '…') : n.folha ? kpi('Folha da quinzena', reais(n.folha.total), `${n.folha.func} funcionários • ${esc(n.folha.q.obra)}`) : kpi('Folha da quinzena', '—', 'nenhuma quinzena'));
@@ -317,7 +327,7 @@ async function abrirPainel() {
   let algumFalhou = false;
   const leituras = mods.filter(m => LEITURAS[m]).map(m => LEITURAS[m]().then(r => { D[m] = r; desenha(); }, () => { algumFalhou = true; if (D[m] === undefined) falhou.add(m); desenha(); }));
   // obras (lista do cronograma), se o usuário tiver algum módulo que as use
-  if (['cronograma', 'estoque', 'material', 'retrabalhos', 'vistoria', 'entrega'].some(pode))
+  if (['cronograma', 'estoque', 'material', 'retrabalhos', 'vistoria', 'entrega', 'documentacao'].some(pode))
     leituras.push(sb.from('crono_obras').select('*').order('nome').then(ok).then(o => { obras = o; escolheObra(); desenha(); }, () => { algumFalhou = true; }));
   await Promise.all(leituras);
   avisoCopia(algumFalhou ? '⚠️ Alguns números não atualizaram. Confira a internet.' : '');

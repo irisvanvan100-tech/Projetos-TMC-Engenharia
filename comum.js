@@ -80,6 +80,18 @@ function faltasDaObra(modelo, obra, materiais, movs, perdaPadrao) {
 const textoAviso = a => { const cap = t => t.charAt(0) + t.slice(1).toLowerCase();
   return `<b>${esc(cap(a.usa))}</b>: falta ${a.cats.map(c => `${esc(c.cat.toLowerCase())} (${c.n})`).join(', ')}<small>${esc(cap(a.gatilho))} em ${Math.round(a.g)}%</small>`; };
 
+// ----- Documentação da obra (página Documentação e Início): a ordem é a ordem em que os documentos são tirados -----
+const DOCUMENTOS = ['Certidão resumida', 'ITBI', 'Numeração', 'Unificação', 'Escritura', 'Licença ambiental', 'Alvará', 'Quadro de áreas',
+  'Manifestos', 'BCI', 'Água e energia', 'Habite-se', 'Certidão de averbação', 'Averbação da construção', 'Engenharia'];
+// linhas: docs_obra da obra ({ doc, status: 'andamento' | 'ok' | 'na' | null }). Atual = primeiro que não está OK nem "não se aplica".
+function docsSituacao(linhas) {
+  const porDoc = {}; (linhas || []).forEach(l => porDoc[l.doc] = l);
+  const feito = d => ['ok', 'na'].includes(porDoc[d]?.status);
+  const falta = DOCUMENTOS.filter(d => !feito(d));
+  const feitos = DOCUMENTOS.length - falta.length, na = DOCUMENTOS.filter(d => porDoc[d]?.status === 'na').length;
+  return { porDoc, feitos, na, total: DOCUMENTOS.length, pct: feitos / DOCUMENTOS.length * 100, atual: falta[0] || null, proxima: falta[1] || null };
+}
+
 // ----- Supabase -----
 const ok = r => { if (r.error) throw r.error; return r.data; };
 const msg = e => (e && e.message) || 'Erro inesperado.';

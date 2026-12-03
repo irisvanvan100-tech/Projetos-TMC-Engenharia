@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7A8B6F">
+<title>Documentação | TMC Engenharia</title>
+<link rel="stylesheet" href="estilo.css?v=20261203a">
+<link rel="stylesheet" href="componentes.css?v=20261203a">
+<style>
+select,input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.resumoDoc{display:flex;flex-direction:column;gap:10px}
+.resumoDoc .bar{height:10px;background:#eee;border-radius:5px;overflow:hidden}
+.resumoDoc .bar span{display:block;height:100%;background:#3f8f4f}
+.resumoDoc .cont{font-size:14px;color:var(--muted)}
+.passos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:480px){.passos{grid-template-columns:1fr}}
+.passo{border-radius:8px;padding:10px 12px;border:1px solid var(--line)}
+.passo small{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.passo b{font-size:17px}
+.passo.atual{background:#fff8e6;border-color:#f0c96a}
+.passo.prox{background:#eef3e8;border-color:#c9d8b8}
+.docs{display:flex;flex-direction:column;gap:8px}
+.doc{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface);display:grid;grid-template-columns:32px 1fr;gap:4px 10px;align-items:start}
+.doc .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:#eee;color:#555}
+.doc.ok .n{background:#3f8f4f;color:#fff}.doc.na .n{background:#bbb;color:#fff}.doc.andamento .n{background:#e8a33d;color:#fff}
+.doc.atual{border:2px solid #e0a63a;background:#fffbf0}
+.doc .t b{font-size:15px}
+.doc .st{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.doc .obs{display:block;font-size:13px;margin-top:2px}
+.doc .toque{grid-column:2;font-size:12px;color:var(--muted)}
+.doc[data-abre]{cursor:pointer}
+.doc .bt[hidden]{display:none}
+.doc .bt{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.doc .bt button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;font-size:13px}
+.doc .bt button.okb{background:#3f8f4f;border-color:#3f8f4f;color:#fff;font-weight:700}
+.tagAtual{font-size:11px;font-weight:700;background:#f2c94c;color:#5a4200;border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.alerta{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:50;width:min(440px,calc(100% - 32px));background:#fff;border:2px solid #3f8f4f;border-radius:12px;box-shadow:0 8px 30px #0003;padding:16px 18px}
+.alerta h3{margin:0 0 6px;font-size:17px;color:#2f6e3c}
+.alerta p{margin:0 0 4px}
+.alerta button{margin-top:10px}
+body.view .bt{display:none}
+</style>
+</head>
+<body>
+<p id="carregando">Carregando…</p>
+<div id="sistema" class="oculto">
+<header class="topo">
+  <img class="marca" src="logo.jpg" alt="TMC Engenharia">
+  <h1>Documentação</h1>
+  <span class="quem" id="quem"></span>
+  <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
+  <button id="btnSair" type="button">Sair</button>
+</header>
+<main class="wrap">
+  <section class="panel"><label class="f" for="obra"><b>Obra</b></label><select id="obra"></select></section>
+  <section class="panel resumoDoc" id="resumo"></section>
+  <section class="panel"><h2 style="margin:0 0 10px">Documentos, na ordem</h2><div class="docs" id="docs"></div></section>
+</main>
+</div>
+<div class="alerta" id="alerta" hidden role="alertdialog" aria-live="assertive"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=20261203a"></script>
+<script src="comum.js?v=20261203a"></script>
+<script>
+// Documentação da obra: cada documento passa de pendente → em andamento → OK (ou "não se aplica").
+// Ao dar OK, aparece um alerta com a PRÓXIMA documentação. O Início mostra a atual e a próxima de cada obra.
+let perfil, editor = false, obras = [], linhas = [];
+const mem = memoria('tmc_doc_');
+const st = { obra: mem.ler('obra'), aberto: null };   // aberto: documento com os botões à mostra (além do atual)
+const registrar = texto => sb.from('historico').insert({ modulo: 'documentacao', usuario: perfil.nome, texto }).then(() => {}, () => {});
+const ROTULO = { andamento: '🟠 Em andamento', ok: '✅ OK', na: '➖ Não se aplica' };
+
+async function carregar() {
+  [obras, linhas] = await Promise.all([
+    todos(() => sb.from('crono_obras').select('nome').order('nome')),
+    todos(() => sb.from('docs_obra').select('*'))]);
+}
+const daObra = () => linhas.filter(l => l.obra === st.obra);
+
+function render() {
+  if (!obras.some(o => o.nome === st.obra)) st.obra = obras[0]?.nome || '';
+  $('obra').innerHTML = obras.map(o => `<option ${o.nome === st.obra ? 'selected' : ''}>${esc(o.nome)}</option>`).join('') || '<option>Nenhuma obra no Cronograma</option>';
+  const s = docsSituacao(daObra());
+  $('resumo').innerHTML = `<div class="cont"><b>${s.feitos} de ${s.total}</b> documentos concluídos${s.na ? ` (${s.na} não se aplica${s.na > 1 ? 'm' : ''})` : ''}</div>
+    <div class="bar"><span style="width:${s.pct}%"></span></div>
+    ${s.atual ? `<div class="passos"><div class="passo atual"><small>📄 Documentação atual</small><b>${esc(s.atual)}</b>${s.porDoc[s.atual]?.status === 'andamento' ? '<br><small>em andamento</small>' : ''}</div>
+      <div class="passo prox"><small>➡️ Próxima</small><b>${s.proxima ? esc(s.proxima) : '— (é a última)'}</b></div></div>` : '<div class="passo prox"><b>🎉 Toda a documentação desta obra está concluída.</b></div>'}`;
+  $('docs').innerHTML = DOCUMENTOS.map((d, i) => {
+    const l = s.porDoc[d], cls = l?.status || 'pend', ehAtual = d === s.atual, mostra = ehAtual || st.aberto === i;
+    const quando = l?.atualizado_em ? ` em ${fmtData(String(l.atualizado_em).slice(0, 10))}${l.atualizado_por ? ' por ' + esc(l.atualizado_por) : ''}` : '';
+    return `<div class="doc ${cls} ${ehAtual ? 'atual' : ''}" data-abre="${i}"><span class="n">${l?.status === 'ok' ? '✓' : i + 1}</span>
+      <div class="t"><b>${esc(d)}</b>${ehAtual ? '<span class="tagAtual">ATUAL</span>' : ''}<span class="st">${l?.status ? ROTULO[l.status] + quando : '⚪ Pendente'}</span>${l?.obs ? `<span class="obs">📝 ${esc(l.obs)}</span>` : ''}</div>
+      ${editor && !mostra ? '<span class="toque">toque para opções ›</span>' : ''}<div class="bt" ${mostra ? '' : 'hidden'}>${l?.status === 'ok' || l?.status === 'na' ? `<button type="button" data-st="${i}|">↩ Desfazer</button>`
+        : `<button type="button" class="okb" data-st="${i}|ok">✅ Dar OK</button>${l?.status === 'andamento' ? '' : `<button type="button" data-st="${i}|andamento">🟠 Em andamento</button>`}<button type="button" data-st="${i}|na">➖ Não se aplica</button>`}
+        <button type="button" data-obs="${i}">📝 Observação</button></div></div>`;
+  }).join('');
+}
+
+async function salvar(doc, status, obs) {
+  const l = daObra().find(x => x.doc === doc);
+  if (!status && obs == null) {                       // voltar para pendente (mantém a observação, se houver)
+    if (!l) return;
+    if (l.obs) { const r = ok(await sb.from('docs_obra').update({ status: null, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome }).eq('obra', st.obra).eq('doc', doc).select()); Object.assign(l, r[0]); }
+    else { ok(await sb.from('docs_obra').delete().eq('obra', st.obra).eq('doc', doc)); linhas = linhas.filter(x => x !== l); }
+    return;
+  }
+  const dados = { obra: st.obra, doc, status: status === undefined ? (l?.status ?? null) : status, obs: obs ?? l?.obs ?? '', atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome };
+  const [r] = ok(await sb.from('docs_obra').upsert(dados, { onConflict: 'obra,doc' }).select());
+  if (l) Object.assign(l, r); else linhas.push(r);
+}
+
+function alerta(doc, s) {
+  $('alerta').innerHTML = `<h3>✅ OK: ${esc(doc)}</h3>${s.atual ? `<p>📄 <b>Próxima documentação necessária:</b></p><p style="font-size:19px"><b>${esc(s.atual)}</b></p>${s.proxima ? `<p class="cont" style="color:var(--muted)">Depois: ${esc(s.proxima)}</p>` : ''}` : '<p>🎉 Era o último: toda a documentação desta obra está concluída.</p>'}
+    <button type="button" class="btn" id="fechaAlerta">Entendi</button>`;
+  $('alerta').hidden = false; $('fechaAlerta').focus();
+}
+
+$('obra').onchange = e => { st.obra = e.target.value; mem.gravar('obra', st.obra); render(); };
+document.addEventListener('click', e => { if (e.target.id === 'fechaAlerta') $('alerta').hidden = true; });
+$('docs').addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) { const d = e.target.closest('[data-abre]'); if (d && editor) { st.aberto = st.aberto === +d.dataset.abre ? null : +d.dataset.abre; render(); } return; }
+  if (!editor || !st.obra) return;
+  try {
+    if (b.dataset.obs) {
+      const doc = DOCUMENTOS[+b.dataset.obs], l = daObra().find(x => x.doc === doc);
+      const obs = prompt(`Observação de “${doc}” (protocolo, prazo, o que falta…):`, l?.obs || ''); if (obs == null) return;
+      await salvar(doc, undefined, obs.trim()); registrar(`${st.obra} › ${doc}: observação “${obs.trim()}”`); return render();
+    }
+    const [i, status] = b.dataset.st.split('|'), doc = DOCUMENTOS[+i];
+    if (status === 'ok' && !confirm(`Dar OK em “${doc}” na obra ${st.obra}?`)) return;
+    if (!status && !confirm(`Voltar “${doc}” para pendente?`)) return;
+    await salvar(doc, status || null);
+    registrar(`${st.obra} › ${doc}: ${status ? ROTULO[status].replace(/^\S+ /, '') : 'voltou para pendente'}`);
+    st.aberto = null; render();
+    if (status === 'ok' || status === 'na') alerta(doc + (status === 'na' ? ' (não se aplica)' : ''), docsSituacao(daObra()));
+  } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
+});
+
+(async () => {
+  ({ perfil, editor } = await TMC.iniciarPagina('documentacao', carregar));
+  render(); TMC.mostrarPagina();
+})().catch(TMC.falhaAoAbrir);
+</script>
+</body>
+</html>

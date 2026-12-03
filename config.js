@@ -19,7 +19,8 @@ const TMC = {
     entrega:    { pagina: 'entrega_chaves.html',   titulo: 'Entrega de Chaves' },
     material:   { pagina: 'material.html',         titulo: 'Compras' },
     fisico:     { pagina: 'fisico_financeiro.html', titulo: 'Físico-Financeiro' },
-    prestacao:  { pagina: 'prestacao_contas.html', titulo: 'Prestação de Contas' }
+    prestacao:  { pagina: 'prestacao_contas.html', titulo: 'Prestação de Contas' },
+    documentacao: { pagina: 'documentacao.html',   titulo: 'Documentação' }
   },
   async sessao() { return (await sb.auth.getSession()).data.session; },
   // Perfil do usuário logado: { nome, folha, prestacao, cronograma, estoque, retrabalhos, vistoria, entrega, material, fisico } com níveis 'nenhum' | 'ver' | 'editar'
