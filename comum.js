@@ -248,16 +248,22 @@ TMC.menuLateral = function (perfil) {
   const ve = x => x.sempre || (x.novo ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
   const aqui = location.pathname.split('/').pop() || 'index.html', busca = location.search;
   const ativo = x => { const [arq, q] = x.p.split('?'); return arq === aqui && (q ? busca.includes(q) : !/tela=|p=/.test(busca)); };
-  const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${x.ic}</span>` : ''}${esc(x.t)}${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
+  const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${x.ic}</span>` : ''}<span class="tx">${esc(x.t)}</span>${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
   const html = TMC.MENU.map(g => {
     if (!g.sub) return ve(g) ? link(g) : '';
     const l = g.sub.filter(ve); if (!l.length) return '';
-    return `<div class="grupo"><a href="${l[0].p}" class="${l.some(ativo) ? 'dentro' : ''}"><span class="ic">${g.ic}</span>${esc(g.t)}</a><div class="sub">${l.map(x => link(x)).join('')}</div></div>`;
+    return `<div class="grupo"><a href="${l[0].p}" class="${l.some(ativo) ? 'dentro' : ''}"><span class="ic">${g.ic}</span><span class="tx">${esc(g.t)}</span></a><div class="sub">${l.map(x => link(x)).join('')}</div></div>`;
   }).join('');
-  document.body.insertAdjacentHTML('afterbegin', `<nav class="lat" aria-label="Menu do sistema"><a class="latMarca" href="index.html"><img src="logo.jpg" alt="TMC Engenharia"></a>${html}
-    <div class="latPe">${esc(perfil.nome)}${perfil.admin ? ' (admin)' : ''}<button type="button" class="latSair">Sair</button></div></nav><div class="latFundo"></div>`);
+  document.body.insertAdjacentHTML('afterbegin', `<nav class="lat" aria-label="Menu do sistema"><a class="latMarca" href="index.html"><img class="lg" src="logo.jpg" alt="TMC Engenharia"><img class="mi" src="icone.png" alt=""></a>${html}
+    <div class="latPe"><span class="tx">${esc(perfil.nome)}${perfil.admin ? ' (admin)' : ''}</span><button type="button" class="latPin"></button><button type="button" class="latSair">Sair</button></div></nav><div class="latFundo"></div>`);
   document.body.classList.add('comLat');
   document.querySelector('.latSair').onclick = () => this.sair();
+  // computador: o painel fica recolhido (só ícones) e abre ao passar o mouse; 📌 deixa fixo aberto (lembrado no aparelho)
+  const memLat = memoria('tmc_lat_'), pin = document.querySelector('.latPin');
+  const aplica = () => { const fixo = memLat.ler('fixo') === '1'; document.body.classList.toggle('latMini', !fixo);
+    pin.textContent = fixo ? '📌' : '📍'; pin.title = fixo ? 'Recolher o menu automaticamente' : 'Deixar o menu sempre aberto'; pin.setAttribute('aria-pressed', fixo); };
+  pin.onclick = () => { memLat.gravar('fixo', memLat.ler('fixo') === '1' ? '0' : '1'); aplica(); pin.blur(); };   // sem o foco, recolhe ao tirar o mouse
+  aplica();
   document.querySelector('.latFundo').onclick = () => document.body.classList.remove('menuAberto');
   // botão ☰ (celular) no começo do cabeçalho da página
   const cab = document.querySelector('header.topo, header.topo2 .lim');

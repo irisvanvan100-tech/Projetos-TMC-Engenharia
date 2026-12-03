@@ -77,12 +77,33 @@ div.campoPg{margin:8px 0}
 .lat .latPe{margin-top:auto;padding:14px 10px 0;border-top:1px solid #ffffff22;font-size:13px;color:#c3cdb9;display:flex;align-items:center;gap:10px;justify-content:space-between}
 .lat .latSair{background:#ffffff1f;color:#fff;border:0;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
 .latFundo{display:none}
+.lat .latMarca .mi{display:none;height:30px}
+.lat .latPin{background:#ffffff1f;border:0;border-radius:6px;padding:5px 8px;cursor:pointer;font-size:14px;margin-left:auto}
+.lat .latPe .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.comLat{padding-left:240px}
 body.comLat #linkInicio,body.comLat #btnSair,body.comLat .topo2 .marca,body.comLat .topo2 .sair{display:none!important}
 body.comLat .fab,body.comLat .fabC{left:240px}
 .menuBtn{display:none}
+/* recolhido: faixa de ícones; abre por cima da página ao passar o mouse (só no computador) */
+@media (min-width:901px){
+  body.comLat.latMini{padding-left:64px}
+  body.comLat.latMini .fab,body.comLat.latMini .fabC{left:64px}
+  body.latMini .lat{width:64px;overflow-x:hidden;transition:width .18s ease,box-shadow .18s}
+  body.latMini .lat a{white-space:nowrap}
+  body.latMini .lat:not(:hover):not(:focus-within) .tx,
+  body.latMini .lat:not(:hover):not(:focus-within) .novo,
+  body.latMini .lat:not(:hover):not(:focus-within) .sub,
+  body.latMini .lat:not(:hover):not(:focus-within) .latSair,
+  body.latMini .lat:not(:hover):not(:focus-within) .latMarca .lg{display:none}
+  body.latMini .lat:not(:hover):not(:focus-within) .latMarca .mi{display:block}
+  body.latMini .lat:not(:hover):not(:focus-within) .latPe{padding:14px 0 0;justify-content:center}
+  body.latMini .lat:not(:hover):not(:focus-within) .latPin{margin:0}
+  body.latMini .lat:hover,body.latMini .lat:focus-within{width:240px;box-shadow:6px 0 24px #0003}
+}
+@media (prefers-reduced-motion:reduce){body.latMini .lat{transition:none}}
 @media (max-width:900px){
   body.comLat{padding-left:0}
+  .lat .latPin{display:none}
   body.comLat .fab,body.comLat .fabC{left:0}
   body.comLat #btnSair,body.comLat .topo2 .sair{display:inline-block!important}
   .lat{width:270px;transform:translateX(-100%);transition:transform .2s;z-index:60}
