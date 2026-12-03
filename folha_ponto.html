@@ -53,7 +53,41 @@ dialog h3{margin:0 0 6px}
 .nota{margin:8px 0 0;font-size:13px;opacity:.85}
 @media(max-width:600px){.barra select{max-width:none}}
 /* abas e histórico de funcionários */
-.abas{display:flex;gap:6px;padding:14px 20px 0}
+.abas{display:flex;gap:6px;padding:14px 20px 0;flex-wrap:wrap}
+/* aba terceirizados */
+#telaTerc{padding:0 20px 40px}
+.tbarra{display:flex;gap:10px;flex-wrap:wrap;padding:16px 0 0;align-items:center}
+.tbarra select{max-width:340px;flex:1 1 200px}
+.hres small{display:block;font-size:12px;color:#6b7163}
+.hres .rpend{border-color:#e0a39a;background:#fdf1ee}.hres .rpend b{color:#a3392a}
+.tchips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.tchips button{background:#fff;color:var(--oliva);border-radius:20px;padding:6px 12px;font-size:13px}
+.tchips button[aria-pressed="true"]{background:var(--oliva);color:#fff}
+.tcard{background:#fff;border:1px solid var(--borda);border-left:6px solid var(--oliva);border-radius:8px;padding:12px 14px;margin-bottom:10px}
+.tcard.comPend{border-left-color:#c62828}
+.tcab{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tcab b{font-size:16px}.tcab a{text-decoration:none;margin-left:auto}
+.tfun{font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;background:#e7eedd;color:#3c5a2e;text-transform:uppercase}
+.tloc{color:#4f564a;margin:4px 0 8px;font-size:14px}
+.tniv{display:flex;gap:8px;align-items:center}
+.lt{display:flex;gap:4px}
+.lt button{width:36px;height:36px;padding:0;border-radius:8px;border:1px solid #ccc;background:#fff;color:#333;font-weight:700}
+.lt button.on{color:#fff;border:0}
+.lt button:disabled:not(.on){opacity:.4}
+.cA{background:#f2c94c!important}.cB{background:#e8a33d!important}.cC{background:#9bbf7a!important}.cD{background:#3f8f4f!important}
+.tprog{flex:1;min-width:30px;height:8px;background:#eee;border-radius:4px;overflow:hidden}
+.tprog span{display:block;height:100%;background:#3f8f4f}
+.tok{background:#e3f0e1;border-radius:6px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.5}
+.tok label{margin:8px 0 4px;font-size:13px}
+.tlinha{display:flex;gap:8px}.tlinha input{flex:1}
+.tpend{background:#fdf1ee;border:1px solid #efc2b8;border-radius:6px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.5}
+.tacoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+button.pq{padding:6px 10px;font-size:13px}
+.tzap{background:#25d366;color:#fff;border-radius:6px;padding:6px 10px;font-size:13px;text-decoration:none;font-weight:600}
+.tpess{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--borda)}
+.tpess small{display:block;color:#6b7163;font-size:12px}
+.taptos{display:flex;gap:14px;flex-wrap:wrap}.taptos .chk{margin:0}
+#dlgT{width:min(460px,94vw)}
 .abas button{flex:0 1 auto;background:#fff;color:var(--oliva)}
 .abas button[aria-pressed="true"]{background:var(--oliva);color:#fff;font-weight:600}
 .hfiltros{display:flex;gap:10px;flex-wrap:wrap;padding:16px 20px 0;align-items:center}
@@ -91,7 +125,7 @@ dialog h3{margin:0 0 6px}
   <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
   <button id="btnSair" type="button">Sair</button>
 </header>
-  <div class="abas"><button type="button" id="abaFolha" aria-pressed="true">🗓 Folha da quinzena</button><button type="button" id="abaHist" aria-pressed="false">👷 Histórico de funcionários</button></div>
+  <div class="abas"><button type="button" id="abaFolha" aria-pressed="true">🗓 Folha da quinzena</button><button type="button" id="abaHist" aria-pressed="false">👷 Histórico de funcionários</button><button type="button" id="abaTerc" aria-pressed="false">🔧 Terceirizados</button></div>
   <div id="telaFolha">
   <div class="barra">
     <select id="selQuinzena" aria-label="Quinzena"></select>
@@ -107,7 +141,15 @@ dialog h3{margin:0 0 6px}
     <div class="hres" id="hRes"></div>
     <div id="hLista"></div>
   </div>
+  <div id="telaTerc" hidden></div>
 </div>
+
+<dialog id="dlgT">
+  <h3 id="dlgTTitulo">Terceirizado</h3>
+  <div id="dlgTCorpo"></div>
+  <p class="erro" id="erroT"></p>
+  <div class="acoes"><button class="sec" data-fechar="dlgT">Cancelar</button><button id="btnSalvarT">Salvar</button></div>
+</dialog>
 
 <dialog id="dlgQ">
   <h3 id="dlgQTitulo">Nova quinzena</h3>
@@ -133,6 +175,7 @@ dialog h3{margin:0 0 6px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=20261202e"></script>
 <script src="comum.js?v=20261202e"></script>
+<script src="terceirizados.js?v=20261202e"></script>
 <script>
 // Camada de dados (Supabase). A tela só conversa com o banco por este objeto.
 const DB = {
@@ -417,12 +460,14 @@ $('hLista').addEventListener('click', e => {
   else abrirF('completar', 'Completar CPF', { nome: p.nome, antigo: { nome: p.ls[0].nome, funcao: p.funcao, valor: p.ls[0].valor_diaria } });
 });
 function aba(t) {
-  $('abaFolha').setAttribute('aria-pressed', t === 'folha'); $('abaHist').setAttribute('aria-pressed', t === 'hist');
-  $('telaFolha').hidden = t !== 'folha'; $('telaHist').hidden = t !== 'hist';
+  [['abaFolha', 'folha'], ['abaHist', 'hist'], ['abaTerc', 'terc']].forEach(([b, k]) => $(b).setAttribute('aria-pressed', t === k));
+  $('telaFolha').hidden = t !== 'folha'; $('telaHist').hidden = t !== 'hist'; $('telaTerc').hidden = t !== 'terc';
   if (t === 'hist') carregarHist();
+  if (t === 'terc') carregarTerc();
 }
 $('abaFolha').onclick = () => aba('folha');
 $('abaHist').onclick = () => { H = null; aba('hist'); };   // recarrega para incluir o que foi lançado na folha
+$('abaTerc').onclick = () => aba('terc');
 
 // Eventos
 $('selQuinzena').onchange = e => abrirQuinzena(e.target.value);

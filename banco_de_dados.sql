@@ -100,6 +100,47 @@ create table if not exists funcionarios (
 alter table funcionarios_quinzena add column if not exists funcionario_id uuid references funcionarios(id) on delete set null;
 create index if not exists funcionarios_quinzena_func_idx on funcionarios_quinzena (funcionario_id);
 
+-- 2b) TERCEIRIZADOS (aba da Folha de Ponto): bombeiro, gesseiro, carpinteiro, ceramista, instalador de esquadrias…
+-- Cada serviço é de um apartamento (obra / bloco / apto), com andamento A–D igual ao Cronograma.
+-- Em 100%: registra quem recebeu o serviço e o pagamento. Pendência fica aberta até resolver, contando as cobranças.
+create table if not exists terceirizados (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  funcao text not null,
+  telefone text not null default '',
+  criado_em timestamptz not null default now()
+);
+create table if not exists terceiro_servicos (
+  id uuid primary key default gen_random_uuid(),
+  terceirizado_id uuid not null references terceirizados on delete restrict,
+  obra text not null,
+  bloco int not null check (bloco > 0),
+  apto text not null,
+  servico text not null default '',
+  valor numeric(12,2),
+  nivel text check (nivel in ('A','B','C','D')),
+  concluido_em timestamptz,
+  recebido_por text,
+  recebido_em timestamptz,
+  pago_em timestamptz,
+  pago_por text,
+  criado_por text,
+  criado_em timestamptz not null default now()
+);
+create table if not exists terceiro_pendencias (
+  id uuid primary key default gen_random_uuid(),
+  servico_id uuid not null references terceiro_servicos on delete cascade,
+  descricao text not null,
+  criado_por text,
+  criado_em timestamptz not null default now(),
+  cobrancas int not null default 0,
+  ultima_cobranca timestamptz,
+  resolvida_em timestamptz,
+  resolvida_por text
+);
+create index if not exists terceiro_servicos_obra_idx on terceiro_servicos (obra);
+create index if not exists terceiro_pendencias_serv_idx on terceiro_pendencias (servico_id);
+
 -- ----------------------------------------------------------------------------
 -- 3) CRONOGRAMA (andamento por obra / bloco / apartamento)
 --    Lista de obras PRÓPRIA do cronograma (não mexe na Prestação de Contas).
@@ -459,6 +500,7 @@ do $$ declare
   -- tabela -> módulo que dá acesso
   acesso constant jsonb := '{
     "quinzenas": "folha", "funcionarios_quinzena": "folha", "pontos": "folha", "funcionarios": "folha",
+    "terceirizados": "folha", "terceiro_servicos": "folha", "terceiro_pendencias": "folha",
     "obras": "prestacao", "categorias": "prestacao", "lancamentos": "prestacao", "caixa": "prestacao", "comprovantes": "prestacao",
     "crono_obras": "cronograma", "crono_status": "cronograma", "crono_pesos": "cronograma",
     "materiais": "estoque", "movimentos": "estoque", "material_apelidos": "estoque",
@@ -501,6 +543,7 @@ create policy "admin altera materiais" on materiais for update to authenticated 
 create policy "admin apaga materiais" on materiais for delete to authenticated using ((select eh_admin()));
 
 -- Acessos de leitura entre módulos
+create policy "folha ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('folha')));        -- terceirizados: obra e blocos
 create policy "estoque ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('estoque')));      -- campo "obra" do lançamento
 create policy "fisico ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('fisico')));      -- físico-financeiro usa o andamento
 create policy "fisico ve andamento" on crono_status for select to authenticated using ((select pode_ver_modulo('fisico')));
