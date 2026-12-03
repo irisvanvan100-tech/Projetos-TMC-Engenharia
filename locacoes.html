@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Locações | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261203k">
+<link rel="stylesheet" href="estilo.css?v=20261203l">
 <style>
 main{max-width:1100px;margin:0 auto;padding:14px 20px 60px}
 .abasL{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
@@ -60,6 +60,21 @@ textarea{min-height:60px}
 .precosL input{text-align:right}
 .nota{font-size:13px;color:#6b7163;margin:8px 0 0}
 body.view .soEd{display:none!important}
+/* prévia do PDF (folha A4 na tela) */
+.folhaL{width:794px;min-height:1123px;background:#fff;color:#1c1c1c;box-shadow:0 2px 14px #0000002a;padding:40px 52px 34px;font:12.5px/1.45 Arial,Helvetica,sans-serif;display:flex;flex-direction:column;color-scheme:light}
+.folhaL .fh{display:flex;gap:18px;align-items:center}.folhaL .fh img{width:130px}
+.folhaL h3{margin:0;font-size:19px}.folhaL .sub{color:#555;font-size:12px;margin-top:3px}
+.folhaL .fi{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin:22px 0 14px;font-size:13px}
+.folhaL table{width:100%;border-collapse:collapse;font-size:12.5px}
+.folhaL th{background:#7a8b6f;color:#fff;text-align:left;padding:7px 8px;font-weight:600}
+.folhaL td{padding:6px 8px;border-bottom:1px solid #e5e5e5}
+.folhaL tr:nth-child(even) td{background:#f6f6f4}
+.folhaL .n{text-align:right;font-variant-numeric:tabular-nums}
+.folhaL tfoot td{background:#efe8dc!important;font-weight:700;font-size:13.5px;border:0}
+.folhaL .nota2{margin:12px 0 0;color:#333}.folhaL .falta{color:#a0281e}
+.folhaL .ass{margin-top:auto;padding-top:60px;display:grid;grid-template-columns:1fr 1fr;gap:40px;text-align:center;font-size:11px;color:#555}
+.folhaL .ass div{border-top:1px solid #222;padding-top:5px}
+.folhaL .rod{display:flex;justify-content:space-between;font-size:10px;color:#777;margin-top:22px}
 @media (max-width:600px){.itP{grid-template-columns:1fr auto}.itP .tot{grid-column:1/-1;text-align:left}}
 </style>
 </head>
@@ -78,9 +93,13 @@ body.view .soEd{display:none!important}
   <div id="app"></div>
 </main>
 </div>
+<div class="overlay" id="ovL" role="dialog" aria-modal="true" aria-label="Prévia do PDF" hidden>
+  <div class="ovbar"><b id="ovTit">Prévia</b><button class="claro" id="ovBaixar" type="button">⬇ Baixar PDF</button><button class="vidro" id="ovFechar" type="button">Fechar</button></div>
+  <div class="ovbody"><div id="ovCaixa" style="overflow:hidden;max-width:794px;margin:0 auto"><div class="scaler" id="ovEsc"><article class="folhaL" id="ovFolha"></article></div></div></div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261203k"></script>
-<script src="comum.js?v=20261203k"></script>
+<script src="config.js?v=20261203l"></script>
+<script src="comum.js?v=20261203l"></script>
 <script>
 // ============================================================
 // LOCAÇÕES: pedir equipamentos alugados (PDF do pedido) → marcar a chegada (começa a contar)
@@ -140,7 +159,7 @@ function rNovo() {
         <div class="qtdL"><button type="button" data-menos="${esc(i.nome)}" aria-label="Menos">−</button><input type="number" min="0" step="1" inputmode="numeric" data-q="${esc(i.nome)}" value="${q || ''}" placeholder="0" aria-label="Quantidade de ${esc(i.nome)}"><button type="button" data-mais="${esc(i.nome)}" aria-label="Mais">+</button></div>
         <div class="tot">${q ? brl(q * i.valor_mensal) + '/mês' : ''}</div></div>`; }).join('')}</div>
     <label class="f" for="nObs">Observação (opcional)</label><textarea id="nObs" placeholder="Ex.: entregar no bloco 2, falar com o Pedro"></textarea>
-    <div class="somaP"><span>${sel.length} ${sel.length === 1 ? 'item' : 'itens'} • <b id="nTot">${brl(tot)}</b> por mês</span><button class="btnL" id="nSalvar" type="button" ${sel.length && st.obra ? '' : 'disabled'}>💾 Salvar pedido e gerar PDF</button></div></section>`;
+    <div class="somaP"><span>${sel.length} ${sel.length === 1 ? 'item' : 'itens'} • <b id="nTot">${brl(tot)}</b> por mês</span><button class="btnL" id="nSalvar" type="button" ${sel.length && st.obra ? '' : 'disabled'}>💾 Salvar pedido e ver o PDF</button></div></section>`;
 }
 function rAcomp() {
   const obrasP = [...new Set(pedidos.map(p => p.obra))].sort();
@@ -192,8 +211,7 @@ async function salvarPedido() {
     pedidos.unshift(p); linhas.push(...l); mem.gravar('forn', fornecedor);
     registrar(`Pedido de locação nº ${p.id} em ${p.obra} (${fornecedor}): ${l.map(x => num(x.quantidade) + ' ' + x.item).join(', ')}`);
     st.qtd = {}; st.aba = 'acomp'; st.filtro = 'abertos'; mem.gravar('aba', 'acomp'); render();
-    toast(`Pedido nº ${p.id} salvo. Gerando o PDF…`);
-    await pdfPedido(p).catch(e => toast('Pedido salvo, mas o PDF não foi gerado: ' + msg(e)));
+    toast(`Pedido nº ${p.id} salvo.`); verPedido(p);
   } catch (e) { toast('Não foi possível salvar o pedido: ' + msg(e)); b.disabled = false; }
 }
 // marca chegada ou devolução (de uma linha ou de várias) com a data escolhida
@@ -209,7 +227,7 @@ async function marcar(ids, campo, ancora) {
     r.forEach(n => Object.assign(linhas.find(x => x.id === n.id), n));
     const p = pedidos.find(x => x.id === ls[0].pedido_id);
     registrar(`Locação nº ${p.id} (${p.obra}): ${nomeC} em ${dataBR(d)} — ${ls.map(x => num(x.quantidade) + ' ' + x.item).join(', ')}`);
-    render(); toast(campo === 'chegou_em' ? 'Chegada registrada: a contagem começou.' : situacao(p)[0] === 'devolvido' ? 'Tudo devolvido. Gere o PDF da devolução para pagar.' : 'Devolução registrada.');
+    render(); toast(campo === 'chegou_em' ? 'Chegada registrada: a contagem começou.' : situacao(p)[0] === 'devolvido' ? 'Tudo devolvido. Veja o PDF da devolução com o valor a pagar.' : 'Devolução registrada.');
   } catch (e) { toast('Não foi possível salvar: ' + msg(e)); }
 }
 $('app').addEventListener('click', async e => {
@@ -222,8 +240,8 @@ $('app').addEventListener('click', async e => {
   if (d.devolve) return marcar([+d.devolve], 'devolvido_em', b.closest('tr'));
   if (d.tudochegou) return marcar(doPedido(ped(d.tudochegou)).filter(x => !x.chegou_em).map(x => x.id), 'chegou_em', card.querySelector('.acP'));
   if (d.tudodevolve) return marcar(doPedido(ped(d.tudodevolve)).filter(x => x.chegou_em && !x.devolvido_em).map(x => x.id), 'devolvido_em', card.querySelector('.acP'));
-  if (d.pdfped) return pdfPedido(ped(d.pdfped)).catch(err => toast('Não foi possível gerar o PDF: ' + msg(err)));
-  if (d.pdfdev) return pdfDevolucao(ped(d.pdfdev)).catch(err => toast('Não foi possível gerar o PDF: ' + msg(err)));
+  if (d.pdfped) return verPedido(ped(d.pdfped));
+  if (d.pdfdev) return verDevolucao(ped(d.pdfdev));
   if (d.pago) {
     const p = ped(d.pago); if (!confirm(`Confirmar o pagamento de ${brl(totalCusto(p))} do pedido nº ${p.id} (${p.obra}) a ${p.fornecedor}?`)) return;
     try { const [r] = ok(await sb.from('loc_pedidos').update({ pago_em: new Date().toISOString(), pago_por: perfil.nome }).eq('id', p.id).select()); Object.assign(p, r);
@@ -260,6 +278,42 @@ $('app').addEventListener('change', async e => {
   }
 });
 $('abas').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.aba = b.dataset.aba; mem.gravar('aba', st.aba); render(); };
+
+// ===== PRÉVIA (na tela) e PDF (só ao clicar em Baixar) =====
+let baixarAtual = null;
+function previa(titulo, html, baixar) {
+  $('ovTit').textContent = titulo; $('ovFolha').innerHTML = html; baixarAtual = baixar;
+  abrirJanela($('ovL')); encaixarFolha($('ovCaixa'), $('ovEsc'), 794);
+}
+$('ovFechar').onclick = () => fecharJanela($('ovL'));
+$('ovBaixar').onclick = async () => { const b = $('ovBaixar'); b.disabled = true; b.textContent = 'Gerando…';
+  try { await baixarAtual(); } catch (e) { toast('Não foi possível gerar o PDF: ' + msg(e)); } b.disabled = false; b.textContent = '⬇ Baixar PDF'; };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ovL').hidden) fecharJanela($('ovL')); });
+addEventListener('resize', () => { if (!$('ovL').hidden) encaixarFolha($('ovCaixa'), $('ovEsc'), 794); });
+function folhaCab(titulo, p) {
+  const o = obras.find(x => x.nome === p.obra);
+  return `<div class="fh"><img src="logo.jpg" alt="TMC Engenharia"><div><h3>${titulo}</h3><div class="sub">Pedido nº ${p.id} • feito em ${dataBR(p.criado_em)}${p.criado_por ? ' por ' + esc(p.criado_por) : ''}</div></div></div>
+    <div class="fi"><span><b>Locador:</b> ${esc(p.fornecedor)}</span><span><b>Obra:</b> ${esc(p.obra)}</span><span><b>Locatário:</b> TMC Engenharia e Serviços Ltda</span><span>${o?.endereco ? '<b>Endereço:</b> ' + esc(o.endereco) : ''}</span></div>`;
+}
+const folhaPe = (p, a, b) => `<div class="ass"><div>${a}</div><div>${b}</div></div><div class="rod"><span>TMC Engenharia • Locações • ${esc(p.obra)}</span><span>Página 1 de 1</span></div>`;
+function verPedido(p) {
+  const l = doPedido(p);
+  previa(`Pedido de locação nº ${p.id}`, folhaCab('PEDIDO DE LOCAÇÃO DE EQUIPAMENTOS', p)
+    + `<table><thead><tr><th>Equipamento</th><th class="n">Quantidade</th><th class="n">Valor mensal (un.)</th><th class="n">Valor mensal</th></tr></thead><tbody>${l.map(x => `<tr><td>${esc(x.item)}</td><td class="n">${num(x.quantidade)}</td><td class="n">${brl(x.valor_mensal)}</td><td class="n">${brl(x.quantidade * x.valor_mensal)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="3" class="n">TOTAL POR MÊS</td><td class="n">${brl(mensal(l))}</td></tr></tfoot></table>
+      <p class="nota2">Forma de cobrança: ${COBR[p.cobranca]}. A contagem começa na data em que o material chega na obra.</p>${p.obs ? `<p class="nota2">Observação: ${esc(p.obs)}</p>` : ''}`
+    + folhaPe(p, 'Solicitado por — TMC Engenharia', 'Recebido por — ' + esc(p.fornecedor)), () => pdfPedido(p));
+}
+function verDevolucao(p) {
+  const l = doPedido(p).filter(x => x.devolvido_em), falta = doPedido(p).filter(x => !x.devolvido_em);
+  previa(`Devolução — pedido nº ${p.id}`, folhaCab('DEVOLUÇÃO DE EQUIPAMENTOS — VALOR A PAGAR', p)
+    + `<table><thead><tr><th>Equipamento</th><th class="n">Qtd.</th><th>Entrega</th><th>Devolução</th><th class="n">Dias</th><th class="n">Meses cobrados</th><th class="n">Mensal (un.)</th><th class="n">Valor</th></tr></thead><tbody>${l.map(x => { const c = custo(x, p.cobranca);
+        return `<tr><td>${esc(x.item)}</td><td class="n">${num(x.quantidade)}</td><td>${dataBR(x.chegou_em)}</td><td>${dataBR(x.devolvido_em)}</td><td class="n">${c.dias}</td><td class="n">${fmtMeses(c.meses)}</td><td class="n">${brl(x.valor_mensal)}</td><td class="n">${brl(c.valor)}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td colspan="7" class="n">TOTAL A PAGAR</td><td class="n">${brl(totalCusto(p, l))}</td></tr></tfoot></table>
+      <p class="nota2">Forma de cobrança: ${COBR[p.cobranca]}. Dias contados da entrega na obra até a devolução.</p>
+      ${falta.length ? `<p class="nota2 falta">Ainda na obra (não entram neste valor): ${falta.map(x => num(x.quantidade) + ' ' + esc(x.item)).join(', ')}.</p>` : ''}`
+    + folhaPe(p, 'Devolvido por — TMC Engenharia', 'Conferido por — ' + esc(p.fornecedor)), () => pdfDevolucao(p));
+}
 
 // ===== PDFs =====
 async function cabecalhoPdf(doc, titulo, p) {
