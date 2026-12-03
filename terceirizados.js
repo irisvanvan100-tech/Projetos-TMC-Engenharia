@@ -166,7 +166,7 @@ function janelaTerc(t) {
 
 function janelaServ(s) {
   if (!T.ter.length) return toast('Cadastre primeiro um terceirizado (+ Novo terceirizado).');
-  const o = T.obras.find(x => x.nome === (s?.obra || T.obra)); if (!o?.blocos) return toast('Cadastre a quantidade de blocos desta obra no Cronograma.');
+  const o = T.obras.find(x => x.nome === (s?.obra || T.obra)); if (!o?.blocos) return toast('Cadastre a quantidade de blocos desta obra em Obras › Cadastro.');
   janelaT(s ? 'Editar serviço' : 'Novo serviço — ' + o.nome, `
     <label for="tsTer">Terceirizado</label><select id="tsTer">${T.ter.map(t => `<option value="${t.id}" ${s?.terceirizado_id === t.id ? 'selected' : ''}>${esc(t.nome)} — ${esc(capT(t.funcao))}</option>`).join('')}</select>
     <label for="tsBloco">Bloco</label><select id="tsBloco">${Array.from({ length: o.blocos }, (_, i) => `<option ${s?.bloco === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>

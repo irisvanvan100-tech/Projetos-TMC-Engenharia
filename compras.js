@@ -59,12 +59,12 @@ function rC() {
   if (!modelo) return SEM_TABELAS;
   const o = obraCompra();
   if (cp.obra !== st.obra) { cp.obra = st.obra; cp.sel = {}; cp.listaId = null; cp.nome = ''; }   // trocou de obra: começa outra lista
-  if (!o) return '<div class="card">Cadastre a quantidade de blocos desta obra no <b>Cronograma</b> (aba Obras).</div>';
+  if (!o) return '<div class="card">Cadastre a quantidade de blocos desta obra em <b>Obras › Cadastro</b>.</div>';
   const plano = planejamento(), vale = k => plano.reduce((a, x) => a + (x.preco != null ? x[k] * x.preco : 0), 0);
   const semPreco = plano.filter(x => x.preco == null).length;
   const lista = filtraCat(plano, cp.cat, cp.busca).filter(x => !cp.soFalta || x.falta > 0);
   const av = avisosCompra(setoresPct(andamento.filter(s => s.obra === o.nome), o.blocos * 4), plano);
-  return (av.length ? `<div class="avisos"><h3>⚠️ Hora de comprar</h3>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</div>` : '') + `<div class="card"><p class="muted" style="margin:0">${o.poste ? `🔌 Obra <b>${textoPoste(o.poste)}</b>: ${o.poste === 'contrario' ? 'poste de 6 m, rack, barra roscada e +1 roldana por bloco incluídos' : 'sem poste, rack e barra roscada'}.<br>` : '⚠️ Posição do poste não informada (Cronograma › Obras › ✏️ Editar): previsto pelo modelo normal.<br>'}${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
+  return (av.length ? `<div class="avisos"><h3>⚠️ Hora de comprar</h3>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</div>` : '') + `<div class="card"><p class="muted" style="margin:0">${o.poste ? `🔌 Obra <b>${textoPoste(o.poste)}</b>: ${o.poste === 'contrario' ? 'poste de 6 m, rack, barra roscada e +1 roldana por bloco incluídos' : 'sem poste, rack e barra roscada'}.<br>` : '⚠️ Posição do poste não informada (Obras › Cadastro › ✏️ Editar): previsto pelo modelo normal.<br>'}${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
   <div class="resumo"><div>Previsto da obra<b>${brl(vale('prev'))}</b></div><div>Já comprado<b>${brl(vale('comp'))}</b></div><div>Falta comprar<b>${brl(vale('falta'))}</b></div></div>
   <div class="card"><input id="cBusca" placeholder="🔍 Buscar material" value="${esc(cp.busca)}" autocomplete="off">
     ${chipsCat(plano, cp.cat, 'data-ccat')}

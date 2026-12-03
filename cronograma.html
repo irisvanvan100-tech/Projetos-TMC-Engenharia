@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Cronograma | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261203g">
+<link rel="stylesheet" href="estilo.css?v=20261203h">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -55,18 +55,17 @@ body.busy{cursor:progress}
   <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
   <button id="btnSair" type="button">Sair</button>
 </header>
-  <div class="abas">
+  <div class="abas" id="abasCrono">
     <button data-tela="c" class="on">📅 Andamento</button>
-    <button data-tela="o">🏗️ Obras</button>
     <button data-tela="h">🕘 Histórico</button>
   </div>
   <main id="app"></main>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261203g"></script>
-<script src="comum.js?v=20261203g"></script>
-<script src="setores.js?v=20261203g"></script>
+<script src="config.js?v=20261203h"></script>
+<script src="comum.js?v=20261203h"></script>
+<script src="setores.js?v=20261203h"></script>
 <script>
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
@@ -137,7 +136,7 @@ async function salvarObra() {
     if (!o) {
       ok(await sb.from('crono_obras').insert(dados));
       obras.push(dados); obras.sort((a, x) => a.nome.localeCompare(x.nome));
-      st.obra = nome; st.bloco = 0; registrar(`Obra cadastrada: ${nome} (${b} blocos, ${b * 4} aptos, ${textoPoste(poste)})`); go('c');
+      st.obra = nome; st.bloco = 0; registrar(`Obra cadastrada: ${nome} (${b} blocos, ${b * 4} aptos, ${textoPoste(poste)})`); render(); toast('Obra cadastrada. O andamento dela fica em Medições › Cronograma.');
     } else {
       ok(await sb.from('crono_obras').update(dados).eq('nome', o.nome));
       if (nome !== o.nome) { status[nome] = status[o.nome]; delete status[o.nome]; if (st.obra === o.nome) st.obra = nome; }
@@ -165,7 +164,7 @@ async function delObra(i, ancora) {
 // ===== TELAS =====
 function rC() {
   const ativas = obras;
-  if (!ativas.length) return `<div class="card">Nenhuma obra cadastrada.${editor ? ' Vá na aba <b>Obras</b> para cadastrar.' : ''}</div>`;
+  if (!ativas.length) return `<div class="card">Nenhuma obra cadastrada.${editor ? ' Cadastre em <a href="cronograma.html?tela=o"><b>Obras › Cadastro</b></a>.' : ''}</div>`;
   const o = ob(), m = mapa(o.nome), cs = cols(), B = o.blocos;
   let h = `<div class="card"><select id="selObra" aria-label="Obra">${ativas.map(x => `<option value="${esc(x.nome)}" ${x.nome === o.nome ? 'selected' : ''}>${esc(x.nome)} (${x.blocos} blocos)</option>`).join('')}</select>
   <div class="chips"><button class="${st.bloco < 0 ? 'on' : ''}" data-bloco="-1">Todos os blocos</button>${[...Array(B).keys()].map(i => `<button class="${i === st.bloco ? 'on' : ''}" data-bloco="${i}">Bloco ${i + 1} • ${pO(m, [i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 3]).toFixed(0)}%</button>`).join('')}</div>
@@ -209,6 +208,9 @@ function render() {
   if (aoVivo) copia.gravarDepois('cronograma', perfil, guardar);     // mantém a cópia com as últimas marcações
   $('app').innerHTML = st.tela === 'c' ? rC() : st.tela === 'o' ? rO() : rH();
 }
+// Obras › Cadastro (menu lateral) = esta página com ?tela=o: só o cadastro de obras, sem as abas do Cronograma
+const CADASTRO = st.tela === 'o';
+if (CADASTRO) { document.title = 'Cadastro de obras | TMC Engenharia'; document.querySelector('header.topo h1').textContent = 'Cadastro de obras'; $('abasCrono').hidden = true; }
 async function go(t) {
   st.tela = t; document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.tela === t));
   if (t === 'h') { $('app').innerHTML = '<div class="card">Carregando…</div>'; try { hist = ok(await sb.from('historico').select('*').eq('modulo', 'cronograma').order('criado_em', { ascending: false }).limit(300)); } catch (e) { toast(msg(e)); } }
