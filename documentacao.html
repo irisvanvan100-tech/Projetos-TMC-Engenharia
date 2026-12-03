@@ -8,8 +8,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Documentação | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261203b">
-<link rel="stylesheet" href="componentes.css?v=20261203b">
+<link rel="stylesheet" href="estilo.css?v=20261203c">
+<link rel="stylesheet" href="componentes.css?v=20261203c">
 <style>
 select,input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
 .resumoDoc{display:flex;flex-direction:column;gap:10px}
@@ -31,6 +31,8 @@ select,input[type=text]{width:100%;padding:10px;border:1px solid var(--line);bor
 .doc .t b{font-size:15px}
 .doc .st{display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .doc .obs{display:block;font-size:13px;margin-top:2px}
+.obsEd{grid-column:2;margin-top:6px}
+.obsEd label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
 .doc .toque{grid-column:2;font-size:12px;color:var(--muted)}
 .doc[data-abre]{cursor:pointer}
 .doc .bt[hidden]{display:none}
@@ -64,14 +66,14 @@ body.view .bt{display:none}
 <div class="alerta" id="alerta" hidden role="alertdialog" aria-live="assertive"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261203b"></script>
-<script src="comum.js?v=20261203b"></script>
+<script src="config.js?v=20261203c"></script>
+<script src="comum.js?v=20261203c"></script>
 <script>
 // Documentação da obra: cada documento passa de pendente → em andamento → OK (ou "não se aplica").
 // Ao dar OK, aparece um alerta com a PRÓXIMA documentação. O Início mostra a atual e a próxima de cada obra.
 let perfil, editor = false, obras = [], linhas = [];
 const mem = memoria('tmc_doc_');
-const st = { obra: mem.ler('obra'), aberto: null };   // aberto: documento com os botões à mostra (além do atual)
+const st = { obra: mem.ler('obra'), aberto: null, obs: null };   // obs: documento com o campo de observação aberto   // aberto: documento com os botões à mostra (além do atual)
 const registrar = texto => sb.from('historico').insert({ modulo: 'documentacao', usuario: perfil.nome, texto }).then(() => {}, () => {});
 const ROTULO = { andamento: '🟠 Em andamento', ok: '✅ OK', na: '➖ Não se aplica' };
 
@@ -94,8 +96,10 @@ function render() {
     const l = s.porDoc[d], cls = l?.status || 'pend', ehAtual = d === s.atual, mostra = ehAtual || st.aberto === i;
     const quando = l?.atualizado_em ? ` em ${fmtData(String(l.atualizado_em).slice(0, 10))}${l.atualizado_por ? ' por ' + esc(l.atualizado_por) : ''}` : '';
     return `<div class="doc ${cls} ${ehAtual ? 'atual' : ''}" data-abre="${i}"><span class="n">${l?.status === 'ok' ? '✓' : i + 1}</span>
-      <div class="t"><b>${esc(d)}</b>${ehAtual ? '<span class="tagAtual">ATUAL</span>' : ''}<span class="st">${l?.status ? ROTULO[l.status] + quando : '⚪ Pendente'}</span>${l?.obs ? `<span class="obs">📝 ${esc(l.obs)}</span>` : ''}</div>
-      ${editor && !mostra ? '<span class="toque">toque para opções ›</span>' : ''}<div class="bt" ${mostra ? '' : 'hidden'}>${l?.status === 'ok' || l?.status === 'na' ? `<button type="button" data-st="${i}|">↩ Desfazer</button>`
+      <div class="t"><b>${esc(d)}</b>${ehAtual ? '<span class="tagAtual">ATUAL</span>' : ''}<span class="st">${l?.status ? ROTULO[l.status] + quando : '⚪ Pendente'}</span>${l?.obs && st.obs !== i ? `<span class="obs">📝 ${esc(l.obs)}</span>` : ''}</div>
+      ${st.obs === i ? `<div class="obsEd"><label for="obsIn">📝 Observação</label><input id="obsIn" type="text" maxlength="300" value="${esc(l?.obs || '')}" placeholder="Protocolo, prazo, o que falta…">
+        <div class="bt"><button type="button" class="okb" data-obssalva="${i}">Salvar</button><button type="button" data-obscancela="1">Cancelar</button></div></div>` : ''}
+      ${editor && !mostra ? '<span class="toque">toque para opções ›</span>' : ''}<div class="bt" ${mostra && st.obs !== i ? '' : 'hidden'}>${l?.status === 'ok' || l?.status === 'na' ? `<button type="button" data-st="${i}|">↩ Desfazer</button>`
         : `<button type="button" class="okb" data-st="${i}|ok">✅ Dar OK</button>${l?.status === 'andamento' ? '' : `<button type="button" data-st="${i}|andamento">🟠 Em andamento</button>`}<button type="button" data-st="${i}|na">➖ Não se aplica</button>`}
         <button type="button" data-obs="${i}">📝 Observação</button></div></div>`;
   }).join('');
@@ -120,17 +124,24 @@ function alerta(doc, s) {
   $('alerta').hidden = false; $('fechaAlerta').focus();
 }
 
-$('obra').onchange = e => { st.obra = e.target.value; mem.gravar('obra', st.obra); render(); };
+$('docs').addEventListener('keydown', e => {           // Enter salva, Esc cancela
+  if (e.target.id !== 'obsIn') return;
+  if (e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-obssalva]').click(); }
+  if (e.key === 'Escape') { st.obs = null; render(); }
+});
+$('obra').onchange = e => { st.obra = e.target.value; st.obs = null; mem.gravar('obra', st.obra); render(); };
 document.addEventListener('click', e => { if (e.target.id === 'fechaAlerta') $('alerta').hidden = true; });
 $('docs').addEventListener('click', async e => {
   const b = e.target.closest('button');
+  if (e.target.closest('.obsEd') && !b) return;               // digitando a observação
   if (!b) { const d = e.target.closest('[data-abre]'); if (d && editor) { st.aberto = st.aberto === +d.dataset.abre ? null : +d.dataset.abre; render(); } return; }
   if (!editor || !st.obra) return;
   try {
-    if (b.dataset.obs) {
-      const doc = DOCUMENTOS[+b.dataset.obs], l = daObra().find(x => x.doc === doc);
-      const obs = prompt(`Observação de “${doc}” (protocolo, prazo, o que falta…):`, l?.obs || ''); if (obs == null) return;
-      await salvar(doc, undefined, obs.trim()); registrar(`${st.obra} › ${doc}: observação “${obs.trim()}”`); return render();
+    if (b.dataset.obs) { st.obs = +b.dataset.obs; render(); const i = $('obsIn'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; }
+    if (b.dataset.obscancela) { st.obs = null; return render(); }
+    if (b.dataset.obssalva) {
+      const doc = DOCUMENTOS[+b.dataset.obssalva], obs = $('obsIn').value.trim(); b.disabled = true;
+      await salvar(doc, undefined, obs); registrar(`${st.obra} › ${doc}: observação “${obs}”`); st.obs = null; render(); return toast('Observação salva.');
     }
     const [i, status] = b.dataset.st.split('|'), doc = DOCUMENTOS[+i];
     if (status === 'ok' && !confirm(`Dar OK em “${doc}” na obra ${st.obra}?`)) return;
