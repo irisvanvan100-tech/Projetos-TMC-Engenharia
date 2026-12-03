@@ -25,6 +25,7 @@ main{padding:0 20px 40px}
 .secao h2{margin:0 0 8px;font-size:17px;display:flex;gap:12px;align-items:center}
 .rolagem{overflow-x:auto;background:#fff;border:1px solid var(--borda);border-radius:8px}
 table{border-collapse:collapse;width:100%;min-width:900px}
+table.tterc{min-width:640px}table.tterc td{white-space:normal}table.tterc small{color:#6b7163}
 th,td{border:1px solid var(--borda);padding:4px;text-align:center;white-space:nowrap}
 thead th{background:var(--bege);font-weight:600;font-size:12px}
 th.dom{background:#d6b999}
@@ -88,6 +89,8 @@ button.pq{padding:6px 10px;font-size:13px}
 .tpess small{display:block;color:#6b7163;font-size:12px}
 .taptos{display:flex;gap:14px;flex-wrap:wrap}.taptos .chk{margin:0}
 #dlgT{width:min(460px,94vw)}
+.trel{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff8e6;border:1px solid #f0c96a;border-radius:8px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+.trel small{color:#8a5a00}
 .abas button{flex:0 1 auto;background:#fff;color:var(--oliva)}
 .abas button[aria-pressed="true"]{background:var(--oliva);color:#fff;font-weight:600}
 .hfiltros{display:flex;gap:10px;flex-wrap:wrap;padding:16px 20px 0;align-items:center}
@@ -240,7 +243,7 @@ async function carregarQuinzenas(selecionar, lista = DB.quinzenas()) {
 async function abrirQuinzena(id) {
   atual = quinzenas.find(q => q.id === id);
   dias = listaDias(atual.data_inicio, atual.data_fim);
-  funcs = await DB.funcionarios(id);
+  [funcs] = await Promise.all([DB.funcionarios(id), carregarTercFolha()]);
   pontos = {};
   (await DB.pontos(funcs.map(f => f.id))).forEach(p => pontos[p.funcionario_id + '|' + p.data] = p.valor);
   desenhar();
@@ -306,11 +309,21 @@ function secaoRefeicoes() {
     ${editor ? '<p class="nota">Os almoços são contados automaticamente pelos funcionários presentes no dia (1 ou 0,5). Para mudar um dia, digite outra quantidade (a célula fica amarela); apague para voltar ao automático.</p>' : ''}</section>`;
 }
 
+// Terceirizados na folha: serviços concluídos da obra (a pagar ou pagos nesta quinzena), vindos da aba 🔧 Terceirizados
+const totTerc = () => tercDaQuinzena(atual).reduce((a, s) => a + (+s.valor || 0), 0);
+function secaoTerc() {
+  const l = tercDaQuinzena(atual); if (!l.length) return '';
+  const aPagar = l.filter(s => !s.pago_em).reduce((a, s) => a + (+s.valor || 0), 0);
+  return `<section class="secao"><h2>Terceirizados (serviços concluídos)</h2><div class="rolagem"><table class="tterc"><thead><tr><th>Terceirizado</th><th>Local</th><th>Serviço</th><th>Recebido por</th><th>Situação</th><th>Valor</th></tr></thead><tbody>
+    ${l.map(s => { const t = terDe(s.terceirizado_id); return `<tr><td>${esc(t.nome)}<br><small>${esc(capT(t.funcao))}</small></td><td>${local(s)}</td><td>${esc(s.servico || '—')}</td><td>${esc(s.recebido_por || 'falta informar')}</td><td>${s.pago_em ? '✅ Pago ' + dataDe(s.pago_em) : '💰 A pagar'}</td><td class="receber">${s.valor != null ? brl(s.valor) : 'sem valor'}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td colspan="5" style="text-align:right">Total terceirizados${aPagar ? ` (a pagar: ${brl(aPagar)})` : ''}</td><td>${brl(totTerc())}</td></tr></tfoot></table></div>
+    <p class="nota">Para marcar como pago, abra a aba 🔧 Terceirizados.</p></section>`;
+}
 function desenhar() {
   const tot = f => funcs.filter(x => x.funcao === f).reduce((s, x) => s + totalFunc(x.id, pontos) * x.valor_diaria, 0);
   $('conteudo').innerHTML = `<div class="info"><strong>${esc(atual.obra)}</strong><br>Quinzena de ${fmtData(atual.data_inicio)} a ${fmtData(atual.data_fim)}${editor ? '<br>Use 1 para presença, 0 para ausência e 0,5 para meia diária.' : ''}</div>
-    ${tabela('servente', 'Serventes')}${tabela('pedreiro', 'Pedreiros')}${secaoRefeicoes()}
-    <div class="resumo"><div>Serventes<b>${brl(tot('servente'))}</b></div><div>Pedreiros<b>${brl(tot('pedreiro'))}</b></div><div>Alimentação<b>${brl(refeicoes().custo)}</b></div><div>Total geral (mão de obra + alimentação)<b>${brl(tot('servente') + tot('pedreiro') + refeicoes().custo)}</b></div></div>`;
+    ${tabela('servente', 'Serventes')}${tabela('pedreiro', 'Pedreiros')}${secaoRefeicoes()}${secaoTerc()}
+    <div class="resumo"><div>Serventes<b>${brl(tot('servente'))}</b></div><div>Pedreiros<b>${brl(tot('pedreiro'))}</b></div><div>Alimentação<b>${brl(refeicoes().custo)}</b></div><div>Terceirizados<b>${brl(totTerc())}</b></div><div>Total geral (mão de obra + alimentação + terceirizados)<b>${brl(tot('servente') + tot('pedreiro') + refeicoes().custo + totTerc())}</b></div></div>`;
 }
 
 // Lançamento de presença: 1, 0 ou 0,5
@@ -465,7 +478,7 @@ function aba(t) {
   if (t === 'hist') carregarHist();
   if (t === 'terc') carregarTerc();
 }
-$('abaFolha').onclick = () => aba('folha');
+$('abaFolha').onclick = () => { aba('folha'); if (atual) desenhar(); };   // mostra o que mudou na aba Terceirizados
 $('abaHist').onclick = () => { H = null; aba('hist'); };   // recarrega para incluir o que foi lançado na folha
 $('abaTerc').onclick = () => aba('terc');
 
@@ -555,14 +568,26 @@ async function gerarPDF(q, dias, funcs, pontos) {
     headStyles: { fillColor: [122, 139, 111] }, columnStyles: { 0: { halign: 'left', cellWidth: 38 } }
   });
   y = doc.lastAutoTable.finalY + 6;
-  if (y > 170) { doc.addPage(); y = 15; }
+  const lt = tercDaQuinzena(q), totalT = lt.reduce((a, s) => a + (+s.valor || 0), 0);
+  if (lt.length) {
+    doc.autoTable({
+      startY: y, margin: { left: 10, right: 10 }, styles: { fontSize: 7, cellPadding: 1.2 },
+      head: [['TERCEIRIZADOS', 'FUNÇÃO', 'LOCAL', 'SERVIÇO', 'RECEBIDO POR', 'SITUAÇÃO', { content: 'VALOR', styles: { halign: 'right' } }]],
+      body: [...lt.map(s => { const t = terDe(s.terceirizado_id); return [t.nome, capT(t.funcao), local(s), s.servico || '—', s.recebido_por || 'falta informar', s.pago_em ? 'Pago ' + dataDe(s.pago_em) : 'A pagar', s.valor != null ? brl(s.valor) : 'sem valor']; }),
+        [{ content: 'TOTAL TERCEIRIZADOS', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold' } }, { content: brl(totalT), styles: { fontStyle: 'bold' } }]],
+      headStyles: { fillColor: [122, 139, 111] }, columnStyles: { 6: { halign: 'right' } }
+    });
+    y = doc.lastAutoTable.finalY + 6;
+  }
+  if (y > 165) { doc.addPage(); y = 15; }
   doc.setFontSize(8); doc.setFont(undefined, 'normal');
   doc.text('Almoço: ' + brl(r.c.pa) + '  |  Pão: ' + brl(r.c.pp) + '  |  Pães por almoço: ' + String(r.c.ppa).replace('.', ','), 10, y);
   doc.setFontSize(10); doc.setFont(undefined, 'bold');
   doc.text('TOTAL MÃO DE OBRA: ' + brl(geral), 287, y, { align: 'right' });
   doc.text('TOTAL ALIMENTAÇÃO: ' + brl(r.custo), 287, y + 6, { align: 'right' });
+  if (lt.length) { doc.text('TOTAL TERCEIRIZADOS: ' + brl(totalT), 287, y + 12, { align: 'right' }); y += 6; }
   doc.setFontSize(12);
-  doc.text('TOTAL GERAL: ' + brl(geral + r.custo), 287, y + 13, { align: 'right' });
+  doc.text('TOTAL GERAL: ' + brl(geral + r.custo + totalT), 287, y + 13, { align: 'right' });
   doc.setFont(undefined, 'normal'); doc.setFontSize(8);
   doc.text('Gerado em ' + new Date().toLocaleString('pt-BR'), 10, 203);
   doc.save('folha-ponto_' + q.data_inicio + '_a_' + q.data_fim + '.pdf');

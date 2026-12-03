@@ -27,11 +27,55 @@ const registrarT = texto => sb.from('historico').insert({ modulo: 'folha', usuar
 const agoraISO = () => new Date().toISOString();
 const dataDe = ts => ts ? fmtData(String(ts).slice(0, 10)) : '';
 const capT = t => t.charAt(0) + t.slice(1).toLowerCase();
-const terDe = id => T.ter.find(x => x.id === id) || { nome: '(terceirizado apagado)', funcao: '', telefone: '' };
+const terDe = id => T.ter.find(x => String(x.id) === String(id)) || { nome: '(terceirizado apagado)', funcao: '', telefone: '' };
 const pendAbertas = s => T.pend.filter(p => p.servico_id === s.id && !p.resolvida_em);
 const emAberto = s => !s.pago_em || pendAbertas(s).length > 0;     // sai da lista quando está pago e sem pendência
 const funcoesT = () => [...new Set([...FUNCOES_TERC, ...T.ter.map(x => x.funcao)])];
 const local = s => `Bloco ${s.bloco} • Apto ${s.apto}`;
+const ordemT = (a, b) => terDe(a.terceirizado_id).nome.localeCompare(terDe(b.terceirizado_id).nome) || a.bloco - b.bloco || a.apto.localeCompare(b.apto);
+const mesmaObraT = (a, b) => semAcento(String(a || '').trim().toUpperCase()) === semAcento(String(b || '').trim().toUpperCase());
+// Folha da quinzena: serviços de terceirizados da obra concluídos até o fim da quinzena e ainda a pagar, ou pagos dentro dela
+function tercDaQuinzena(q) {
+  const d = ts => String(ts || '').slice(0, 10);
+  return T.serv.filter(s => s.nivel === 'D' && mesmaObraT(s.obra, q.obra) && d(s.concluido_em || s.criado_em) <= q.data_fim
+    && (!s.pago_em || (d(s.pago_em) >= q.data_inicio && d(s.pago_em) <= q.data_fim))).sort(ordemT);
+}
+// lê terceirizados e serviços sem desenhar a aba (para a folha da quinzena); sem as tabelas ainda, fica vazio
+async function carregarTercFolha() { try { [T.obras, T.ter, T.serv, T.pend] = await DBT.carregar(); T.carregado = true; } catch (e) { T.serv = T.serv || []; } }
+
+// PDF: serviços concluídos (100%) da obra escolhida que ainda não foram pagos, por terceirizado, com o total
+async function relatorioPagamento() {
+  const l = T.serv.filter(s => s.obra === T.obra && s.nivel === 'D' && !s.pago_em).sort(ordemT);
+  if (!l.length) return toast('Nenhum serviço concluído esperando pagamento nesta obra.');
+  const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), M = 12;
+  try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
+  doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('RELATÓRIO DE PAGAMENTO — TERCEIRIZADOS', 52, 17);
+  doc.setFontSize(10); doc.setFont(undefined, 'normal');
+  doc.text('Obra: ' + T.obra, 52, 23); doc.text('Serviços concluídos (100%) que ainda não foram pagos • ' + new Date().toLocaleDateString('pt-BR'), 52, 28);
+  const corpo = [], porT = {};
+  l.forEach(s => (porT[s.terceirizado_id] ??= []).push(s));
+  Object.values(porT).forEach(ls => {
+    const t = terDe(ls[0].terceirizado_id), sub = ls.reduce((a, s) => a + (+s.valor || 0), 0);
+    corpo.push([{ content: `${t.nome} — ${capT(t.funcao)}${t.telefone ? '  •  ' + t.telefone : ''}`, colSpan: 5, styles: { fontStyle: 'bold', fillColor: [231, 238, 221] } }, { content: brl(sub), styles: { fontStyle: 'bold', fillColor: [231, 238, 221], halign: 'right' } }]);
+    ls.forEach(s => corpo.push([local(s), s.servico || '—', dataDe(s.concluido_em), s.recebido_por || 'FALTA INFORMAR', s.recebido_em ? dataDe(s.recebido_em) : '—', s.valor != null ? brl(s.valor) : 'sem valor']));
+  });
+  const total = l.reduce((a, s) => a + (+s.valor || 0), 0);
+  corpo.push([{ content: 'TOTAL A PAGAR', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: brl(total), styles: { fontStyle: 'bold', halign: 'right' } }]);
+  doc.autoTable({ startY: 36, margin: { left: M, right: M }, styles: { fontSize: 8.5, cellPadding: 1.6 }, headStyles: { fillColor: [122, 139, 111] },
+    head: [['Local', 'Serviço', 'Concluído', 'Recebido por', 'Em', { content: 'Valor', styles: { halign: 'right' } }]], body: corpo, columnStyles: { 5: { halign: 'right', cellWidth: 26 } } });
+  let y = doc.lastAutoTable.finalY + 8;
+  const semValor = l.filter(s => s.valor == null).length, semRec = l.filter(s => !s.recebido_por).length;
+  doc.setFontSize(9);
+  if (semValor) { doc.text(`• ${semValor} serviço(s) sem valor combinado não entram no total.`, M, y); y += 5; }
+  if (semRec) { doc.text(`• ${semRec} serviço(s) ainda sem o nome de quem recebeu: confira antes de pagar.`, M, y); y += 5; }
+  if (y > 260) { doc.addPage(); y = 20; }
+  y += 12; doc.line(M, y, M + 80, y); doc.text('Conferido por', M, y + 5);
+  doc.line(115, y, 198, y); doc.text('Autorizado por', 115, y + 5);
+  const pags = doc.getNumberOfPages();
+  for (let i = 1; i <= pags; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • Pagamento de terceirizados • ' + T.obra, M, 290); doc.text(`Página ${i} de ${pags}`, 198, 290, { align: 'right' }); doc.setTextColor(0); }
+  doc.save(nomeArquivo('pagamento_terceirizados', T.obra, hojeISO()));
+  registrarT(`Relatório de pagamento de terceirizados: ${T.obra}, ${l.length} serviço(s), ${brl(total)}`);
+}
 const trocaItem = (lista, novo) => { const i = lista.findIndex(x => x.id === novo.id); if (i >= 0) lista[i] = novo; else lista.push(novo); };
 
 async function carregarTerc() {
@@ -56,6 +100,7 @@ function desenharTerc() {
   <div class="tbarra"><select id="tObra" aria-label="Obra">${T.obras.map(o => `<option ${o.nome === T.obra ? 'selected' : ''}>${esc(o.nome)}</option>`).join('') || '<option value="">Nenhuma obra no Cronograma</option>'}</select>
     ${editor ? '<button id="tNovoServ" type="button">+ Novo serviço</button><button id="tNovoTerc" class="sec" type="button">+ Novo terceirizado</button>' : ''}</div>
   <div class="hres"><div>Em andamento<b>${nAnd}</b></div><div>A pagar<b>${aPagar.length}</b>${somaPagar ? `<small>${brl(somaPagar)}</small>` : ''}</div><div class="${nPend ? 'rpend' : ''}">Pendências<b>${nPend}</b></div></div>
+  ${aPagar.length ? `<div class="trel"><span>💰 <b>${aPagar.length} ${aPagar.length === 1 ? 'serviço concluído espera' : 'serviços concluídos esperam'} pagamento</b> • total <b>${brl(somaPagar)}</b>${aPagar.some(s => s.valor == null) ? ' <small>(há serviço sem valor)</small>' : ''}</span><button type="button" id="tRelatorio">📄 Gerar relatório de pagamento</button></div>` : ''}
   <div class="tchips">${['TODOS', ...funcoesT()].map(f => `<button type="button" data-tfunc="${esc(f)}" aria-pressed="${f === T.funcao}">${f === 'TODOS' ? 'Todos' : esc(capT(f))}</button>`).join('')}</div>
   ${ativos.map(cardServ).join('') || `<div class="vazio">Nenhum serviço em aberto${T.funcao === 'TODOS' ? '' : ' de ' + esc(capT(T.funcao).toLowerCase())} nesta obra.${editor ? ' Toque em “+ Novo serviço”.' : ''}</div>`}
   ${feitos.length ? `<details class="func"><summary><span class="n"><b>✅ Concluídos e pagos (${feitos.length})</b></span></summary><div class="det">${feitos.map(cardServ).join('')}</div></details>` : ''}
@@ -135,7 +180,7 @@ function janelaServ(s) {
     const d = { terceirizado_id: $('tsTer').value, bloco: +$('tsBloco').value, servico: $('tsServ').value.trim(), valor: v === '' ? null : +v };
     const t = terDe(d.terceirizado_id);
     if (s) { const [r] = await DBT.editarServ(s.id, { ...d, apto: aptos[0] }); trocaItem(T.serv, r); registrarT(`Serviço alterado: ${t.nome}, ${s.obra} ${local(r)}`); toast('Serviço alterado.'); return; }
-    const dup = aptos.filter(a => T.serv.some(x => x.obra === o.nome && x.bloco === d.bloco && x.apto === a && x.terceirizado_id === d.terceirizado_id && emAberto(x)));
+    const dup = aptos.filter(a => T.serv.some(x => x.obra === o.nome && x.bloco === d.bloco && x.apto === a && String(x.terceirizado_id) === String(d.terceirizado_id) && emAberto(x)));
     if (dup.length && !confirm(`${t.nome} já tem serviço em aberto no Bloco ${d.bloco}, apto ${dup.join(', ')}. Cadastrar mesmo assim?`)) return false;
     (await DBT.novosServ(aptos.map(apto => ({ ...d, obra: o.nome, apto, criado_por: perfil.nome })))).forEach(r => T.serv.push(r));
     registrarT(`Serviço de ${t.nome} (${t.funcao}) em ${o.nome}, Bloco ${d.bloco}, apto ${aptos.join(', ')}`);
@@ -162,6 +207,7 @@ $('telaTerc').addEventListener('click', e => {
   const d = b.dataset, serv = id => T.serv.find(x => String(x.id) === id), pend = id => T.pend.find(x => String(x.id) === id);
   if (b.id === 'tNovoServ') return janelaServ();
   if (b.id === 'tNovoTerc') return janelaTerc();
+  if (b.id === 'tRelatorio') return relatorioPagamento().catch(e => toast('Não foi possível gerar o PDF: ' + msg(e)));
   if (d.tfunc) { T.funcao = d.tfunc; return desenharTerc(); }
   if (d.tedterc) return janelaTerc(T.ter.find(x => String(x.id) === d.tedterc));
   if (d.tedserv) return janelaServ(serv(d.tedserv));
