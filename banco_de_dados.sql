@@ -156,6 +156,9 @@ create table if not exists crono_obras (
 -- 'lado' = poste, rack e barra roscada não entram (a roldana fica com as do modelo)
 alter table crono_obras add column if not exists endereco text not null default '';
 alter table crono_obras add column if not exists poste text check (poste in ('lado', 'contrario'));
+-- obra finalizada (Obras › Andamento › 🏁 Finalizar): sai das obras em andamento e vai para Obras › Entregues
+alter table crono_obras add column if not exists finalizada_em timestamptz;
+alter table crono_obras add column if not exists finalizada_por text;
 
 -- Se já existir uma tabela crono_status de outra versão (sem as colunas ou a chave esperadas),
 -- ela é renomeada para crono_status_antigo (os dados ficam guardados) e a tabela certa é criada.
@@ -210,6 +213,10 @@ create table if not exists historico (
   criado_em timestamptz not null default now()
 );
 create index if not exists historico_idx on historico (modulo, criado_em desc);
+-- o histórico aceita registros de todas as páginas (antes só Cronograma e Estoque: os outros eram recusados)
+alter table historico drop constraint if exists historico_modulo_check;
+alter table historico add constraint historico_modulo_check
+  check (modulo in ('cronograma','estoque','material','documentacao','folha','fisico','retrabalhos','vistoria','entrega','prestacao'));
 
 -- ----------------------------------------------------------------------------
 -- 4) ESTOQUE (materiais, entradas e saídas, foto da nota fiscal)

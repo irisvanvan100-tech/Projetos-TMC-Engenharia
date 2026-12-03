@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7A8B6F">
+<title>Obras em andamento | TMC Engenharia</title>
+<link rel="stylesheet" href="estilo.css?v=20261203j">
+<style>
+main{max-width:1100px;margin:0 auto;padding:18px 20px 60px}
+.resumoO{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.resumoO div{flex:1 1 160px;background:#fff;border:1px solid var(--borda);border-radius:12px;padding:10px 14px}
+.resumoO small{display:block;color:#6b7163;font-size:12.5px}.resumoO b{font-size:22px}
+.lobras{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.ob{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.ob .topoO{display:flex;gap:14px;align-items:center}
+.anelO{--p:0;width:64px;height:64px;border-radius:50%;background:conic-gradient(#3f8f4f calc(var(--p)*1%),#e6e0d4 0);display:grid;place-items:center;flex:none}
+.anelO span{width:50px;height:50px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.ob h2{margin:0;font-size:18px}
+.ob .m{color:#6b7163;font-size:13px;line-height:1.45}
+.ob dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:13.5px}
+.ob dt{color:#6b7163}.ob dd{margin:0}
+.ob .acoesO{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.ob .acoesO a,.ob .acoesO button{border:1px solid var(--borda);background:#fff;color:#2f352b;border-radius:8px;padding:8px 12px;font-size:13.5px;text-decoration:none;cursor:pointer}
+.ob .acoesO .fim{background:#3f8f4f;border-color:#3f8f4f;color:#fff;font-weight:700}
+.ob.entregue{border-left:6px solid #3f8f4f}
+.vazioO{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:26px;text-align:center;color:#6b7163}
+body.view .soEditor{display:none}
+</style>
+</head>
+<body>
+<p id="carregando">Carregando…</p>
+<div id="sistema" class="oculto">
+<header class="topo">
+  <img class="marca" src="logo.jpg" alt="TMC Engenharia">
+  <h1 id="titulo">Obras em andamento</h1>
+  <span class="quem" id="quem"></span>
+  <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
+  <button id="btnSair" type="button">Sair</button>
+</header>
+<main><div class="resumoO" id="resumo"></div><div id="lista"></div></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=20261203j"></script>
+<script src="comum.js?v=20261203j"></script>
+<script src="setores.js?v=20261203j"></script>
+<script src="fisico.js?v=20261203j"></script>
+<script>
+// Obras › Andamento: obras ativas (em andamento), com o resumo de cada uma e o botão 🏁 Finalizar.
+// Obras › Entregues (?ver=entregues): obras finalizadas, com a data e quem finalizou (dá para reabrir).
+const ENTREGUES = new URLSearchParams(location.search).get('ver') === 'entregues';
+let perfil, editor = false, obras = [], st = [], ps = [], docs = null;
+const registrar = texto => sb.from('historico').insert({ modulo: 'cronograma', usuario: perfil.nome, texto }).then(() => {}, () => {});
+const dataTs = ts => ts ? fmtData(String(ts).slice(0, 10)) : '';
+const dias = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 864e5));
+const curto = s => { const t = { 'ACABAMENTOS DE ESTRUTURAS E ALVENARIAS': 'Reboco e gesso', 'ÁREAS EXTERNAS - PRÉDIO': 'Áreas externas' }[s] || s.replace('ESTRUTURA E ALVENARIA - ', 'ESTRUTURA '); return t.charAt(0) + t.slice(1).toLowerCase(); };
+
+async function carregar() {
+  [obras, st, ps] = await Promise.all([
+    todos(() => sb.from('crono_obras').select('*').order('nome')),
+    todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel,atualizado_por,atualizado_em')),
+    todos(() => sb.from('crono_pesos').select('*'))]);
+  docs = await todos(() => sb.from('docs_obra').select('obra,doc,status')).catch(() => null);   // só quem vê a Documentação
+}
+// andamento da obra (mesma conta do Cronograma) e o primeiro setor que ainda não chegou a 100%
+function resumoObra(o) {
+  const l = st.filter(s => s.obra === o.nome), aptos = Math.max(1, o.blocos) * 4, sp = setoresPct(l, aptos), pw = pesosSetores(ps);
+  const pct = sp.reduce((a, v, i) => a + v * pw[i], 0) / pw.reduce((a, b) => a + b, 0);
+  const i = sp.findIndex(v => v < 100), ult = l.reduce((m, x) => !m || x.atualizado_em > m.atualizado_em ? x : m, null);
+  return { pct, etapa: i < 0 ? null : { nome: curto(SETORES[i].nome), pct: sp[i] }, ult, doc: docs ? docsSituacao(docs.filter(d => d.obra === o.nome)) : null };
+}
+function render() {
+  const l = obras.filter(o => !!o.finalizada_em === ENTREGUES).map(o => ({ o, r: resumoObra(o) }));
+  const media = l.length ? l.reduce((a, x) => a + x.r.pct, 0) / l.length : 0, aptos = l.reduce((a, x) => a + x.o.blocos * 4, 0);
+  $('resumo').innerHTML = ENTREGUES
+    ? `<div><small>Obras entregues</small><b>${l.length}</b></div><div><small>Apartamentos entregues</small><b>${aptos}</b></div><div><small>Obras em andamento</small><b>${obras.length - l.length}</b></div>`
+    : `<div><small>Obras em andamento</small><b>${l.length}</b></div><div><small>Apartamentos em obra</small><b>${aptos}</b></div><div><small>Andamento médio</small><b>${media.toFixed(1).replace('.', ',')}%</b></div><div><small>Obras entregues</small><b>${obras.length - l.length}</b></div>`;
+  if (!l.length) { $('lista').innerHTML = `<div class="vazioO">${ENTREGUES ? 'Nenhuma obra entregue ainda. Quando uma obra terminar, use 🏁 Finalizar em Obras › Andamento.' : 'Nenhuma obra em andamento. Cadastre em <a href="cronograma.html?tela=o"><b>Obras › Cadastro</b></a>.'}</div>`; return; }
+  $('lista').innerHTML = `<div class="lobras">${l.sort((a, b) => ENTREGUES ? String(b.o.finalizada_em).localeCompare(String(a.o.finalizada_em)) : b.r.pct - a.r.pct).map(({ o, r }) => `
+    <section class="ob ${ENTREGUES ? 'entregue' : ''}"><div class="topoO"><span class="anelO" style="--p:${r.pct.toFixed(0)}"><span>${r.pct.toFixed(0)}%</span></span>
+      <div><h2>${esc(o.nome)}</h2><div class="m">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} • ${o.blocos * 4} apartamentos${o.endereco ? '<br>📍 ' + esc(o.endereco) : ''}</div></div></div>
+      <dl>${ENTREGUES
+        ? `<dt>Entregue em</dt><dd><b>${dataTs(o.finalizada_em)}</b>${o.finalizada_por ? ' por ' + esc(o.finalizada_por) : ''}</dd><dt>Início</dt><dd>${dataTs(o.criado_em)} (${dias(o.criado_em, o.finalizada_em)} dias de obra)</dd>`
+        : `<dt>Etapa atual</dt><dd>${r.etapa ? `<b>${esc(r.etapa.nome)}</b> (${Math.round(r.etapa.pct)}%)` : '<b>Todos os setores em 100% ✅</b>'}</dd><dt>Início</dt><dd>${dataTs(o.criado_em)} (há ${dias(o.criado_em, Date.now())} dias)</dd>
+           <dt>Última marcação</dt><dd>${r.ult ? `${dataTs(r.ult.atualizado_em)}${r.ult.atualizado_por ? ' por ' + esc(r.ult.atualizado_por) : ''}` : 'nenhuma ainda'}</dd>`}
+        ${r.doc ? `<dt>Documentação</dt><dd>${r.doc.atual ? `📄 ${esc(r.doc.atual)}${r.doc.proxima ? ' → ' + esc(r.doc.proxima) : ''}` : '✅ concluída'}</dd>` : ''}</dl>
+      <div class="acoesO">${ENTREGUES ? '' : `<a href="cronograma.html" data-obra="${esc(o.nome)}">📏 Cronograma</a>`}
+        ${editor ? (ENTREGUES ? `<button type="button" class="soEditor" data-reabre="${esc(o.nome)}">↩ Reabrir obra</button>` : `<button type="button" class="fim soEditor" data-fim="${esc(o.nome)}">🏁 Finalizar obra</button>`) : ''}</div></section>`).join('')}</div>`;
+}
+$('lista').addEventListener('click', async e => {
+  const a = e.target.closest('a[data-obra]'); if (a) { memoria('tmc_').gravar('obra', a.dataset.obra); return; }   // abre o Cronograma já nesta obra
+  const b = e.target.closest('[data-fim],[data-reabre]'); if (!b || !editor) return;
+  const o = obras.find(x => x.nome === (b.dataset.fim || b.dataset.reabre)), r = resumoObra(o);
+  if (b.dataset.fim && !confirm(`Finalizar a obra ${o.nome}?${r.pct < 99.95 ? `\n\nAtenção: o Cronograma está em ${r.pct.toFixed(1).replace('.', ',')}%, não em 100%.` : ''}\n\nEla sai das obras em andamento e vai para Obras › Entregues.`)) return;
+  if (b.dataset.reabre && !confirm(`Reabrir a obra ${o.nome}? Ela volta para as obras em andamento.`)) return;
+  const dados = b.dataset.fim ? { finalizada_em: new Date().toISOString(), finalizada_por: perfil.nome } : { finalizada_em: null, finalizada_por: null };
+  try {
+    const r2 = ok(await sb.from('crono_obras').update(dados).eq('nome', o.nome).select());
+    if (!r2.length) return toast('O banco não deixou alterar (precisa poder editar o Cronograma).');
+    Object.assign(o, dados); registrar(b.dataset.fim ? `Obra finalizada (entregue): ${o.nome}` : `Obra reaberta: ${o.nome}`);
+    render(); toast(b.dataset.fim ? `${o.nome} foi para Obras › Entregues.` : `${o.nome} voltou para as obras em andamento.`);
+  } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
+});
+(async () => {
+  if (ENTREGUES) { document.title = 'Obras entregues | TMC Engenharia'; $('titulo').textContent = 'Obras entregues'; }
+  ({ perfil, editor } = await TMC.iniciarPagina('cronograma', carregar));
+  render(); TMC.mostrarPagina();
+})().catch(TMC.falhaAoAbrir);
+</script>
+</body>
+</html>

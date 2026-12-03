@@ -222,8 +222,8 @@ TMC.MENU = [
   { t: 'Início', ic: '🏠', p: 'index.html', sempre: true },
   { t: 'Obras', ic: '🏗', sub: [
     { t: 'Cadastro', p: 'cronograma.html?tela=o', m: 'cronograma' },
-    { t: 'Andamento', p: 'cronograma.html', m: 'cronograma' },
-    { t: 'Entregues', p: 'construcao.html?p=entregues', novo: true },
+    { t: 'Andamento', p: 'obras.html', m: 'cronograma' },
+    { t: 'Entregues', p: 'obras.html?ver=entregues', m: 'cronograma' },
     { t: 'Orçamentos', p: 'construcao.html?p=orcamentos', novo: true }] },
   { t: 'Compras', ic: '🛒', p: 'material.html', m: 'material' },
   { t: 'Estoque', ic: '📦', sub: [
@@ -247,7 +247,7 @@ TMC.menuLateral = function (perfil) {
   document.querySelector('nav.lat')?.remove(); document.querySelector('.latFundo')?.remove();
   const ve = x => x.sempre || (x.novo ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
   const aqui = location.pathname.split('/').pop() || 'index.html', busca = location.search;
-  const ativo = x => { const [arq, q] = x.p.split('?'); return arq === aqui && (q ? busca.includes(q) : !/tela=|p=/.test(busca)); };
+  const ativo = x => { const [arq, q] = x.p.split('?'); return arq === aqui && (q ? busca.includes(q) : !/tela=|p=|ver=/.test(busca)); };
   const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${x.ic}</span>` : ''}<span class="tx">${esc(x.t)}</span>${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
   const html = TMC.MENU.map(g => {
     if (!g.sub) return ve(g) ? link(g) : '';

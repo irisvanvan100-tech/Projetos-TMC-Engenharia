@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>TMC Engenharia | Sistema</title>
-<link rel="stylesheet" href="estilo.css?v=20261203i">
+<link rel="stylesheet" href="estilo.css?v=20261203j">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a}
 a{color:inherit;text-decoration:none}
@@ -151,10 +151,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261203i"></script>
-<script src="comum.js?v=20261203i"></script>
-<script src="setores.js?v=20261203i"></script>
-<script src="fisico.js?v=20261203i"></script>
+<script src="config.js?v=20261203j"></script>
+<script src="comum.js?v=20261203j"></script>
+<script src="setores.js?v=20261203j"></script>
+<script src="fisico.js?v=20261203j"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -404,7 +404,7 @@ async function abrirPainel() {
   // terceirizados: serviços concluídos (100%) ainda não pagos (aba Terceirizados da Folha)
   if (pode('folha')) leituras.push(todos(() => sb.from('terceiro_servicos').select('obra,valor').eq('nivel', 'D').is('pago_em', null)).then(r => { D.terc = r; desenha(); }, () => { D.terc = []; }));
   if (['cronograma', 'estoque', 'material', 'retrabalhos', 'vistoria', 'entrega', 'documentacao', 'fisico', 'folha'].some(pode))
-    leituras.push(sb.from('crono_obras').select('*').order('nome').then(ok).then(o => { obras = o; escolheObra(); desenha(); }, () => { algumFalhou = true; }));
+    leituras.push(sb.from('crono_obras').select('*').order('nome').then(ok).then(o => { obras = o.filter(x => !x.finalizada_em); escolheObra(); desenha(); }, () => { algumFalhou = true; }));
   await Promise.all(leituras);
   avisoCopia(algumFalhou ? '⚠️ Alguns números não atualizaram. Confira a internet.' : '');
   copia.gravar('inicio', P, { obras, D: Object.fromEntries(Object.entries(D).filter(([m]) => NA_COPIA(m) && pode(m)).map(([m, v]) => [m, m === 'fisico' ? resumoFF(v) : v])) });
