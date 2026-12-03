@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>TMC Engenharia | Sistema</title>
-<link rel="stylesheet" href="estilo.css?v=20261203j">
+<link rel="stylesheet" href="estilo.css?v=20261203k">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a}
 a{color:inherit;text-decoration:none}
@@ -151,10 +151,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261203j"></script>
-<script src="comum.js?v=20261203j"></script>
-<script src="setores.js?v=20261203j"></script>
-<script src="fisico.js?v=20261203j"></script>
+<script src="config.js?v=20261203k"></script>
+<script src="comum.js?v=20261203k"></script>
+<script src="setores.js?v=20261203k"></script>
+<script src="fisico.js?v=20261203k"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -229,6 +229,9 @@ const LEITURAS = {
   },
   vistoria: () => todos(() => sb.from('vistorias').select('obra,total_nc,criado_em')),
   documentacao: () => todos(() => sb.from('docs_obra').select('obra,doc,status')),
+  // locações: equipamentos que estão na obra agora (chegaram e não foram devolvidos)
+  locacoes: async () => { const [p, l] = await Promise.all([todos(() => sb.from('loc_pedidos').select('id,obra')), todos(() => sb.from('loc_pedido_itens').select('pedido_id,quantidade,valor_mensal').not('chegou_em', 'is', null).is('devolvido_em', null))]);
+    return l.map(x => ({ obra: p.find(y => y.id === x.pedido_id)?.obra, mensal: x.quantidade * x.valor_mensal })); },
   entrega: () => todos(() => sb.from('entregas_chaves').select('obra,data_entrega').order('data_entrega', { ascending: false })),
   async folha() {
     const q = ok(await sb.from('quinzenas').select('*').order('data_inicio', { ascending: false }).limit(1).maybeSingle()); if (!q) return null;
@@ -326,6 +329,7 @@ function desenha() {
   if (pode('material') && o) k.push(n.material ? kpi('Material a pagar', reais(n.material.v), `${n.material.n} ${n.material.n === 1 ? 'entrega' : 'entregas'}`, n.material.v > 0) : kpi('Material a pagar', '…'));
   if (pode('retrabalhos') && o) k.push(n.retrabalhos ? kpi('Pendências de retrabalho', n.retrabalhos.n, `${n.retrabalhos.inc} a completar`, n.retrabalhos.n > 0) : kpi('Pendências de retrabalho', '…'));
   if (pode('folha') && o && D.terc) { const l = D.terc.filter(x => mesma(x.obra, o.nome)), v = l.reduce((a, x) => a + (+x.valor || 0), 0); k.push(kpi('Terceirizados a pagar', reais(v), `${l.length} ${l.length === 1 ? 'serviço concluído' : 'serviços concluídos'}`, v > 0)); }
+  if (pode('locacoes') && o && D.locacoes) { const l = D.locacoes.filter(x => mesma(x.obra, o.nome)); k.push(kpi('Locações na obra', reais(l.reduce((a, x) => a + x.mensal, 0)) + '/mês', l.length ? `${l.length} ${l.length === 1 ? 'equipamento' : 'equipamentos'} alugados` : 'nada alugado agora')); }
   if (pode('folha')) k.push(n.folha === undefined ? kpi('Folha da quinzena', '…') : n.folha ? kpi('Folha da quinzena', reais(n.folha.total), `${n.folha.func} funcionários • ${esc(n.folha.q.obra)}`) : kpi('Folha da quinzena', '—', 'nenhuma quinzena'));
   $('kpis').innerHTML = k.join(''); $('kpis').hidden = !k.length;
   desenhaAvisos();
@@ -403,7 +407,7 @@ async function abrirPainel() {
   // obras (lista do cronograma), se o usuário tiver algum módulo que as use
   // terceirizados: serviços concluídos (100%) ainda não pagos (aba Terceirizados da Folha)
   if (pode('folha')) leituras.push(todos(() => sb.from('terceiro_servicos').select('obra,valor').eq('nivel', 'D').is('pago_em', null)).then(r => { D.terc = r; desenha(); }, () => { D.terc = []; }));
-  if (['cronograma', 'estoque', 'material', 'retrabalhos', 'vistoria', 'entrega', 'documentacao', 'fisico', 'folha'].some(pode))
+  if (['cronograma', 'estoque', 'material', 'retrabalhos', 'vistoria', 'entrega', 'documentacao', 'fisico', 'folha', 'locacoes'].some(pode))
     leituras.push(sb.from('crono_obras').select('*').order('nome').then(ok).then(o => { obras = o.filter(x => !x.finalizada_em); escolheObra(); desenha(); }, () => { algumFalhou = true; }));
   await Promise.all(leituras);
   avisoCopia(algumFalhou ? '⚠️ Alguns números não atualizaram. Confira a internet.' : '');

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7A8B6F">
+<title>Locações | TMC Engenharia</title>
+<link rel="stylesheet" href="estilo.css?v=20261203k">
+<style>
+main{max-width:1100px;margin:0 auto;padding:14px 20px 60px}
+.abasL{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.abasL button{border:1px solid var(--oliva);background:#fff;color:var(--oliva);border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}
+.abasL button[aria-pressed="true"]{background:var(--oliva);color:#fff}
+.cx{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:16px;margin-bottom:14px}
+.cx h2{margin:0 0 10px;font-size:17px}
+.lin{display:flex;gap:10px;flex-wrap:wrap}.lin>div{flex:1 1 220px}
+label.f{display:block;font-size:13px;font-weight:600;margin:10px 0 4px;color:#4f564a}
+select,input[type=text],input[type=number],textarea{width:100%;padding:9px 10px;border:1px solid var(--borda);border-radius:8px;background:#fff;font:inherit;box-sizing:border-box}
+textarea{min-height:60px}
+.itensP{display:flex;flex-direction:column;gap:8px}
+.itP{display:grid;grid-template-columns:1fr auto 120px;gap:10px;align-items:center;border:1px solid var(--borda);border-radius:10px;padding:8px 12px}
+.itP.tem{border-color:var(--oliva);background:#f4f7f0}
+.itP small{display:block;color:#6b7163}
+.qtdL{display:flex;align-items:center;gap:4px}
+.qtdL button{width:34px;height:34px;border:1px solid var(--borda);background:#fff;border-radius:8px;font-size:18px;cursor:pointer}
+.qtdL input{width:70px;text-align:center}
+.itP .tot{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.somaP{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--borda)}
+.somaP b{font-size:20px}
+.btnL{border:0;border-radius:8px;padding:11px 16px;font-weight:700;background:var(--oliva);color:#fff;cursor:pointer}
+.btnL:disabled{opacity:.5;cursor:default}
+.chipsL{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.chipsL button{border:1px solid var(--borda);background:#fff;border-radius:20px;padding:6px 12px;font-size:13px;cursor:pointer}
+.chipsL button[aria-pressed="true"]{background:var(--oliva);border-color:var(--oliva);color:#fff}
+.ped{background:#fff;border:1px solid var(--borda);border-left:6px solid #bbb;border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.ped.solicitado{border-left-color:#e8a33d}.ped.uso{border-left-color:#257de0}.ped.devolvido{border-left-color:#c62828}.ped.pago{border-left-color:#3f8f4f}
+.pcab{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pcab h3{margin:0;font-size:16px}
+.pcab .m{color:#6b7163;font-size:13px}
+.st{font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;text-transform:uppercase}
+.st.solicitado{background:#fbe7cf;color:#8a4b0f}.st.uso{background:#dbe8fb;color:#174a8c}.st.devolvido{background:#fbdcdc;color:#8a1f1f}.st.pago{background:#dcefdc;color:#24622f}
+.rol{overflow-x:auto;margin-top:10px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
+.tbl th{text-align:left;font-size:12px;color:#6b7163;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--borda)}
+.tbl td{padding:7px 8px;border-bottom:1px solid #eee;vertical-align:middle}
+.tbl .n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl button{border:1px solid var(--borda);background:#fff;border-radius:6px;padding:4px 9px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.tbl button.ok{border-color:#3f8f4f;color:#24622f}
+.resP{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:14px}
+.resP b{font-variant-numeric:tabular-nums}
+.acP{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acP button{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:7px 12px;font-size:13.5px;cursor:pointer}
+.acP button.pri{background:var(--oliva);border-color:var(--oliva);color:#fff;font-weight:600}
+.acP button.perigo{color:#b3261e;border-color:#e3b3ae}
+.vaz{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:24px;text-align:center;color:#6b7163}
+.precosL{display:grid;grid-template-columns:1fr 140px;gap:8px 12px;align-items:center}
+.precosL input{text-align:right}
+.nota{font-size:13px;color:#6b7163;margin:8px 0 0}
+body.view .soEd{display:none!important}
+@media (max-width:600px){.itP{grid-template-columns:1fr auto}.itP .tot{grid-column:1/-1;text-align:left}}
+</style>
+</head>
+<body>
+<p id="carregando">Carregando…</p>
+<div id="sistema" class="oculto">
+<header class="topo">
+  <img class="marca" src="logo.jpg" alt="TMC Engenharia">
+  <h1>Locações</h1>
+  <span class="quem" id="quem"></span>
+  <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
+  <button id="btnSair" type="button">Sair</button>
+</header>
+<main>
+  <div class="abasL" id="abas"><button type="button" data-aba="acomp">📋 Acompanhamento</button><button type="button" data-aba="novo" class="soEd">🧾 Novo pedido</button><button type="button" data-aba="precos">⚙️ Tabela de preços</button></div>
+  <div id="app"></div>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=20261203k"></script>
+<script src="comum.js?v=20261203k"></script>
+<script>
+// ============================================================
+// LOCAÇÕES: pedir equipamentos alugados (PDF do pedido) → marcar a chegada (começa a contar)
+// → devolução (para de contar) → PDF com entrega, devolução e valor a pagar → marcar como pago.
+// Cobrança: 'mes' = cada 30 dias iniciados conta 1 mês inteiro; 'dia' = proporcional (valor ÷ 30 × dias).
+// ============================================================
+let perfil, editor = false, obras = [], itens = [], pedidos = [], linhas = [];
+const mem = memoria('tmc_loc_');
+const st = { aba: mem.ler('aba', 'acomp'), obra: mem.ler('obra'), filtro: 'abertos', fObra: '', qtd: {}, cobranca: 'mes' };
+const registrar = texto => sb.from('historico').insert({ modulo: 'locacoes', usuario: perfil.nome, texto }).then(() => {}, () => {});
+const COBR = { mes: 'mês cheio (cada 30 dias iniciados = 1 mês)', dia: 'proporcional aos dias (valor ÷ 30 × dias)' };
+const dataBR = d => d ? fmtData(String(d).slice(0, 10)) : '';
+const diasEntre = (a, b) => Math.max(1, Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 864e5));
+// custo de uma linha do pedido: da chegada até a devolução (ou até hoje, se ainda está na obra)
+function custo(l, cobranca) {
+  if (!l.chegou_em) return null;
+  const dias = diasEntre(l.chegou_em, l.devolvido_em || hojeISO()), meses = cobranca === 'dia' ? dias / 30 : Math.ceil(dias / 30);
+  return { dias, meses, valor: +l.quantidade * +l.valor_mensal * meses };
+}
+const doPedido = p => linhas.filter(l => l.pedido_id === p.id);
+function situacao(p) {
+  const l = doPedido(p);
+  if (p.pago_em) return ['pago', 'Pago'];
+  if (l.length && l.every(x => x.devolvido_em)) return ['devolvido', 'Devolvido — a pagar'];
+  if (l.some(x => x.chegou_em)) return ['uso', 'Na obra'];
+  return ['solicitado', 'Solicitado'];
+}
+const mensal = l => l.reduce((a, x) => a + +x.quantidade * +x.valor_mensal, 0);
+const totalCusto = (p, l = doPedido(p)) => l.reduce((a, x) => a + (custo(x, p.cobranca)?.valor || 0), 0);
+const fmtMeses = m => Number.isInteger(m) ? `${m} ${m === 1 ? 'mês' : 'meses'}` : `${m.toFixed(2).replace('.', ',')} meses`;
+
+async function carregar() {
+  [obras, itens, pedidos, linhas] = await Promise.all([
+    todos(() => sb.from('crono_obras').select('*').order('nome')),
+    todos(() => sb.from('loc_itens').select('*').order('ordem')),
+    todos(() => sb.from('loc_pedidos').select('*').order('id', { ascending: false })),
+    todos(() => sb.from('loc_pedido_itens').select('*').order('id'))]);
+}
+
+// ===== TELAS =====
+function render() {
+  if (!editor && st.aba === 'novo') st.aba = 'acomp';
+  document.querySelectorAll('#abas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.aba === st.aba));
+  $('app').innerHTML = st.aba === 'novo' ? rNovo() : st.aba === 'precos' ? rPrecos() : rAcomp();
+}
+function rNovo() {
+  const ativas = obras.filter(o => !o.finalizada_em);
+  if (!ativas.some(o => o.nome === st.obra)) st.obra = ativas[0]?.nome || '';
+  const sel = itens.filter(i => st.qtd[i.nome] > 0), tot = sel.reduce((a, i) => a + st.qtd[i.nome] * +i.valor_mensal, 0);
+  return `<section class="cx"><h2>🧾 Novo pedido de locação</h2>
+    <div class="lin"><div><label class="f" for="nObra">Obra</label><select id="nObra">${ativas.map(o => `<option ${o.nome === st.obra ? 'selected' : ''}>${esc(o.nome)}</option>`).join('') || '<option value="">Cadastre a obra em Obras › Cadastro</option>'}</select></div>
+      <div><label class="f" for="nForn">Fornecedor</label><input type="text" id="nForn" value="${esc(mem.ler('forn', 'GALPÃO DA CONSTRUÇÃO'))}" autocapitalize="characters"></div>
+      <div><label class="f" for="nCobr">Forma de cobrança</label><select id="nCobr"><option value="mes" ${st.cobranca === 'mes' ? 'selected' : ''}>Mês cheio (30 dias iniciados = 1 mês)</option><option value="dia" ${st.cobranca === 'dia' ? 'selected' : ''}>Proporcional aos dias</option></select></div></div>
+    <label class="f">Equipamentos e quantidades</label>
+    <div class="itensP">${itens.map(i => { const q = st.qtd[i.nome] || 0;
+      return `<div class="itP ${q ? 'tem' : ''}"><div><b>${esc(i.nome)}</b><small>${brl(i.valor_mensal)} por mês (cada)</small></div>
+        <div class="qtdL"><button type="button" data-menos="${esc(i.nome)}" aria-label="Menos">−</button><input type="number" min="0" step="1" inputmode="numeric" data-q="${esc(i.nome)}" value="${q || ''}" placeholder="0" aria-label="Quantidade de ${esc(i.nome)}"><button type="button" data-mais="${esc(i.nome)}" aria-label="Mais">+</button></div>
+        <div class="tot">${q ? brl(q * i.valor_mensal) + '/mês' : ''}</div></div>`; }).join('')}</div>
+    <label class="f" for="nObs">Observação (opcional)</label><textarea id="nObs" placeholder="Ex.: entregar no bloco 2, falar com o Pedro"></textarea>
+    <div class="somaP"><span>${sel.length} ${sel.length === 1 ? 'item' : 'itens'} • <b id="nTot">${brl(tot)}</b> por mês</span><button class="btnL" id="nSalvar" type="button" ${sel.length && st.obra ? '' : 'disabled'}>💾 Salvar pedido e gerar PDF</button></div></section>`;
+}
+function rAcomp() {
+  const obrasP = [...new Set(pedidos.map(p => p.obra))].sort();
+  const l = pedidos.filter(p => (!st.fObra || p.obra === st.fObra) && (st.filtro === 'todos' || (st.filtro === 'abertos' ? situacao(p)[0] !== 'pago' : situacao(p)[0] === st.filtro)));
+  const cont = k => pedidos.filter(p => (!st.fObra || p.obra === st.fObra) && (k === 'todos' || (k === 'abertos' ? situacao(p)[0] !== 'pago' : situacao(p)[0] === k))).length;
+  const naObra = linhas.filter(x => x.chegou_em && !x.devolvido_em && (!st.fObra || pedidos.find(p => p.id === x.pedido_id)?.obra === st.fObra));
+  return `<div class="lin" style="margin-bottom:10px"><div style="flex:0 1 320px"><select id="fObra" aria-label="Obra"><option value="">Todas as obras</option>${obrasP.map(o => `<option ${o === st.fObra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+    <div style="flex:1 1 300px;align-self:center;font-size:14px">🏗 Na obra agora: <b>${brl(mensal(naObra))}</b> por mês em equipamentos</div></div>
+    <div class="chipsL">${[['abertos', 'Em aberto'], ['solicitado', 'Solicitados'], ['uso', 'Na obra'], ['devolvido', 'Devolvidos a pagar'], ['pago', 'Pagos'], ['todos', 'Todos']].map(([k, t]) => `<button type="button" data-filtro="${k}" aria-pressed="${st.filtro === k}">${t} (${cont(k)})</button>`).join('')}</div>
+    ${l.map(cardPedido).join('') || `<div class="vaz">Nenhum pedido aqui.${editor ? ' Faça um em <b>🧾 Novo pedido</b>.' : ''}</div>`}`;
+}
+function cardPedido(p) {
+  const l = doPedido(p), [k, t] = situacao(p), tot = totalCusto(p), algumDev = l.some(x => x.devolvido_em);
+  return `<section class="ped ${k}" data-ped="${p.id}"><div class="pcab"><h3>Pedido nº ${p.id}</h3><span class="st ${k}">${t}</span>
+      <span class="m">${esc(p.obra)} • ${esc(p.fornecedor)} • pedido em ${dataBR(p.criado_em)}${p.criado_por ? ' por ' + esc(p.criado_por) : ''}</span></div>
+    ${p.obs ? `<div class="m" style="margin-top:4px">📝 ${esc(p.obs)}</div>` : ''}
+    <div class="rol"><table class="tbl"><thead><tr><th>Equipamento</th><th class="n">Qtd.</th><th class="n">Mensal</th><th>Chegou</th><th>Devolvido</th><th class="n">Dias</th><th class="n">Valor</th></tr></thead><tbody>
+    ${l.map(x => { const c = custo(x, p.cobranca);
+      return `<tr><td>${esc(x.item)}</td><td class="n">${num(x.quantidade)}</td><td class="n">${brl(x.quantidade * x.valor_mensal)}</td>
+        <td>${x.chegou_em ? dataBR(x.chegou_em) : editor && !p.pago_em ? `<button type="button" class="ok soEd" data-chegou="${x.id}">✅ Chegou</button>` : '—'}</td>
+        <td>${x.devolvido_em ? dataBR(x.devolvido_em) : x.chegou_em && editor && !p.pago_em ? `<button type="button" class="soEd" data-devolve="${x.id}">↩ Devolver</button>` : '—'}</td>
+        <td class="n">${c ? c.dias : '—'}</td><td class="n">${c ? brl(c.valor) + (x.devolvido_em ? '' : '<br><small style="color:#6b7163">até hoje</small>') : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="resP"><span>Valor mensal do pedido: <b>${brl(mensal(l))}</b></span>${l.some(x => x.chegou_em) ? `<span>${k === 'uso' ? 'Até hoje' : 'Total'}: <b>${brl(tot)}</b></span>` : ''}<span style="color:#6b7163">Cobrança: ${COBR[p.cobranca]}</span>
+      ${p.pago_em ? `<span>💰 Pago em ${dataBR(p.pago_em)}${p.pago_por ? ' por ' + esc(p.pago_por) : ''}</span>` : ''}</div>
+    <div class="acP"><button type="button" data-pdfped="${p.id}">📄 PDF do pedido</button>
+      ${editor && !p.pago_em ? `${l.some(x => !x.chegou_em) ? `<button type="button" class="pri soEd" data-tudochegou="${p.id}">✅ Tudo chegou</button>` : ''}
+        ${l.some(x => x.chegou_em && !x.devolvido_em) ? `<button type="button" class="soEd" data-tudodevolve="${p.id}">↩ Devolver tudo</button>` : ''}` : ''}
+      ${algumDev ? `<button type="button" class="${k === 'devolvido' ? 'pri' : ''}" data-pdfdev="${p.id}">📄 PDF da devolução (valor a pagar)</button>` : ''}
+      ${editor && k === 'devolvido' ? `<button type="button" class="soEd" data-pago="${p.id}">💰 Marcar como pago</button>` : ''}
+      ${editor && k === 'solicitado' ? `<button type="button" class="perigo soEd" data-exclui="${p.id}">🗑 Excluir pedido</button>` : ''}</div></section>`;
+}
+function rPrecos() {
+  return `<section class="cx"><h2>⚙️ Tabela de preços (valor mensal por unidade)</h2>
+    <div class="precosL">${itens.map(i => `<span>${esc(i.nome)}</span>${editor ? `<input type="text" inputmode="decimal" data-preco="${i.id}" value="${num(i.valor_mensal)}" aria-label="Valor mensal de ${esc(i.nome)}">` : `<b style="text-align:right">${brl(i.valor_mensal)}</b>`}`).join('')}</div>
+    <p class="nota">Mudar um preço vale só para os próximos pedidos. Cada pedido guarda o preço do dia em que foi feito.</p>
+    ${editor ? `<div class="lin" style="margin-top:12px;align-items:flex-end"><div><label class="f" for="pNome">Novo equipamento</label><input type="text" id="pNome" placeholder="Ex.: ROMPEDOR ELÉTRICO" autocapitalize="characters"></div>
+      <div style="flex:0 1 160px"><label class="f" for="pValor">Valor mensal (R$)</label><input type="text" id="pValor" inputmode="decimal" placeholder="0,00"></div>
+      <div style="flex:0 0 auto"><button class="btnL" type="button" id="pAdd">+ Acrescentar</button></div></div>` : ''}</section>`;
+}
+
+// ===== AÇÕES =====
+async function salvarPedido() {
+  const sel = itens.filter(i => st.qtd[i.nome] > 0), fornecedor = UP($('nForn').value.trim() || 'GALPÃO DA CONSTRUÇÃO');
+  if (!st.obra || !sel.length) return;
+  const b = $('nSalvar'); b.disabled = true;
+  try {
+    const p = ok(await sb.from('loc_pedidos').insert({ obra: st.obra, fornecedor, cobranca: $('nCobr').value, obs: $('nObs').value.trim(), criado_por: perfil.nome }).select().single());
+    const l = ok(await sb.from('loc_pedido_itens').insert(sel.map(i => ({ pedido_id: p.id, item: i.nome, quantidade: st.qtd[i.nome], valor_mensal: +i.valor_mensal }))).select());
+    pedidos.unshift(p); linhas.push(...l); mem.gravar('forn', fornecedor);
+    registrar(`Pedido de locação nº ${p.id} em ${p.obra} (${fornecedor}): ${l.map(x => num(x.quantidade) + ' ' + x.item).join(', ')}`);
+    st.qtd = {}; st.aba = 'acomp'; st.filtro = 'abertos'; mem.gravar('aba', 'acomp'); render();
+    toast(`Pedido nº ${p.id} salvo. Gerando o PDF…`);
+    await pdfPedido(p).catch(e => toast('Pedido salvo, mas o PDF não foi gerado: ' + msg(e)));
+  } catch (e) { toast('Não foi possível salvar o pedido: ' + msg(e)); b.disabled = false; }
+}
+// marca chegada ou devolução (de uma linha ou de várias) com a data escolhida
+async function marcar(ids, campo, ancora) {
+  const ls = linhas.filter(x => ids.includes(x.id)); if (!ls.length) return;
+  const nomeC = campo === 'chegou_em' ? 'chegada' : 'devolução';
+  const d = await campoNaPagina(ancora, { rotulo: `Data da ${nomeC}${ls.length > 1 ? ` (${ls.length} equipamentos)` : ` — ${esc(ls[0].item)}`}`, valor: hojeISO(), tipo: 'date', botao: campo === 'chegou_em' ? '✅ Confirmar chegada' : '↩ Confirmar devolução' });
+  if (!d) return;
+  if (d > hojeISO()) return toast('A data não pode ser depois de hoje.');
+  if (campo === 'devolvido_em' && ls.some(x => d < x.chegou_em)) return toast('A devolução não pode ser antes da chegada.');
+  try {
+    const r = ok(await sb.from('loc_pedido_itens').update({ [campo]: d }).in('id', ls.map(x => x.id)).select());
+    r.forEach(n => Object.assign(linhas.find(x => x.id === n.id), n));
+    const p = pedidos.find(x => x.id === ls[0].pedido_id);
+    registrar(`Locação nº ${p.id} (${p.obra}): ${nomeC} em ${dataBR(d)} — ${ls.map(x => num(x.quantidade) + ' ' + x.item).join(', ')}`);
+    render(); toast(campo === 'chegou_em' ? 'Chegada registrada: a contagem começou.' : situacao(p)[0] === 'devolvido' ? 'Tudo devolvido. Gere o PDF da devolução para pagar.' : 'Devolução registrada.');
+  } catch (e) { toast('Não foi possível salvar: ' + msg(e)); }
+}
+$('app').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset, ped = id => pedidos.find(p => p.id == id), card = b.closest('.ped');
+  if (d.menos || d.mais) { const n = d.menos || d.mais; st.qtd[n] = Math.max(0, (st.qtd[n] || 0) + (d.mais ? 1 : -1)); return redesenha(); }
+  if (b.id === 'nSalvar') return salvarPedido();
+  if (d.filtro) { st.filtro = d.filtro; return render(); }
+  if (d.chegou) return marcar([+d.chegou], 'chegou_em', b.closest('tr'));
+  if (d.devolve) return marcar([+d.devolve], 'devolvido_em', b.closest('tr'));
+  if (d.tudochegou) return marcar(doPedido(ped(d.tudochegou)).filter(x => !x.chegou_em).map(x => x.id), 'chegou_em', card.querySelector('.acP'));
+  if (d.tudodevolve) return marcar(doPedido(ped(d.tudodevolve)).filter(x => x.chegou_em && !x.devolvido_em).map(x => x.id), 'devolvido_em', card.querySelector('.acP'));
+  if (d.pdfped) return pdfPedido(ped(d.pdfped)).catch(err => toast('Não foi possível gerar o PDF: ' + msg(err)));
+  if (d.pdfdev) return pdfDevolucao(ped(d.pdfdev)).catch(err => toast('Não foi possível gerar o PDF: ' + msg(err)));
+  if (d.pago) {
+    const p = ped(d.pago); if (!confirm(`Confirmar o pagamento de ${brl(totalCusto(p))} do pedido nº ${p.id} (${p.obra}) a ${p.fornecedor}?`)) return;
+    try { const [r] = ok(await sb.from('loc_pedidos').update({ pago_em: new Date().toISOString(), pago_por: perfil.nome }).eq('id', p.id).select()); Object.assign(p, r);
+      registrar(`Locação nº ${p.id} (${p.obra}) paga: ${brl(totalCusto(p))}`); render(); toast('Pagamento registrado.'); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
+    return;
+  }
+  if (d.exclui) {
+    const p = ped(d.exclui); if (!confirm(`Excluir o pedido nº ${p.id} (${p.obra})? Ele ainda não chegou na obra.`)) return;
+    try { ok(await sb.from('loc_pedidos').delete().eq('id', p.id)); pedidos = pedidos.filter(x => x !== p); linhas = linhas.filter(x => x.pedido_id !== p.id);
+      registrar(`Pedido de locação nº ${p.id} (${p.obra}) excluído`); render(); toast('Pedido excluído.'); } catch (err) { toast('Não foi possível excluir: ' + msg(err)); }
+    return;
+  }
+  if (b.id === 'pAdd') {
+    const nome = UP($('pNome').value.trim()), v = lerNum($('pValor').value);
+    if (!nome || !(v >= 0)) return toast('Informe o nome e o valor mensal.');
+    if (itens.some(i => i.nome === nome)) return toast('Esse equipamento já está na tabela.');
+    try { const r = ok(await sb.from('loc_itens').insert({ nome, valor_mensal: v, ordem: itens.length + 1 }).select().single()); itens.push(r);
+      registrar(`Locação: equipamento novo na tabela — ${nome} (${brl(v)}/mês)`); render(); toast(`${nome} acrescentado.`); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
+  }
+});
+// redesenha só a lista do pedido novo (mantém o que já foi digitado)
+function redesenha() { const obs = $('nObs')?.value, forn = $('nForn')?.value, y = scrollY; render(); if (obs != null) { $('nObs').value = obs; $('nForn').value = forn; } scrollTo(0, y); }
+$('app').addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'nObra') { st.obra = t.value; mem.gravar('obra', st.obra); }
+  else if (t.id === 'nCobr') st.cobranca = t.value;
+  else if (t.id === 'fObra') { st.fObra = t.value; render(); }
+  else if (t.dataset.q) { st.qtd[t.dataset.q] = Math.max(0, Math.round(lerNum(t.value) || 0)); redesenha(); }
+  else if (t.dataset.preco) {
+    const i = itens.find(x => x.id == t.dataset.preco), v = lerNum(t.value);
+    if (!(v >= 0)) { toast('Valor inválido.'); return render(); }
+    try { ok(await sb.from('loc_itens').update({ valor_mensal: v }).eq('id', i.id)); registrar(`Locação: ${i.nome} passou de ${brl(i.valor_mensal)} para ${brl(v)} por mês`); i.valor_mensal = v; toast(`${i.nome}: ${brl(v)} por mês`); }
+    catch (err) { toast('Não foi possível salvar: ' + msg(err)); render(); }
+  }
+});
+$('abas').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.aba = b.dataset.aba; mem.gravar('aba', st.aba); render(); };
+
+// ===== PDFs =====
+async function cabecalhoPdf(doc, titulo, p) {
+  const M = 14, o = obras.find(x => x.nome === p.obra);
+  try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(titulo, 54, 18);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(70);
+  doc.text(`Pedido nº ${p.id} • feito em ${dataBR(p.criado_em)}${p.criado_por ? ' por ' + p.criado_por : ''}`, 54, 24);
+  doc.setTextColor(20); doc.setFontSize(10);
+  doc.text(`Locador: ${p.fornecedor}`, M, 38); doc.text(`Locatário: TMC Engenharia e Serviços Ltda`, M, 43);
+  doc.text(`Obra: ${p.obra}`, 110, 38); if (o?.endereco) doc.text(doc.splitTextToSize(`Endereço: ${o.endereco}`, 86), 110, 43);
+  return 52;
+}
+function rodapePdf(doc, nome) {
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • Locações • ' + nome, 14, 290); doc.text(`Página ${i} de ${n}`, 196, 290, { align: 'right' }); }
+}
+function assinaturas(doc, y, a, b) {
+  y = Math.max(y + 24, 250); if (y > 280) { doc.addPage(); y = 40; }
+  doc.setDrawColor(20); doc.line(14, y, 94, y); doc.line(116, y, 196, y); doc.setFontSize(8); doc.setTextColor(90);
+  doc.text(a, 54, y + 4, { align: 'center' }); doc.text(b, 156, y + 4, { align: 'center' });
+}
+const DIR = t => ({ content: t, styles: { halign: 'right' } });
+async function pdfPedido(p) {
+  const l = doPedido(p), jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const y = await cabecalhoPdf(doc, 'PEDIDO DE LOCAÇÃO DE EQUIPAMENTOS', p);
+  doc.autoTable({ startY: y, margin: { left: 14, right: 14 }, headStyles: { fillColor: [122, 139, 111] }, styles: { fontSize: 10, cellPadding: 2 },
+    head: [['Equipamento', ...['Quantidade', 'Valor mensal (un.)', 'Valor mensal'].map(t => ({ content: t, styles: { halign: 'right' } }))]],
+    body: l.map(x => [x.item, num(x.quantidade), brl(x.valor_mensal), brl(x.quantidade * x.valor_mensal)]),
+    foot: [[{ content: 'TOTAL POR MÊS', colSpan: 3, styles: { halign: 'right' } }, brl(mensal(l))]],
+    footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold' }, columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } } });
+  let y2 = doc.lastAutoTable.finalY + 8; doc.setFontSize(9.5); doc.setTextColor(40);
+  doc.text(`Forma de cobrança: ${COBR[p.cobranca]}. A contagem começa na data em que o material chega na obra.`, 14, y2, { maxWidth: 182 }); y2 += 10;
+  if (p.obs) { doc.text(doc.splitTextToSize('Observação: ' + p.obs, 182), 14, y2); y2 += 10; }
+  assinaturas(doc, y2, 'Solicitado por — TMC Engenharia', 'Recebido por — ' + p.fornecedor);
+  rodapePdf(doc, p.obra); doc.save(nomeArquivo('pedido_locacao', p.id, p.obra));
+}
+async function pdfDevolucao(p) {
+  const l = doPedido(p).filter(x => x.devolvido_em), jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const y = await cabecalhoPdf(doc, 'DEVOLUÇÃO DE EQUIPAMENTOS — VALOR A PAGAR', p), tot = totalCusto(p, l);
+  doc.autoTable({ startY: y, margin: { left: 14, right: 14 }, headStyles: { fillColor: [122, 139, 111] }, styles: { fontSize: 9, cellPadding: 1.8 },
+    head: [['Equipamento', DIR('Qtd.'), 'Entrega', 'Devolução', DIR('Dias'), DIR('Meses cobrados'), DIR('Mensal (un.)'), DIR('Valor')]],
+    body: l.map(x => { const c = custo(x, p.cobranca); return [x.item, num(x.quantidade), dataBR(x.chegou_em), dataBR(x.devolvido_em), c.dias, fmtMeses(c.meses), brl(x.valor_mensal), brl(c.valor)]; }),
+    foot: [[{ content: 'TOTAL A PAGAR', colSpan: 7, styles: { halign: 'right' } }, brl(tot)]],
+    footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold', fontSize: 10.5 },
+    columnStyles: { 1: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } } });
+  let y2 = doc.lastAutoTable.finalY + 8; doc.setFontSize(9.5); doc.setTextColor(40);
+  doc.text(`Forma de cobrança: ${COBR[p.cobranca]}. Dias contados da entrega na obra até a devolução.`, 14, y2, { maxWidth: 182 }); y2 += 8;
+  const falta = doPedido(p).filter(x => !x.devolvido_em);
+  if (falta.length) { doc.setTextColor(160, 40, 30); doc.text(`Ainda na obra (não entram neste valor): ${falta.map(x => num(x.quantidade) + ' ' + x.item).join(', ')}.`, 14, y2, { maxWidth: 182 }); y2 += 10; }
+  assinaturas(doc, y2, 'Devolvido por — TMC Engenharia', 'Conferido por — ' + p.fornecedor);
+  rodapePdf(doc, p.obra); doc.save(nomeArquivo('devolucao_locacao', p.id, p.obra));
+  registrar(`PDF da devolução da locação nº ${p.id} (${p.obra}): ${brl(tot)}`);
+}
+
+(async () => {
+  ({ perfil, editor } = await TMC.iniciarPagina('locacoes', carregar));
+  render(); TMC.mostrarPagina();
+})().catch(TMC.falhaAoAbrir);
+</script>
+</body>
+</html>

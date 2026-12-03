@@ -132,7 +132,7 @@ function campoNaPagina(ancora, { rotulo, valor = '', placeholder = '', botao = '
     box.querySelector('.sim').onclick = () => fim(inp.value.trim());
     box.querySelector('.nao').onclick = () => fim(null);
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); fim(inp.value.trim()); } else if (e.key === 'Escape') fim(null); };
-    inp.focus(); inp.select();
+    inp.focus(); try { inp.select(); } catch (e) {}                              // data/número: select() não se aplica
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 }
@@ -240,7 +240,7 @@ TMC.MENU = [
   { t: 'Documentação', ic: '📄', p: 'documentacao.html', m: 'documentacao' },
   { t: 'Financeiro', ic: '💵', sub: [{ t: 'Prestação de contas', p: 'prestacao_contas.html', m: 'prestacao' }] },
   { t: 'Vendas', ic: '💰', p: 'construcao.html?p=vendas', novo: true },
-  { t: 'Locações', ic: '🏘', p: 'construcao.html?p=locacoes', novo: true }
+  { t: 'Locações', ic: '🏘', p: 'locacoes.html', m: 'locacoes' }
 ];
 TMC.menuLateral = function (perfil) {
   if (!perfil) return;
