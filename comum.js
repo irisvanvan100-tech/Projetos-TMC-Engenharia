@@ -91,13 +91,25 @@ const porOrdemCat = (l, cat = x => x.cat) => l.map((x, i) => [x, i]).sort((a, b)
 // ----- Documentação da obra (página Documentação e Início): a ordem é a ordem em que os documentos são tirados -----
 const DOCUMENTOS = ['Certidão resumida', 'ITBI', 'Numeração', 'Unificação', 'Escritura', 'Licença ambiental', 'Alvará', 'Quadro de áreas',
   'Manifestos', 'BCI', 'Água e energia', 'Habite-se', 'Certidão de averbação', 'Averbação da construção', 'Engenharia'];
-// linhas: docs_obra da obra ({ doc, status: 'andamento' | 'ok' | 'na' | null }). Atual = primeiro que não está OK nem "não se aplica".
+// Dependências: um documento só libera depois dos que estão na lista dele (OK ou "não se aplica").
+const DOC_DEPENDE = { 'ITBI': ['Certidão resumida'], 'Escritura': ['ITBI'], 'Unificação': ['Escritura'], 'BCI': ['Numeração'],
+  'Alvará': ['Escritura', 'Licença ambiental'], 'Água e energia': ['Numeração', 'BCI'], 'Habite-se': ['Alvará', 'Água e energia'],
+  'Certidão de averbação': ['Habite-se'], 'Averbação da construção': ['Certidão de averbação'] };
+// Prazo médio de cada documento (dias), usado para sugerir a previsão ao marcar "Em andamento".
+const DOC_PRAZO = { 'Certidão resumida': 7, 'ITBI': 14, 'Numeração': 21, 'Unificação': 30, 'Escritura': 30, 'Licença ambiental': 45, 'Alvará': 30,
+  'Quadro de áreas': 7, 'Manifestos': 14, 'BCI': 30, 'Água e energia': 30, 'Habite-se': 30, 'Certidão de averbação': 15, 'Averbação da construção': 30, 'Engenharia': 15 };
+// linhas: docs_obra da obra ({ doc, status: 'andamento' | 'ok' | 'na' | null }). Vários documentos correm ao mesmo tempo:
+// andamento = os que estão correndo; liberados = pendentes que já podem ser pedidos; falta(d) = dependências ainda não concluídas.
+// atual = primeiro em andamento (ou, se nenhum, o primeiro liberado); proxima = o próximo liberado que ainda não foi pedido.
 function docsSituacao(linhas) {
   const porDoc = {}; (linhas || []).forEach(l => porDoc[l.doc] = l);
-  const feito = d => ['ok', 'na'].includes(porDoc[d]?.status);
-  const falta = DOCUMENTOS.filter(d => !feito(d));
-  const feitos = DOCUMENTOS.length - falta.length, na = DOCUMENTOS.filter(d => porDoc[d]?.status === 'na').length;
-  return { porDoc, feitos, na, total: DOCUMENTOS.length, pct: feitos / DOCUMENTOS.length * 100, atual: falta[0] || null, proxima: falta[1] || null };
+  const feito = d => ['ok', 'na'].includes(porDoc[d]?.status), falta = d => (DOC_DEPENDE[d] || []).filter(x => !feito(x));
+  const abertos = DOCUMENTOS.filter(d => !feito(d)), andamento = abertos.filter(d => porDoc[d]?.status === 'andamento');
+  const liberados = abertos.filter(d => !porDoc[d]?.status && !falta(d).length), atual = andamento[0] || liberados[0] || abertos[0] || null;
+  const feitos = DOCUMENTOS.length - abertos.length, na = DOCUMENTOS.filter(d => porDoc[d]?.status === 'na').length;
+  const hoje = hojeISO(), atrasados = andamento.filter(d => porDoc[d].previsao && porDoc[d].previsao < hoje);
+  return { porDoc, feitos, na, total: DOCUMENTOS.length, pct: feitos / DOCUMENTOS.length * 100, andamento, liberados, falta, atual, atrasados,
+    proxima: liberados.find(d => d !== atual) || abertos.find(d => d !== atual && !andamento.includes(d)) || null };
 }
 
 // ----- Supabase -----

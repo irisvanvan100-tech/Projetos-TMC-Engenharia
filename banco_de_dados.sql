@@ -514,6 +514,7 @@ create index if not exists ff_medicoes_obra_idx on ff_medicoes (obra, data);
 -- ----------------------------------------------------------------------------
 -- 4e) DOCUMENTAÇÃO DA OBRA (certidão, ITBI, alvará, habite-se…). A lista e a ordem ficam no comum.js (DOCUMENTOS).
 --     Uma linha por obra + documento; sem linha = pendente. status: andamento | ok | na (não se aplica).
+--     Dependências entre documentos e prazo médio de cada um: DOC_DEPENDE e DOC_PRAZO no comum.js.
 -- ----------------------------------------------------------------------------
 create table if not exists docs_obra (
   obra text not null,
@@ -524,6 +525,8 @@ create table if not exists docs_obra (
   atualizado_por text,
   primary key (obra, doc)
 );
+-- previsão de sair (data), preenchida ao marcar "Em andamento"; o sino do Início avisa quando passa da data
+alter table docs_obra add column if not exists previsao date;
 
 -- ----------------------------------------------------------------------------
 -- 4f) LOCAÇÕES (andaimes, plataformas, escoras, betoneira… alugados por mês)

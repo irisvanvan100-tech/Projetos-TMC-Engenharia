@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>TMC Engenharia | Sistema</title>
-<link rel="stylesheet" href="estilo.css?v=20261204l">
+<link rel="stylesheet" href="estilo.css?v=20261204m">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a}
 a{color:inherit;text-decoration:none}
@@ -133,7 +133,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 @media (max-width:520px){.kpis{grid-template-columns:1fr 1fr}.hb{grid-template-columns:110px 1fr 40px}.hb2{grid-template-columns:96px 1fr 80px}.pc{padding:14px}}
 @media (prefers-reduced-motion:reduce){.card,.kpi .bar span{transition:none}}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204l">
+<link rel="stylesheet" href="tema.css?v=20261204m">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -162,7 +162,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 <div id="painel" hidden>
   <header class="topo2 gut"><div class="lim"><img class="marca" src="logo.jpg" alt="TMC Engenharia">
-    <h1 id="ola"></h1><span class="acoes"><button class="sino" id="sino" type="button" hidden aria-label="Avisos de compra" title="Avisos de compra"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b id="sinoN"></b></button><button class="sair" data-sair type="button">Sair</button></span></div></header>
+    <h1 id="ola"></h1><span class="acoes"><button class="sino" id="sino" type="button" hidden aria-label="Avisos" title="Avisos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b id="sinoN"></b></button><button class="sair" data-sair type="button">Sair</button></span></div></header>
   <main class="gut"><div class="lim">
     <div class="obras" id="obras"></div>
     <div class="kpis" id="kpis"></div>
@@ -174,10 +174,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204l"></script>
-<script src="comum.js?v=20261204l"></script>
-<script src="setores.js?v=20261204l"></script>
-<script src="fisico.js?v=20261204l"></script>
+<script src="config.js?v=20261204m"></script>
+<script src="comum.js?v=20261204m"></script>
+<script src="setores.js?v=20261204m"></script>
+<script src="fisico.js?v=20261204m"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -251,7 +251,7 @@ const LEITURAS = {
     return { mv, mo, mt, perda: +pa };
   },
   vistoria: () => todos(() => sb.from('vistorias').select('obra,total_nc,criado_em')),
-  documentacao: () => todos(() => sb.from('docs_obra').select('obra,doc,status')),
+  documentacao: () => todos(() => sb.from('docs_obra').select('obra,doc,status,previsao')).catch(() => todos(() => sb.from('docs_obra').select('obra,doc,status'))),
   // locações: equipamentos que estão na obra agora (chegaram e não foram devolvidos)
   locacoes: async () => { const [p, l] = await Promise.all([todos(() => sb.from('loc_pedidos').select('id,obra')), todos(() => sb.from('loc_pedido_itens').select('pedido_id,quantidade,valor_mensal,chegou_em,devolvido_em').not('chegou_em', 'is', null))]), h = hojeISO();
     return l.filter(x => x.chegou_em <= h && (!x.devolvido_em || x.devolvido_em > h)).map(x => ({ obra: p.find(y => y.id === x.pedido_id)?.obra, mensal: x.quantidade * x.valor_mensal })); },
@@ -324,19 +324,22 @@ function textos(k, n) {
     case 'prestacao': return [`Saldo ${reais(x.saldo)}`, x.sem ? `${x.sem} sem comprovante` : 'Todos com comprovante', 0];
   }
 }
-let avisosAbertos = false;   // a lista só aparece ao tocar no ⚠️ do topo
-// ⚠️ avisos de compra de todas as obras (precisa do andamento e do estoque)
+let avisosAbertos = false;   // a lista só aparece ao tocar no sino do topo
+// 🔔 avisos de todas as obras: hora de comprar (precisa do andamento e do estoque) e documento que passou da previsão
 function desenhaAvisos() {
-  const st = D.cronograma?.st || D.fisico?.st, e = D.estoque, l = [];
+  const st = D.cronograma?.st || D.fisico?.st, e = D.estoque, l = [], docs = [];
   if (st && e?.mt?.length && e.mo?.length) obras.filter(o => o.blocos > 0).forEach(o => {
     const pct = setoresPct(st.filter(s => s.obra === o.nome), o.blocos * 4);
     avisosCompra(pct, faltasDaObra(e.mo, o, e.mt, e.mv, e.perda)).forEach(a => l.push({ o, a }));
   });
-  $('avisos').className = 'avisos'; $('avisos').hidden = !l.length || !avisosAbertos;
-  $('sino').hidden = !l.length; $('sinoN').textContent = l.length; $('sino').setAttribute('aria-expanded', avisosAbertos && l.length > 0);
+  if (D.documentacao) obras.forEach(o => { const s = docsSituacao(D.documentacao.filter(d => d.obra === o.nome)); s.atrasados.forEach(d => docs.push({ o, d, p: s.porDoc[d].previsao })); });
+  const n = l.length + docs.length;
+  $('avisos').className = 'avisos'; $('avisos').hidden = !n || !avisosAbertos;
+  $('sino').hidden = !n; $('sinoN').textContent = n; $('sino').setAttribute('aria-expanded', avisosAbertos && n > 0);
   const porObra = {}; l.forEach(({ o, a }) => (porObra[o.nome] ??= []).push(a));
-  $('avisos').innerHTML = `<h3>Hora de comprar <button type="button" class="fechaAv" aria-label="Fechar">✕</button></h3>` + Object.entries(porObra).map(([nome, av]) =>
-    `<a href="material.html?obra=${encodeURIComponent(nome)}&aba=compras"><span>${esc(nome)} ›</span>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</a>`).join('');
+  $('avisos').innerHTML = `<h3>Avisos <button type="button" class="fechaAv" aria-label="Fechar">✕</button></h3>`
+    + (docs.length ? `<a href="documentacao.html?obra=${encodeURIComponent(docs[0].o.nome)}"><span>📄 Documento atrasado ›</span>${docs.map(x => `<p><b>${esc(x.d)}</b> • ${esc(bonito(x.o.nome, true))}: previsão era ${fmtData(x.p)}</p>`).join('')}</a>` : '')
+    + Object.entries(porObra).map(([nome, av]) => `<a href="material.html?obra=${encodeURIComponent(nome)}&aba=compras"><span>🛒 Hora de comprar • ${esc(bonito(nome, true))} ›</span>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</a>`).join('');
 }
 function desenha() {
   const n = numeros(), o = obras.find(x => x.nome === obraSel);
@@ -347,7 +350,7 @@ function desenha() {
   const k = [];
   if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%;background:var(--exec)"></span></div></div>`);
   if (pode('documentacao') && o && n.documentacao) k.push(n.documentacao.atual
-    ? `<div class="kpi kdoc"><small>Documentação • ${n.documentacao.feitos} de ${n.documentacao.total}</small><b>${icone('doc')} ${esc(n.documentacao.atual)}</b><i>${n.documentacao.proxima ? 'Próxima: ' + esc(n.documentacao.proxima) : 'É o último documento'}</i></div>`
+    ? `<div class="kpi kdoc"><small>Documentação • ${n.documentacao.feitos} de ${n.documentacao.total}</small><b>${icone('doc')} ${esc(n.documentacao.atual)}</b><i>${n.documentacao.andamento.length > 1 ? `+ ${n.documentacao.andamento.length - 1} em andamento` : n.documentacao.proxima ? 'Próxima: ' + esc(n.documentacao.proxima) : 'É o último documento'}</i></div>`
     : kpi('Documentação', '✅', 'toda concluída'));
   if (pode('fisico') && o && n.fisico?.total) k.push(`<div class="kpi"><small>Dinheiro pago</small><b class="num">${pct(n.fisico.fin)}%</b><div class="bar"><span style="width:${n.fisico.fin}%;background:var(--pago)"></span></div><i>${n.fisico.frente ? 'Obra na frente do pagamento ✅' : 'Pago ' + reais(-n.fisico.folga) + ' a mais que o executado'}</i></div>`);
   if (pode('material') && o) k.push(n.material ? kpi('Material a pagar', reais(n.material.v), `${n.material.n} ${n.material.n === 1 ? 'entrega' : 'entregas'}`, n.material.v > 0) : kpi('Material a pagar', '…'));
@@ -374,7 +377,8 @@ function desenhaAtencao(n, ob) {
   if (ob && n.fisico?.total && !n.fisico.frente) l.push([tag('at', 'Atenção'), 'Pago mais do que o executado', reais(-n.fisico.folga), 'fisico_financeiro.html']);
   (avisosDaObra(ob) || []).slice(0, 3).forEach(a => l.push([tag('at', 'Comprar'), `${a.usa.charAt(0) + a.usa.slice(1).toLowerCase()}: ${a.cats.map(c => bonito(c.cat).toLowerCase()).join(', ')}`, `${a.cats.reduce((x, c) => x + c.n, 0)} itens`, `material.html?obra=${encodeURIComponent(ob.nome)}&aba=compras`]));
   if (ob && n.retrabalhos?.inc) l.push([tag('at', 'Completar'), `${n.retrabalhos.inc} ${n.retrabalhos.inc === 1 ? 'retrabalho sem responsável ou material' : 'retrabalhos sem responsável ou material'}`, '', 'retrabalhos.html']);
-  if (ob && n.documentacao?.atual) l.push([tag('doc', 'Documento'), `Atual: ${n.documentacao.atual}${n.documentacao.proxima ? ' → ' + n.documentacao.proxima : ''}`, `${n.documentacao.feitos} de ${n.documentacao.total}`, 'documentacao.html']);
+  if (ob && n.documentacao?.atrasados?.length) l.push([tag('mal', 'Atrasado'), `Documento passou da previsão: ${n.documentacao.atrasados.join(', ')}`, `${n.documentacao.atrasados.length}`, 'documentacao.html']);
+  if (ob && n.documentacao?.atual) l.push([tag('doc', 'Documento'), n.documentacao.andamento.length ? `Em andamento: ${n.documentacao.andamento.join(', ')}` : `Pode pedir: ${n.documentacao.liberados.join(', ') || n.documentacao.atual}`, `${n.documentacao.feitos} de ${n.documentacao.total}`, 'documentacao.html']);
   const el = $('atencao'); el.hidden = !l.length;
   el.innerHTML = `<h2>Precisa da sua atenção</h2><div class="atl">${l.map(([t, x, v, h]) => `<a href="${h}">${t}<span class="atx">${esc(x)}</span><b class="num">${esc(v)}</b></a>`).join('')}</div>`;
   if (!P?.admin) $('graficos').after(el); else $('kpis').after(el);        // admin: logo abaixo dos números; os outros: no fim
@@ -412,9 +416,10 @@ function desenhaGraficos(n, ob) {
       <div class="escala">0%${RAMPA.map(r => `<i style="background:${r}"></i>`).join('')}100%</div></section>`);
   }
   if (pode('documentacao') && ob && n.documentacao) {
-    const s = n.documentacao, i = s.atual ? DOCUMENTOS.indexOf(s.atual) : DOCUMENTOS.length, ini = Math.max(0, Math.min(i - 2, DOCUMENTOS.length - 5));
-    cards.push(`<section class="pc p"><h2>Documentação</h2><p class="sub2">${s.feitos} de ${s.total} concluídos${s.atual ? '' : ' — toda concluída 🎉'}</p><div class="passos">${DOCUMENTOS.slice(ini, ini + 5).map((d, k) => { const st = s.porDoc[d]?.status, j = ini + k;
-      return `<div class="${st === 'ok' ? 'ok' : st === 'na' ? 'na' : d === s.atual ? 'at' : ''}"><span class="b">${st === 'ok' ? '✓' : j + 1}</span>${esc(d)}${st === 'na' ? ' (não se aplica)' : d === s.atual ? ' — atual' : d === s.proxima ? ' — próxima' : ''}</div>`; }).join('')}</div><a class="mais" href="documentacao.html">Abrir a Documentação ›</a></section>`);
+    const s = n.documentacao, i = s.atual ? DOCUMENTOS.indexOf(s.atual) : DOCUMENTOS.length, ini = Math.max(0, Math.min(i - 2, DOCUMENTOS.length - 5)),
+      abertos = [...s.andamento, ...s.liberados], ver = abertos.length ? DOCUMENTOS.filter(d => abertos.includes(d)).slice(0, 5) : DOCUMENTOS.slice(ini, ini + 5);
+    cards.push(`<section class="pc p"><h2>Documentação</h2><p class="sub2">${s.feitos} de ${s.total} concluídos${s.atual ? '' : ' — toda concluída 🎉'}</p><div class="passos">${ver.map(d => { const st = s.porDoc[d]?.status, j = DOCUMENTOS.indexOf(d);
+      return `<div class="${st === 'ok' ? 'ok' : st === 'na' ? 'na' : st === 'andamento' ? 'at' : ''}"><span class="b">${st === 'ok' ? '✓' : j + 1}</span>${esc(d)}${st === 'na' ? ' (não se aplica)' : st === 'andamento' ? ' — em andamento' : s.liberados.includes(d) ? ' — pode pedir' : ''}</div>`; }).join('')}</div><a class="mais" href="documentacao.html">Abrir a Documentação ›</a></section>`);
   }
   const av = avisosDaObra(ob);
   if (av) cards.push(`<section class="pc p"><h2>Hora de comprar</h2><p class="sub2">Setores perto do fim e o que falta comprar para a próxima etapa</p>${av.length

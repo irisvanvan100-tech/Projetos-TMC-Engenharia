@@ -8,8 +8,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Documentação | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204l">
-<link rel="stylesheet" href="componentes.css?v=20261204l">
+<link rel="stylesheet" href="estilo.css?v=20261204m">
+<link rel="stylesheet" href="componentes.css?v=20261204m">
 <style>
 select,input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
 .resumoDoc{display:flex;flex-direction:column;gap:10px}
@@ -19,15 +19,22 @@ select,input[type=text]{width:100%;padding:10px;border:1px solid var(--line);bor
 .passos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:480px){.passos{grid-template-columns:1fr}}
 .passo{border-radius:8px;padding:10px 12px;border:1px solid var(--line)}
-.passo small{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.passo small{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px}
 .passo b{font-size:17px}
 .passo.atual{background:#fff8e6;border-color:#f0c96a}
 .passo.prox{background:#eef3e8;border-color:#c9d8b8}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{background:#fff;border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:14px;font-weight:600}
+.passo .vazio{font-size:14px;color:var(--muted)}
+.tagPode{font-size:11px;font-weight:700;background:#dcebd3;color:#2f6e3c;border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.doc.trava{opacity:.75}.doc .atraso{display:block;font-size:13px;font-weight:700;color:#b3261e;margin-top:2px}
+.obsEd input[type=date]{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.obsEd .dica{font-size:12px;color:var(--muted);margin-top:4px}.doc .dep{display:block;font-size:13px;color:#8a5a00;margin-top:2px}
 .docs{display:flex;flex-direction:column;gap:8px}
 .doc{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface);display:grid;grid-template-columns:32px 1fr;gap:4px 10px;align-items:start}
 .doc .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:#eee;color:#555}
 .doc.ok .n{background:#3f8f4f;color:#fff}.doc.na .n{background:#bbb;color:#fff}.doc.andamento .n{background:#e8a33d;color:#fff}
-.doc.atual{border:2px solid #e0a63a;background:#fffbf0}
+.doc.andamento{border:2px solid #e0a63a;background:#fffbf0}
 .doc .t b{font-size:15px}
 .doc .st{display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .doc .obs{display:block;font-size:13px;margin-top:2px}
@@ -39,14 +46,13 @@ select,input[type=text]{width:100%;padding:10px;border:1px solid var(--line);bor
 .doc .bt{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .doc .bt button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;font-size:13px}
 .doc .bt button.okb{background:#3f8f4f;border-color:#3f8f4f;color:#fff;font-weight:700}
-.tagAtual{font-size:11px;font-weight:700;background:#f2c94c;color:#5a4200;border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:middle}
 .alerta{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:50;width:min(440px,calc(100% - 32px));background:#fff;border:2px solid #3f8f4f;border-radius:12px;box-shadow:0 8px 30px #0003;padding:16px 18px}
 .alerta h3{margin:0 0 6px;font-size:17px;color:#2f6e3c}
 .alerta p{margin:0 0 4px}
 .alerta button{margin-top:10px}
 body.view .bt{display:none}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204l">
+<link rel="stylesheet" href="tema.css?v=20261204m">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -62,20 +68,21 @@ body.view .bt{display:none}
 <main class="wrap">
   <section class="panel"><label class="f" for="obra"><b>Obra</b></label><select id="obra"></select></section>
   <section class="panel resumoDoc" id="resumo"></section>
-  <section class="panel"><h2 style="margin:0 0 10px">Documentos, na ordem</h2><div class="docs" id="docs"></div></section>
+  <section class="panel"><h2 style="margin:0 0 10px">Todos os documentos</h2><div class="docs" id="docs"></div></section>
 </main>
 </div>
 <div class="alerta" id="alerta" hidden role="alertdialog" aria-live="assertive"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204l"></script>
-<script src="comum.js?v=20261204l"></script>
+<script src="config.js?v=20261204m"></script>
+<script src="comum.js?v=20261204m"></script>
 <script>
 // Documentação da obra: cada documento passa de pendente → em andamento → OK (ou "não se aplica").
-// Ao dar OK, aparece um alerta com a PRÓXIMA documentação. O Início mostra a atual e a próxima de cada obra.
+// Vários correm ao mesmo tempo; um documento só libera depois das dependências (DOC_DEPENDE no comum.js).
+// Ao dar OK, o alerta mostra o que foi liberado. O Início mostra o atual e o próximo de cada obra.
 let perfil, editor = false, obras = [], linhas = [];
 const mem = memoria('tmc_doc_');
-const st = { obra: mem.ler('obra'), aberto: null, obs: null };   // obs: documento com o campo de observação aberto   // aberto: documento com os botões à mostra (além do atual)
+const st = { obra: new URLSearchParams(location.search).get('obra') || mem.ler('obra'), aberto: null, obs: null, prev: null };   // prev: documento com o campo de previsão aberto   // obs: documento com o campo de observação aberto   // aberto: documento com os botões à mostra (além do atual)
 const registrar = texto => sb.from('historico').insert({ modulo: 'documentacao', usuario: perfil.nome, texto }).then(() => {}, () => {});
 const ROTULO = { andamento: '🟠 Em andamento', ok: '✅ OK', na: '➖ Não se aplica' };
 
@@ -85,6 +92,9 @@ async function carregar() {
     todos(() => sb.from('docs_obra').select('*'))]);
 }
 const daObra = () => linhas.filter(l => l.obra === st.obra);
+const maisDias = n => { const d = new Date(hojeISO() + 'T12:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const diasAte = iso => Math.round((new Date(iso + 'T12:00') - new Date(hojeISO() + 'T12:00')) / 864e5);
+const chips = (l, vazio) => l.length ? `<div class="chips">${l.map(d => `<span>${esc(d)}</span>`).join('')}</div>` : `<div class="vazio">${vazio}</div>`;
 
 function render() {
   if (!obras.some(o => o.nome === st.obra)) st.obra = obras[0]?.nome || '';
@@ -92,46 +102,51 @@ function render() {
   const s = docsSituacao(daObra());
   $('resumo').innerHTML = `<div class="cont"><b>${s.feitos} de ${s.total}</b> documentos concluídos${s.na ? ` (${s.na} não se aplica${s.na > 1 ? 'm' : ''})` : ''}</div>
     <div class="bar"><span style="width:${s.pct}%"></span></div>
-    ${s.atual ? `<div class="passos"><div class="passo atual"><small>📄 Documentação atual</small><b>${esc(s.atual)}</b>${s.porDoc[s.atual]?.status === 'andamento' ? '<br><small>em andamento</small>' : ''}</div>
-      <div class="passo prox"><small>➡️ Próxima</small><b>${s.proxima ? esc(s.proxima) : '— (é a última)'}</b></div></div>` : '<div class="passo prox"><b>🎉 Toda a documentação desta obra está concluída.</b></div>'}`;
+    ${s.atual ? `<div class="passos"><div class="passo atual"><small>🟠 Em andamento (${s.andamento.length})</small>${chips(s.andamento, 'Nenhum documento correndo agora.')}</div>
+      <div class="passo prox"><small>🟢 Pode pedir agora (${s.liberados.length})</small>${chips(s.liberados, 'Nada liberado: aguardando os que estão em andamento.')}</div></div>` : '<div class="passo prox"><b>🎉 Toda a documentação desta obra está concluída.</b></div>'}`;
   $('docs').innerHTML = DOCUMENTOS.map((d, i) => {
-    const l = s.porDoc[d], cls = l?.status || 'pend', ehAtual = d === s.atual, mostra = ehAtual || st.aberto === i;
+    const l = s.porDoc[d], cls = l?.status || 'pend', dep = !l?.status || l.status === 'andamento' ? s.falta(d) : [], pode = !l?.status && !dep.length, mostra = l?.status === 'andamento' || st.aberto === i;
     const quando = l?.atualizado_em ? ` em ${fmtData(String(l.atualizado_em).slice(0, 10))}${l.atualizado_por ? ' por ' + esc(l.atualizado_por) : ''}` : '';
-    return `<div class="doc ${cls} ${ehAtual ? 'atual' : ''}" data-abre="${i}"><span class="n">${l?.status === 'ok' ? '✓' : i + 1}</span>
-      <div class="t"><b>${esc(d)}</b>${ehAtual ? '<span class="tagAtual">ATUAL</span>' : ''}<span class="st">${l?.status ? ROTULO[l.status] + quando : '⚪ Pendente'}</span>${l?.obs && st.obs !== i ? `<span class="obs">📝 ${esc(l.obs)}</span>` : ''}</div>
+    return `<div class="doc ${cls} ${dep.length && !l?.status ? 'trava' : ''}" data-abre="${i}"><span class="n">${l?.status === 'ok' ? '✓' : i + 1}</span>
+      <div class="t"><b>${esc(d)}</b>${pode ? '<span class="tagPode">PODE PEDIR</span>' : ''}<span class="st">${l?.status ? ROTULO[l.status] + quando : dep.length ? '🔒 Aguardando' : '⚪ Pendente'}</span>${dep.length ? `<span class="dep">Depende de: ${dep.map(esc).join(', ')}</span>` : ''}${l?.status === 'andamento' && l.previsao ? (diasAte(l.previsao) < 0 ? `<span class="atraso">⚠️ Atrasado: previsão era ${fmtData(l.previsao)} (há ${-diasAte(l.previsao)} ${diasAte(l.previsao) === -1 ? 'dia' : 'dias'})</span>` : `<span class="dep" style="color:var(--muted)">📅 Previsão: ${fmtData(l.previsao)}${diasAte(l.previsao) ? ` (faltam ${diasAte(l.previsao)} ${diasAte(l.previsao) === 1 ? 'dia' : 'dias'})` : ' (hoje)'}</span>`) : ''}${l?.obs && st.obs !== i ? `<span class="obs">📝 ${esc(l.obs)}</span>` : ''}</div>
+      ${st.prev === i ? `<div class="obsEd"><label for="prevIn">📅 Previsão de sair</label><input id="prevIn" type="date" min="${hojeISO()}" value="${l?.status === 'andamento' && l.previsao ? l.previsao : maisDias(DOC_PRAZO[d] || 30)}">
+        <div class="dica">Prazo médio de ${esc(d)}: ${DOC_PRAZO[d] || 30} dias. O sino do Início avisa se passar da data.</div>
+        <div class="bt"><button type="button" class="okb" data-prevsalva="${i}">Salvar</button><button type="button" data-obscancela="1">Cancelar</button></div></div>` : ''}
       ${st.obs === i ? `<div class="obsEd"><label for="obsIn">📝 Observação</label><input id="obsIn" type="text" maxlength="300" value="${esc(l?.obs || '')}" placeholder="Protocolo, prazo, o que falta…">
         <div class="bt"><button type="button" class="okb" data-obssalva="${i}">Salvar</button><button type="button" data-obscancela="1">Cancelar</button></div></div>` : ''}
-      ${editor && !mostra ? '<span class="toque">toque para opções ›</span>' : ''}<div class="bt" ${mostra && st.obs !== i ? '' : 'hidden'}>${l?.status === 'ok' || l?.status === 'na' ? `<button type="button" data-st="${i}|">↩ Desfazer</button>`
-        : `<button type="button" class="okb" data-st="${i}|ok">✅ Dar OK</button>${l?.status === 'andamento' ? '' : `<button type="button" data-st="${i}|andamento">🟠 Em andamento</button>`}<button type="button" data-st="${i}|na">➖ Não se aplica</button>`}
+      ${editor && !mostra ? '<span class="toque">toque para opções ›</span>' : ''}<div class="bt" ${mostra && st.obs !== i && st.prev !== i ? '' : 'hidden'}>${l?.status === 'ok' || l?.status === 'na' ? `<button type="button" data-st="${i}|">↩ Desfazer</button>`
+        : `<button type="button" class="okb" data-st="${i}|ok">✅ Dar OK</button>${l?.status === 'andamento' ? `<button type="button" data-prev="${i}">📅 Previsão</button>` : `<button type="button" data-st="${i}|andamento">🟠 Em andamento</button>`}<button type="button" data-st="${i}|na">➖ Não se aplica</button>`}
         <button type="button" data-obs="${i}">📝 Observação</button></div></div>`;
   }).join('');
 }
 
-async function salvar(doc, status, obs) {
+async function salvar(doc, status, obs, previsao) {
   const l = daObra().find(x => x.doc === doc);
   if (!status && obs == null) {                       // voltar para pendente (mantém a observação, se houver)
     if (!l) return;
-    if (l.obs) { const r = ok(await sb.from('docs_obra').update({ status: null, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome }).eq('obra', st.obra).eq('doc', doc).select()); Object.assign(l, r[0]); }
+    if (l.obs) { const r = ok(await sb.from('docs_obra').update({ status: null, previsao: null, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome }).eq('obra', st.obra).eq('doc', doc).select()); Object.assign(l, r[0]); }
     else { ok(await sb.from('docs_obra').delete().eq('obra', st.obra).eq('doc', doc)); linhas = linhas.filter(x => x !== l); }
     return;
   }
-  const dados = { obra: st.obra, doc, status: status === undefined ? (l?.status ?? null) : status, obs: obs ?? l?.obs ?? '', atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome };
+  const dados = { obra: st.obra, doc, status: status === undefined ? (l?.status ?? null) : status, obs: obs ?? l?.obs ?? '', previsao: previsao === undefined ? (l?.previsao ?? null) : previsao, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome };
   const [r] = ok(await sb.from('docs_obra').upsert(dados, { onConflict: 'obra,doc' }).select());
   if (l) Object.assign(l, r); else linhas.push(r);
 }
 
-function alerta(doc, s) {
-  $('alerta').innerHTML = `<h3>✅ OK: ${esc(doc)}</h3>${s.atual ? `<p>📄 <b>Próxima documentação necessária:</b></p><p style="font-size:19px"><b>${esc(s.atual)}</b></p>${s.proxima ? `<p class="cont" style="color:var(--muted)">Depois: ${esc(s.proxima)}</p>` : ''}` : '<p>🎉 Era o último: toda a documentação desta obra está concluída.</p>'}
+function alerta(doc, s, antes) {
+  const novos = s.liberados.filter(d => !antes.includes(d));
+  $('alerta').innerHTML = `<h3>✅ OK: ${esc(doc)}</h3>${s.atual ? `${novos.length ? `<p>🔓 <b>Liberado agora, já pode pedir:</b></p><p style="font-size:19px"><b>${novos.map(esc).join('<br>')}</b></p>` : ''}
+    ${s.andamento.length ? `<p>🟠 Em andamento: ${s.andamento.map(esc).join(', ')}</p>` : ''}${!novos.length && s.liberados.length ? `<p>🟢 Pode pedir: ${s.liberados.map(esc).join(', ')}</p>` : ''}` : '<p>🎉 Era o último: toda a documentação desta obra está concluída.</p>'}
     <button type="button" class="btn" id="fechaAlerta">Entendi</button>`;
   $('alerta').hidden = false; $('fechaAlerta').focus();
 }
 
 $('docs').addEventListener('keydown', e => {           // Enter salva, Esc cancela
-  if (e.target.id !== 'obsIn') return;
-  if (e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-obssalva]').click(); }
-  if (e.key === 'Escape') { st.obs = null; render(); }
+  if (!['obsIn', 'prevIn'].includes(e.target.id)) return;
+  if (e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-obssalva],[data-prevsalva]').click(); }
+  if (e.key === 'Escape') { st.obs = st.prev = null; render(); }
 });
-$('obra').onchange = e => { st.obra = e.target.value; st.obs = null; mem.gravar('obra', st.obra); render(); };
+$('obra').onchange = e => { st.obra = e.target.value; st.obs = st.prev = null; mem.gravar('obra', st.obra); render(); };
 document.addEventListener('click', e => { if (e.target.id === 'fechaAlerta') $('alerta').hidden = true; });
 $('docs').addEventListener('click', async e => {
   const b = e.target.closest('button');
@@ -140,18 +155,30 @@ $('docs').addEventListener('click', async e => {
   if (!editor || !st.obra) return;
   try {
     if (b.dataset.obs) { st.obs = +b.dataset.obs; render(); const i = $('obsIn'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; }
-    if (b.dataset.obscancela) { st.obs = null; return render(); }
+    if (b.dataset.obscancela) { st.obs = st.prev = null; return render(); }
+    if (b.dataset.prev) { st.prev = +b.dataset.prev; st.obs = null; render(); return $('prevIn').focus(); }
+    if (b.dataset.prevsalva) {
+      const doc = DOCUMENTOS[+b.dataset.prevsalva], p = $('prevIn').value, era = daObra().find(x => x.doc === doc)?.status;
+      if (!p) return toast('Escolha a data da previsão.');
+      b.disabled = true; await salvar(doc, 'andamento', undefined, p);
+      registrar(`${st.obra} › ${doc}: ${era === 'andamento' ? 'previsão mudou para' : 'em andamento, previsão'} ${fmtData(p)}`); st.prev = null; st.aberto = null; render();
+      return toast(`${doc}: previsão ${fmtData(p)}.`);
+    }
     if (b.dataset.obssalva) {
       const doc = DOCUMENTOS[+b.dataset.obssalva], obs = $('obsIn').value.trim(); b.disabled = true;
       await salvar(doc, undefined, obs); registrar(`${st.obra} › ${doc}: observação “${obs}”`); st.obs = null; render(); return toast('Observação salva.');
     }
     const [i, status] = b.dataset.st.split('|'), doc = DOCUMENTOS[+i];
+    const s0 = docsSituacao(daObra()), dep = ['ok', 'andamento'].includes(status) ? s0.falta(doc) : [];
+    if (dep.length && !perfil.admin) return toast(`Não dá ainda: “${doc}” depende de ${dep.join(', ')}.`);
+    if (dep.length && !confirm(`“${doc}” depende de ${dep.join(', ')}, que ainda não ${dep.length === 1 ? 'está concluído' : 'estão concluídos'}.\n\nMarcar mesmo assim? (só o admin pode)`)) return;
+    if (status === 'andamento') { st.prev = +i; st.obs = null; render(); return $('prevIn').focus(); }   // pede a previsão antes de salvar
     if (status === 'ok' && !confirm(`Dar OK em “${doc}” na obra ${st.obra}?`)) return;
     if (!status && !confirm(`Voltar “${doc}” para pendente?`)) return;
     await salvar(doc, status || null);
     registrar(`${st.obra} › ${doc}: ${status ? ROTULO[status].replace(/^\S+ /, '') : 'voltou para pendente'}`);
     st.aberto = null; render();
-    if (status === 'ok' || status === 'na') alerta(doc + (status === 'na' ? ' (não se aplica)' : ''), docsSituacao(daObra()));
+    if (status === 'ok' || status === 'na') alerta(doc + (status === 'na' ? ' (não se aplica)' : ''), docsSituacao(daObra()), s0.liberados);
   } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
 });
 
