@@ -507,8 +507,8 @@ language plpgsql security definer set search_path = public as $$
 begin perform sincronizar_pesos_obra(new.nome); return null; end $$;
 drop trigger if exists obra_nova_pesos on crono_obras;
 create trigger obra_nova_pesos after insert on crono_obras for each row execute function obra_nova_pesos();
--- obras que já existem: calcula agora
-select sincronizar_pesos_obra(nome) from crono_obras;
+-- obras que já existem: calcula agora (sem mostrar resultado no SQL Editor)
+do $$ begin perform sincronizar_pesos_obra(nome) from crono_obras; end $$;
 create index if not exists ff_medicoes_obra_idx on ff_medicoes (obra, data);
 
 -- ----------------------------------------------------------------------------
