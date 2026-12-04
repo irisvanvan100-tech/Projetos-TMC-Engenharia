@@ -146,3 +146,33 @@ html.escuro #avisoCopia{background:var(--at-f);color:var(--texto);border-color:v
 /* Computador (mouse): as fileiras de botões (categorias, setores…) quebram linha em vez de rolar de lado,
    porque sem barra de rolagem o mouse não alcança os últimos. No celular continua deslizando com o dedo. */
 @media (hover:hover) and (pointer:fine){.chips,#telaCompras .chips{flex-wrap:wrap;overflow:visible}}
+
+/* ===== PAINEL do sistema (confirmações e avisos) — no lugar das janelas do navegador ===== */
+.pnl-fundo{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:16px;background:#1d221a59;backdrop-filter:blur(2px);animation:pnlF .16s ease-out}
+.pnl-fundo.solto{inset:auto 20px 24px auto;padding:0;background:none;backdrop-filter:none;display:block}
+.pnl{width:min(440px,100%);background:var(--sup);color:var(--texto);border:1px solid var(--linha);border-radius:16px;box-shadow:0 24px 60px #1d221a33,0 2px 6px #1d221a14;
+  padding:20px 20px 16px;display:grid;grid-template-columns:40px 1fr;gap:4px 14px;animation:pnlE .18s cubic-bezier(.2,.8,.3,1)}
+.pnl-ic{grid-row:1;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--at-f);color:var(--at)}
+.pnl-ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tom-ok .pnl-ic{background:var(--ok-f);color:var(--ok)}.tom-mal .pnl-ic{background:var(--mal-f);color:var(--mal)}
+.pnl-c{min-width:0;padding-top:2px}
+.pnl-c h3{margin:0 0 4px;font-size:16px;font-weight:650;line-height:1.35;color:var(--tinta);overflow-wrap:anywhere}
+.pnl-c p{margin:0 0 6px;font-size:14px;line-height:1.55;color:var(--suave);overflow-wrap:anywhere}
+.pnl-c p b,.pnl-c .destaque{color:var(--tinta)}
+.pnl-c .destaque{display:block;font-size:17px;font-weight:650;margin:2px 0 8px}
+.pnl-bt{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.pnl .pnl-b{min-height:40px;margin:0;width:auto;box-shadow:none;text-transform:none;padding:0 16px;border-radius:10px;font:600 14px/1 var(--fonte);cursor:pointer;border:1px solid var(--linha);background:var(--sup);color:var(--tinta);transition:background .12s,border-color .12s}
+.pnl .pnl-b:hover{background:var(--sup2);border-color:var(--suave)}
+.pnl .pnl-b.pnl-pri{background:var(--marca);border-color:var(--marca);color:#fff}.pnl .pnl-b.pnl-pri:hover{background:var(--marca-forte);border-color:var(--marca-forte)}
+.pnl .pnl-b.pnl-perigo{background:var(--mal)!important;border-color:var(--mal)!important;color:#fff!important}.pnl .pnl-b.pnl-perigo:hover{filter:brightness(.92)}
+.pnl-b:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+
+.pnl-fundo.sai{animation:pnlS .16s ease-in forwards}
+@keyframes pnlF{from{opacity:0}}@keyframes pnlE{from{opacity:0;transform:translateY(8px) scale(.98)}}@keyframes pnlS{to{opacity:0}}
+@media (max-width:560px){
+  .pnl-fundo{place-items:end stretch;padding:0}.pnl-fundo.solto{inset:auto 0 0 0}
+  .pnl{width:100%;border-radius:18px 18px 0 0;border-bottom:0;padding:20px 18px calc(16px + env(safe-area-inset-bottom,0px))}
+  .pnl-bt{flex-direction:column-reverse}.pnl .pnl-b{width:100%;min-height:46px;font-size:15px}
+  @keyframes pnlE{from{transform:translateY(100%)}}
+}
+@media (prefers-reduced-motion:reduce){.pnl,.pnl-fundo{animation:none!important}}

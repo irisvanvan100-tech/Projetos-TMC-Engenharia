@@ -151,9 +151,9 @@ async function abrirArquivo(espaco, caminho) {
 }
 
 // ----- avisos e memória do aparelho -----
-function toast(m) {
+function toast(m, tipo) {
   let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
-  const erro = /^(não |nao |erro|informe|escolha|cadastre|digite|marque|selecione|o banco|a data|já existe|essa |esse |falta|preencha|sem |valor inválido|nome diferente)/i.test(m);
+  const erro = tipo ? tipo === 'erro' : /^(não |nao |erro|informe|escolha|cadastre|digite|marque|selecione|o banco|a data|já existe|essa |esse |falta|preencha|sem |valor inválido|nome diferente)/i.test(m);
   t.textContent = m; t.className = 'show ' + (erro ? 'erro' : 'ok'); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', erro ? 4500 : 2600);
 }
 // Campo na própria página, no lugar da janela do navegador (prompt): abre logo abaixo de "ancora"
@@ -176,6 +176,39 @@ function campoNaPagina(ancora, { rotulo, valor = '', placeholder = '', botao = '
     inp.focus(); try { inp.select(); } catch (e) {}                              // data/número: select() não se aplica
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
+}
+// ===== PAINEL do sistema (no lugar das janelas do navegador: confirm/alert) =====
+// painel({ tom: 'ok'|'at'|'mal', titulo, texto | html, botoes: [{ t, v, pri, fn }], modal }) → fecha com o valor do botão.
+// modal = escurece a página e espera a resposta; sem modal = aviso no canto (não trava a página).
+const PNL_IC = { ok: '<path d="M20 6 9 17l-5-5"/>', at: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+  mal: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>' };
+function painel({ tom = 'at', titulo, texto = '', html, botoes, modal = true, fim = () => {} }) {
+  document.querySelector('.pnl-fundo')?.fechar?.();
+  const fundo = document.createElement('div'); fundo.className = 'pnl-fundo' + (modal ? '' : ' solto');
+  fundo.innerHTML = `<div class="pnl tom-${tom}" role="${modal ? 'alertdialog' : 'status'}" ${modal ? 'aria-modal="true"' : ''} aria-labelledby="pnlT">
+    <span class="pnl-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${PNL_IC[tom] || PNL_IC.at}</svg></span>
+    <div class="pnl-c"><h3 id="pnlT">${esc(titulo)}</h3>${html ?? texto.split('\n\n').filter(Boolean).map(t => `<p>${esc(t).replace(/\n/g, '<br>')}</p>`).join('')}</div>
+    <div class="pnl-bt">${botoes.map((b, i) => `<button type="button" class="pnl-b ${b.pri ? 'pnl-pri' : ''} ${b.pri && tom === 'mal' ? 'pnl-perigo' : ''}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div></div>`;
+  const sai = v => { document.removeEventListener('keydown', tecla, true); fundo.classList.add('sai'); setTimeout(() => fundo.remove(), 160); fim(v); };
+  const tecla = e => {
+    if (e.key === 'Escape') { e.preventDefault(); sai(botoes.find(b => !b.pri)?.v ?? null); }
+    if (e.key === 'Tab' && modal) { const l = [...fundo.querySelectorAll('button')], i = l.indexOf(document.activeElement); e.preventDefault(); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); }
+  };
+  fundo.fechar = () => sai(null);
+  fundo.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { const x = botoes[+b.dataset.i]; x.fn?.(); sai(x.v); } else if (modal && e.target === fundo) sai(botoes.find(b => !b.pri)?.v ?? null); });
+  document.addEventListener('keydown', tecla, true); document.body.appendChild(fundo);
+  if (matchMedia('(pointer:fine)').matches) (fundo.querySelector(tom === 'mal' ? '.pnl-b:not(.pnl-pri)' : '.pnl-b.pnl-pri') || fundo.querySelector('.pnl-b')).focus({ preventScroll: true });
+  return fundo;
+}
+// confirmar('Pergunta?\n\nDetalhes…') → true/false. A 1ª parte vira o título; "Excluir/Apagar/Remover…" vira botão vermelho.
+const PNL_VERBO = /^(Excluir|Apagar|Remover|Tirar|Finalizar|Reabrir|Começar|Marcar|Diminuir|Desfazer|Sair sem salvar|Voltar)\b/i;
+function confirmar(texto, o = {}) {
+  const [cab, ...resto] = String(texto).replace(/^([^\n]*?\?) (?=\S)/, '$1\n\n').split('\n\n'), [t1, ...t2] = cab.split('\n');   // "Pergunta? Detalhe." → título + texto
+  const verbo = PNL_VERBO.exec(t1)?.[1], perigo = o.perigo ?? /^(Excluir|Apagar|Remover|Tirar)$/i.test(verbo || '');
+  const titulo = o.titulo || t1.replace(/^[^\p{L}\d]+/u, '').replace(/:$/, '');
+  const corpo = (o.titulo ? [cab, ...resto] : [t2.join('\n'), ...resto]).filter(x => x.trim()).join('\n\n');
+  return new Promise(res => painel({ tom: perigo ? 'mal' : o.tom || 'at', titulo, texto: corpo, fim: v => res(v === true),
+    botoes: [{ t: 'Cancelar', v: false }, { t: o.botao || (verbo ? verbo.charAt(0).toUpperCase() + verbo.slice(1).toLowerCase() : 'Continuar'), v: true, pri: true }] }));
 }
 // localStorage protegido (navegador anônimo ou bloqueado não quebra a página)
 const memoria = prefixo => ({
