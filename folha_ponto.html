@@ -35,6 +35,8 @@ thead th:first-child{background:var(--bege)}
 td input{text-align:center;padding:5px 2px;border:0;background:transparent;width:46px}
 td.nome input{text-align:left;width:150px;padding:5px}
 td.v1{background:var(--ok)}td.v05{background:var(--meio)}td.v0{background:var(--falta)}
+td.dupla{box-shadow:inset 0 0 0 3px #c0392b}
+.avisoDup{background:#fbe9e6;border:1px solid #e6b3ab;color:#8c2a1f;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 td.valor input{width:84px}
 .tot{font-weight:700}
 .receber{font-weight:700;color:#3c5a2e}
@@ -213,6 +215,10 @@ const totalFunc = (id, pontos) => Object.keys(pontos).filter(k => k.startsWith(i
 // Funções da folha: [código, título, singular]. 'outro' = quem tem diária diferente (betoneiro, encarregado, armador…)
 const FUNCOES = [['servente', 'Serventes', 'Servente'], ['pedreiro', 'Pedreiros', 'Pedreiro'], ['outro', 'Outros funcionários', 'Outro']];
 const nomeFuncao = f => (FUNCOES.find(x => x[0] === f) || FUNCOES[0])[2];
+// outrasObras: "cadastro|data" → obra onde o mesmo funcionário (mesmo CPF) já tem presença nesse dia
+let outrasObras = {};
+const mesmaObraQ = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
+const cruzam = (a, b) => a.data_inicio <= b.data_fim && a.data_fim >= b.data_inicio;
 let perfil, quinzenas = [], atual = null, funcs = [], pontos = {}, dias = [], editor = false, modoQ = 'nova', funcaoNova = 'servente';
 
 function listaDias(ini, fim) {
@@ -251,8 +257,23 @@ async function abrirQuinzena(id) {
   [funcs] = await Promise.all([DB.funcionarios(id), carregarTercFolha()]);
   pontos = {};
   (await DB.pontos(funcs.map(f => f.id))).forEach(p => pontos[p.funcionario_id + '|' + p.data] = p.valor);
+  await carregarOutrasObras();
   desenhar();
 }
+// presença do mesmo funcionário em quinzenas de OUTRAS obras com datas que se cruzam com esta
+async function carregarOutrasObras() {
+  outrasObras = {};
+  const fids = [...new Set(funcs.map(f => f.funcionario_id).filter(Boolean))];
+  const qs = quinzenas.filter(x => x.id !== atual.id && !mesmaObraQ(x.obra, atual.obra) && cruzam(x, atual));
+  if (!fids.length || !qs.length) return;
+  try {
+    const linhas = ok(await sb.from('funcionarios_quinzena').select('id,funcionario_id,quinzena_id').in('quinzena_id', qs.map(x => x.id)).in('funcionario_id', fids));
+    (await DB.pontos(linhas.map(l => l.id))).filter(p => +p.valor > 0 && dias.includes(p.data)).forEach(p => {
+      const l = linhas.find(x => x.id === p.funcionario_id); outrasObras[l.funcionario_id + '|' + p.data] = qs.find(q => q.id === l.quinzena_id).obra;
+    });
+  } catch (e) {}
+}
+const outraObra = (f, d) => f.funcionario_id ? outrasObras[f.funcionario_id + '|' + d] : null;
 
 function tabela(funcao, titulo) {
   const lista = funcs.filter(f => f.funcao === funcao);
@@ -261,7 +282,8 @@ function tabela(funcao, titulo) {
     const cel = dias.map(d => {
       const v = pontos[f.id + '|' + d], cls = v == null ? '' : v == 1 ? 'v1' : v == 0.5 ? 'v05' : 'v0';
       const txt = v == null ? '' : String(v).replace('.', ',');
-      return `<td class="${cls} ${diaSemana(d) === 'DOM' ? 'dom' : ''}" data-f="${f.id}" data-d="${d}">${editor ? `<input value="${txt}" inputmode="decimal" aria-label="${esc(f.nome)} ${d}">` : txt}</td>`;
+      const oo = outraObra(f, d), dup = oo && Number(v) > 0;
+      return `<td class="${cls} ${diaSemana(d) === 'DOM' ? 'dom' : ''} ${dup ? 'dupla' : ''}" data-f="${f.id}" data-d="${d}" ${oo ? `title="Também tem presença em ${esc(oo)} neste dia"` : ''}>${editor ? `<input value="${txt}" inputmode="decimal" aria-label="${esc(f.nome)} ${d}">` : txt}</td>`;
     }).join('');
     const t = totalFunc(f.id, pontos);
     return `<tr data-f="${f.id}"><td class="nome">${editor ? `<input value="${esc(f.nome)}" data-campo="nome">` : esc(f.nome)}</td>${cel}
@@ -327,7 +349,8 @@ function secaoTerc() {
 }
 function desenhar() {
   const tot = f => funcs.filter(x => x.funcao === f).reduce((s, x) => s + totalFunc(x.id, pontos) * x.valor_diaria, 0);
-  $('conteudo').innerHTML = `<div class="info"><strong>${esc(atual.obra)}</strong><br>Quinzena de ${fmtData(atual.data_inicio)} a ${fmtData(atual.data_fim)}${editor ? '<br>Use 1 para presença, 0 para ausência e 0,5 para meia diária.' : ''}</div>
+  const dups = funcs.flatMap(f => dias.filter(d => Number(pontos[f.id + '|' + d]) > 0 && outraObra(f, d)).map(d => [f, d]));
+  $('conteudo').innerHTML = (dups.length ? `<div class="avisoDup">⚠️ <b>${dups.length} ${dups.length === 1 ? 'dia' : 'dias'} com presença em duas obras:</b> ${[...new Set(dups.map(([f, d]) => `${esc(f.nome)} (${esc(outraObra(f, d))})`))].slice(0, 4).join(', ')}${dups.length > 4 ? '…' : ''}. As células ficam com borda vermelha. Confira antes de pagar.</div>` : '') + `<div class="info"><strong>${esc(atual.obra)}</strong><br>Quinzena de ${fmtData(atual.data_inicio)} a ${fmtData(atual.data_fim)}${editor ? '<br>Use 1 para presença, 0 para ausência e 0,5 para meia diária.' : ''}</div>
     ${FUNCOES.map(([f, t]) => f === 'outro' && !editor && !funcs.some(x => x.funcao === f) ? '' : tabela(f, t)).join('')}${secaoRefeicoes()}${secaoTerc()}
     <div class="resumo">${FUNCOES.map(([f, t]) => f === 'outro' && !tot(f) ? '' : `<div>${f === 'outro' ? 'Outros' : t}<b>${brl(tot(f))}</b></div>`).join('')}<div>Alimentação<b>${brl(refeicoes().custo)}</b></div><div>Terceirizados<b>${brl(totTerc())}</b></div><div>Total geral (mão de obra + alimentação + terceirizados)<b>${brl(FUNCOES.reduce((a, [f]) => a + tot(f), 0) + refeicoes().custo + totTerc())}</b></div></div>`;
 }
@@ -342,6 +365,8 @@ async function lancar(input) {
     await DB.salvarPonto(fid, d, v);
     if (v === null) delete pontos[fid + '|' + d]; else pontos[fid + '|' + d] = v;
     redesenhar();
+    const f = funcs.find(x => x.id === fid), oo = f && v > 0 && outraObra(f, d);
+    if (oo) toast(`Atenção: ${f.nome} já tem presença em ${oo} no dia ${fmtData(d)}. Confira para não pagar o mesmo dia duas vezes.`, 'erro');
   } catch (e) { toast('Não foi possível salvar: ' + msg(e)); }
 }
 
@@ -360,6 +385,8 @@ async function salvarQ() {
   if (!q.obra || !q.data_inicio || !q.data_fim) { $('erroQ').textContent = 'Preencha a obra e as duas datas.'; return; }
   if (q.data_fim < q.data_inicio) { $('erroQ').textContent = 'O último dia deve ser depois do primeiro.'; return; }
   if (listaDias(q.data_inicio, q.data_fim).length > 31) { $('erroQ').textContent = 'O período pode ter no máximo 31 dias.'; return; }
+  const cruza = quinzenas.find(x => (modoQ !== 'editar' || x.id !== atual.id) && mesmaObraQ(x.obra, q.obra) && cruzam(x, q));
+  if (cruza) { $('erroQ').textContent = `Já existe a quinzena de ${fmtData(cruza.data_inicio)} a ${fmtData(cruza.data_fim)} nesta obra. As datas não podem se cruzar.`; return; }
   try {
     let id;
     if (modoQ === 'editar') { await DB.editarQuinzena(atual.id, q); id = atual.id; }
