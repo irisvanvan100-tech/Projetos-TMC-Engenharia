@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Estoque | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204s">
+<link rel="stylesheet" href="estilo.css?v=20261204t">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -88,7 +88,7 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 .modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:20}
 .modal img{max-width:95%;max-height:90%;border-radius:6px}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204s">
+<link rel="stylesheet" href="tema.css?v=20261204t">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -124,9 +124,9 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204s"></script>
-<script src="comum.js?v=20261204s"></script>
-<script src="estoque_modelo.js?v=20261204s"></script>
+<script src="config.js?v=20261204t"></script>
+<script src="comum.js?v=20261204t"></script>
+<script src="estoque_modelo.js?v=20261204t"></script>
 <script>
 
 let perfil, editor = false, aoVivo = false, materiais = [], movs = [], obras = [], resumo = {}, apelidos = {};
@@ -257,7 +257,7 @@ async function gravarMovimentos(itens, botao, rotulo) {
     const tot = {}; itens.forEach(c => tot[c.mat] = (tot[c.mat] || 0) + c.q);
     const neg = Object.entries(tot).filter(([m, q]) => saldoObra(m, obra) - q < 0).map(([m, q]) => `${m} (tem ${num(saldoObra(m, obra))}, saindo ${num(q)})`);
     if (neg.length && !perfil.admin) return toast(`Não dá para sair mais do que tem em ${obra}: ${neg.join('; ')}. Confira a quantidade ou lance a entrada que falta.`);
-    if (neg.length && !confirm(`O saldo em ${obra} vai ficar negativo em:\n${neg.join('\n')}\n\nLançar mesmo assim? (só o admin pode)`)) return;
+    if (neg.length && !await confirmar(`O saldo em ${obra} vai ficar negativo em:\n${neg.join('\n')}\n\nLançar mesmo assim? (só o admin pode)`)) return;
   }
   const bt = $(botao); bt.disabled = true; bt.textContent = 'Salvando…';
   let foto = null;
@@ -395,7 +395,7 @@ async function apagarMat(nome) {
   const n = movs.filter(m => m.material === nome).length;
   if (n) return toast(`${nome} tem ${n} ${n === 1 ? 'lançamento' : 'lançamentos'} e não pode ser apagado. Se o nome está errado, use ✏️ Renomear.`);
   const noModelo = (modelo || []).some(x => x.material === nome);
-  if (!confirm(`Apagar o material "${nome}"?${noModelo ? '\n\nEle também sai do modelo de 1 bloco.' : ''}`)) return;
+  if (!await confirmar(`Apagar o material "${nome}"?${noModelo ? '\n\nEle também sai do modelo de 1 bloco.' : ''}`)) return;
   try {
     const r = ok(await sb.from('materiais').delete().eq('nome', nome).select());
     if (!r.length) return toast('O banco não deixou apagar (só o administrador).');
@@ -409,7 +409,7 @@ async function novoMat() {
 }
 async function delMov(id) {
   const m = movs.find(x => x.id === id);
-  if (!confirm(`Excluir o lançamento "${m.tipo === 'E' ? 'Entrada' : 'Saída'} de ${num(m.quantidade)} × ${m.material}"?`)) return;
+  if (!await confirmar(`Excluir o lançamento "${m.tipo === 'E' ? 'Entrada' : 'Saída'} de ${num(m.quantidade)} × ${m.material}"?`)) return;
   try {
     ok(await sb.from('movimentos').delete().eq('id', id));
     if (m.foto && !movs.some(x => x.id !== id && x.foto === m.foto)) sb.storage.from('notas').remove([m.foto]); // foto pode ser de vários itens da mesma nota

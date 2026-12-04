@@ -184,19 +184,21 @@ const PNL_IC = { ok: '<path d="M20 6 9 17l-5-5"/>', at: '<path d="M12 9v4M12 17h
   mal: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>' };
 function painel({ tom = 'at', titulo, texto = '', html, botoes, modal = true, fim = () => {} }) {
   document.querySelector('.pnl-fundo')?.fechar?.();
-  const fundo = document.createElement('div'); fundo.className = 'pnl-fundo' + (modal ? '' : ' solto');
+  const fundo = document.createElement('dialog'); fundo.className = 'pnl-fundo' + (modal ? '' : ' solto');   // <dialog>: fica por cima das outras janelas abertas
   fundo.innerHTML = `<div class="pnl tom-${tom}" role="${modal ? 'alertdialog' : 'status'}" ${modal ? 'aria-modal="true"' : ''} aria-labelledby="pnlT">
     <span class="pnl-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${PNL_IC[tom] || PNL_IC.at}</svg></span>
     <div class="pnl-c"><h3 id="pnlT">${esc(titulo)}</h3>${html ?? texto.split('\n\n').filter(Boolean).map(t => `<p>${esc(t).replace(/\n/g, '<br>')}</p>`).join('')}</div>
     <div class="pnl-bt">${botoes.map((b, i) => `<button type="button" class="pnl-b ${b.pri ? 'pnl-pri' : ''} ${b.pri && tom === 'mal' ? 'pnl-perigo' : ''}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div></div>`;
-  const sai = v => { document.removeEventListener('keydown', tecla, true); fundo.classList.add('sai'); setTimeout(() => fundo.remove(), 160); fim(v); };
+  let saiu = false;
+  const sai = v => { if (saiu) return; saiu = true; document.removeEventListener('keydown', tecla, true); fundo.classList.add('sai'); setTimeout(() => { fundo.close(); fundo.remove(); }, 160); fim(v); };
   const tecla = e => {
     if (e.key === 'Escape') { e.preventDefault(); sai(botoes.find(b => !b.pri)?.v ?? null); }
     if (e.key === 'Tab' && modal) { const l = [...fundo.querySelectorAll('button')], i = l.indexOf(document.activeElement); e.preventDefault(); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); }
   };
   fundo.fechar = () => sai(null);
   fundo.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { const x = botoes[+b.dataset.i]; x.fn?.(); sai(x.v); } else if (modal && e.target === fundo) sai(botoes.find(b => !b.pri)?.v ?? null); });
-  document.addEventListener('keydown', tecla, true); document.body.appendChild(fundo);
+  fundo.addEventListener('cancel', e => e.preventDefault());
+  document.addEventListener('keydown', tecla, true); document.body.appendChild(fundo); modal ? fundo.showModal() : fundo.show();
   if (matchMedia('(pointer:fine)').matches) (fundo.querySelector(tom === 'mal' ? '.pnl-b:not(.pnl-pri)' : '.pnl-b.pnl-pri') || fundo.querySelector('.pnl-b')).focus({ preventScroll: true });
   return fundo;
 }
@@ -204,6 +206,9 @@ function painel({ tom = 'at', titulo, texto = '', html, botoes, modal = true, fi
 const PNL_VERBO = /^(Excluir|Apagar|Remover|Tirar|Finalizar|Reabrir|Começar|Marcar|Diminuir|Desfazer|Sair sem salvar|Voltar)\b/i;
 function confirmar(texto, o = {}) {
   const [cab, ...resto] = String(texto).replace(/^([^\n]*?\?) (?=\S)/, '$1\n\n').split('\n\n'), [t1, ...t2] = cab.split('\n');   // "Pergunta? Detalhe." → título + texto
+  const pag = /^Confirmar o pagamento/i.test(t1), mesmo = /(\p{L}+) mesmo assim\?/u.exec(texto)?.[1];
+  if (pag) o = { botao: 'Confirmar pagamento', tom: 'ok', ...o };
+  else if (mesmo && !o.botao) o = { ...o, botao: mesmo.charAt(0).toUpperCase() + mesmo.slice(1).toLowerCase() + ' mesmo assim' };
   const verbo = PNL_VERBO.exec(t1)?.[1], perigo = o.perigo ?? /^(Excluir|Apagar|Remover|Tirar)$/i.test(verbo || '');
   const titulo = o.titulo || t1.replace(/^[^\p{L}\d]+/u, '').replace(/:$/, '');
   const corpo = (o.titulo ? [cab, ...resto] : [t2.join('\n'), ...resto]).filter(x => x.trim()).join('\n\n');

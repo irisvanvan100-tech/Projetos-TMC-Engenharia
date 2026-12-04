@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Folha de Ponto</title>
-<link rel="stylesheet" href="estilo.css?v=20261204s">
+<link rel="stylesheet" href="estilo.css?v=20261204t">
 <style>
 :root{--ok:#cfe0c3;--meio:#f3e2a9;--falta:#efc2b8;--dom:#ebe4d3}
 button{cursor:pointer;border:1px solid var(--oliva);background:var(--oliva);color:#fff;border-radius:6px;padding:8px 14px}
@@ -117,7 +117,7 @@ button.pq{padding:6px 10px;font-size:13px}
 .achou{background:#e3f0e1;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:13px}
 .nomes{display:flex;gap:10px}.nomes>div{flex:1}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204s">
+<link rel="stylesheet" href="tema.css?v=20261204t">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -178,9 +178,9 @@ button.pq{padding:6px 10px;font-size:13px}
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204s"></script>
-<script src="comum.js?v=20261204s"></script>
-<script src="terceirizados.js?v=20261204s"></script>
+<script src="config.js?v=20261204t"></script>
+<script src="comum.js?v=20261204t"></script>
+<script src="terceirizados.js?v=20261204t"></script>
 <script>
 // Camada de dados (Supabase). A tela só conversa com o banco por este objeto.
 const DB = {
@@ -337,12 +337,12 @@ async function lancar(input) {
   const td = input.closest('td'), fid = td.dataset.f, d = td.dataset.d, bruto = input.value.trim().replace(',', '.');
   const antigo = pontos[fid + '|' + d];
   const v = bruto === '' ? null : Number(bruto);
-  if (v !== null && ![0, 0.5, 1].includes(v)) { input.value = antigo == null ? '' : String(antigo).replace('.', ','); alert('Use apenas 1, 0 ou 0,5.'); return; }
+  if (v !== null && ![0, 0.5, 1].includes(v)) { input.value = antigo == null ? '' : String(antigo).replace('.', ','); toast('Use apenas 1, 0 ou 0,5.'); return; }
   try {
     await DB.salvarPonto(fid, d, v);
     if (v === null) delete pontos[fid + '|' + d]; else pontos[fid + '|' + d] = v;
     redesenhar();
-  } catch (e) { alert('Não foi possível salvar: ' + msg(e)); }
+  } catch (e) { toast('Não foi possível salvar: ' + msg(e)); }
 }
 
 function abrirQ(modo) {
@@ -494,25 +494,25 @@ $('btnNova').onclick = () => abrirQ('nova');
 $('btnEditarQ').onclick = () => abrirQ('editar');
 $('btnSalvarQ').onclick = salvarQ;
 $('btnSalvarF').onclick = salvarF;
-$('btnPDF').onclick = () => gerarPDF(atual, dias, funcs, pontos).catch(e => alert(msg(e)));
+$('btnPDF').onclick = () => gerarPDF(atual, dias, funcs, pontos).catch(e => toast(msg(e)));
 $('btnExcluirQ').onclick = async () => {
-  if (!confirm('Excluir esta quinzena com todos os funcionários e pontos? Isso não pode ser desfeito.')) return;
-  try { await DB.excluirQuinzena(atual.id); atual = null; await carregarQuinzenas(); } catch (e) { alert(msg(e)); }
+  if (!await confirmar('Excluir esta quinzena com todos os funcionários e pontos? Isso não pode ser desfeito.')) return;
+  try { await DB.excluirQuinzena(atual.id); atual = null; await carregarQuinzenas(); } catch (e) { toast(msg(e)); }
 };
 document.querySelectorAll('[data-fechar]').forEach(b => b.onclick = () => $(b.dataset.fechar).close());
 $('conteudo').addEventListener('change', async e => {
   const i = e.target;
   if (i.dataset.cfg) {
     const v = parseFloat(String(i.value).replace(',', '.'));
-    if (isNaN(v) || v < 0) { alert('Informe um valor válido.'); return redesenhar(); }
-    try { await DB.editarQuinzena(atual.id, { [i.dataset.cfg]: v }); atual[i.dataset.cfg] = v; redesenhar(); } catch (err) { alert('Não foi possível salvar: ' + msg(err)); }
+    if (isNaN(v) || v < 0) { toast('Informe um valor válido.'); return redesenhar(); }
+    try { await DB.editarQuinzena(atual.id, { [i.dataset.cfg]: v }); atual[i.dataset.cfg] = v; redesenhar(); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
     return;
   }
   if (i.dataset.aj) {
     const d = i.dataset.aj, bruto = i.value.trim(), aj = { ...(atual.ajuste_refeicoes || {}) };
     if (bruto === '') delete aj[d];
-    else { const n = Number(bruto.replace(',', '.')); if (!Number.isInteger(n) || n < 0) { alert('Use um número inteiro (0 ou mais).'); return redesenhar(); } aj[d] = n; }
-    try { await DB.editarQuinzena(atual.id, { ajuste_refeicoes: aj }); atual.ajuste_refeicoes = aj; redesenhar(); } catch (err) { alert('Não foi possível salvar: ' + msg(err)); }
+    else { const n = Number(bruto.replace(',', '.')); if (!Number.isInteger(n) || n < 0) { toast('Use um número inteiro (0 ou mais).'); return redesenhar(); } aj[d] = n; }
+    try { await DB.editarQuinzena(atual.id, { ajuste_refeicoes: aj }); atual.ajuste_refeicoes = aj; redesenhar(); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
     return;
   }
   if (i.closest('td[data-d]')) return lancar(i);
@@ -521,15 +521,15 @@ $('conteudo').addEventListener('change', async e => {
     if (i.dataset.campo === 'nome') { if (!i.value.trim()) return abrirQuinzena(atual.id); await DB.editarFuncionario(tr.dataset.f, { nome: i.value.trim() }); }
     else { await DB.editarFuncionario(tr.dataset.f, { valor_diaria: Math.max(0, parseFloat(i.value) || 0) }); }
     await abrirQuinzena(atual.id);
-  } catch (err) { alert('Não foi possível salvar: ' + msg(err)); }
+  } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
 });
 $('conteudo').addEventListener('click', async e => {
   const add = e.target.dataset.add, del = e.target.dataset.del;
   if (add) { funcaoNova = add; abrirF('quinzena', add === 'outro' ? 'Adicionar outro funcionário' : 'Adicionar ' + nomeFuncao(add).toLowerCase()); }
   if (del) {
     const f = funcs.find(x => x.id === del);
-    if (!confirm('Excluir ' + f.nome + ' e todos os pontos dele nesta quinzena?')) return;
-    try { await DB.excluirFuncionario(del); await abrirQuinzena(atual.id); } catch (err) { alert(msg(err)); }
+    if (!await confirmar('Excluir ' + f.nome + ' e todos os pontos dele nesta quinzena?')) return;
+    try { await DB.excluirFuncionario(del); await abrirQuinzena(atual.id); } catch (err) { toast(msg(err)); }
   }
 });
 iniciar().catch(e => document.body.insertAdjacentHTML('afterbegin', '<p class="erro" style="padding:20px">Erro ao carregar: ' + esc(msg(e)) + '</p>'));

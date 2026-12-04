@@ -65,7 +65,7 @@ $('app').addEventListener('click', async e => {
   const d = b.dataset;
   if (d.mcat) { cp.catMod = d.mcat; redesenha(); }
   else if (d.mdel) {
-    if (!confirm(`Tirar "${d.mdel}" do modelo de 1 bloco?`)) return;
+    if (!await confirmar(`Tirar "${d.mdel}" do modelo de 1 bloco?`)) return;
     try { ok(await sb.from('modelo_bloco').delete().eq('material', d.mdel)); modelo = modelo.filter(x => x.material !== d.mdel); redesenha(); }
     catch (err) { toast('Não foi possível tirar: ' + msg(err)); }
   }

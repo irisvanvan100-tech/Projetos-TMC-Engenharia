@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Orçamentos | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204s">
+<link rel="stylesheet" href="estilo.css?v=20261204t">
 <style>
 :root{--ok:#3f8f4f}
 main{max-width:1280px;margin:0 auto;padding:14px 20px 90px}
@@ -92,7 +92,7 @@ label.f{display:block;font-size:12.5px;font-weight:600;color:#4f564a;margin:10px
 .folhaO .rod{margin-top:24px;font-size:10px;color:#777;display:flex;justify-content:space-between}
 body.view .soEd{display:none!important}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204s">
+<link rel="stylesheet" href="tema.css?v=20261204t">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -119,8 +119,8 @@ body.view .soEd{display:none!important}
   <div class="ovbody"><div id="ovCaixa" style="overflow:hidden;max-width:794px;margin:0 auto"><div class="scaler" id="ovEsc"><article class="folhaO" id="ovFolha"></article></div></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204s"></script>
-<script src="comum.js?v=20261204s"></script>
+<script src="config.js?v=20261204t"></script>
+<script src="comum.js?v=20261204t"></script>
 <script>
 // ============================================================
 // ORÇAMENTOS: previsão do custo da obra antes de começar.
@@ -308,7 +308,7 @@ $('res').addEventListener('click', async e => {
   if (b.id === 'bPdf') return verPdf();
   if (b.id === 'bDup') { st.id = null; st.nome = st.nome + ' (cenário 2)'; st.d = JSON.parse(JSON.stringify(st.d)); st.mudou = true; renderSel(); renderForm(); scrollTo(0, 0); return toast('Cópia criada. Mude o que quiser e salve: depois é só comparar.'); }
   if (b.id === 'bObra') return virarObra();
-  if (b.id === 'bExcluir') { const o = orcs.find(x => x.id === st.id); if (!confirm(`Excluir o orçamento "${o.nome}"?`)) return;
+  if (b.id === 'bExcluir') { const o = orcs.find(x => x.id === st.id); if (!await confirmar(`Excluir o orçamento "${o.nome}"?`)) return;
     try { ok(await sb.from('orcamentos').delete().eq('id', o.id)); orcs = orcs.filter(x => x !== o); registrar(`Orçamento excluído: ${o.nome}`); abrir(orcs[0]?.id ?? null); toast('Orçamento excluído.'); } catch (err) { toast('Não foi possível excluir: ' + msg(err)); } }
 });
 async function salvar() {
@@ -328,7 +328,7 @@ async function virarObra() {
   if (obras.some(x => x.nome === nome)) return toast(`Já existe a obra ${nome} em Obras › Cadastro.`);
   const qtds = {}; locItens.forEach(i => { if (ehContainer(i.nome)) qtds[i.nome] = +d.loc?.[i.nome]?.q || 0; });
   const tc = locItens.filter(i => qtds[i.nome] > 0).map(i => `${num(qtds[i.nome])} ${bonito(i.nome).toLowerCase()}`).join(', ');
-  if (!confirm(`Começar a obra ${nome} com este orçamento?\n\n• ${d.blocos} ${+d.blocos === 1 ? "bloco" : "blocos"}, ${d.poste === 'contrario' ? 'contrário ao' : 'do lado do'} poste${d.endereco ? '\n• ' + d.endereco : ''}\n• ${num(d.lotes)} ${+d.lotes === 1 ? 'lote (Unificação não se aplica)' : 'lotes (precisa de Unificação)'}\n• Contrato de mão de obra: ${brl(d.mao)} por apartamento (Físico-Financeiro)${tc ? '\n• Pedido em Locações: ' + tc : ''}`)) return;
+  if (!await confirmar(`Começar a obra ${nome} com este orçamento?\n\n• ${d.blocos} ${+d.blocos === 1 ? "bloco" : "blocos"}, ${d.poste === 'contrario' ? 'contrário ao' : 'do lado do'} poste${d.endereco ? '\n• ' + d.endereco : ''}\n• ${num(d.lotes)} ${+d.lotes === 1 ? 'lote (Unificação não se aplica)' : 'lotes (precisa de Unificação)'}\n• Contrato de mão de obra: ${brl(d.mao)} por apartamento (Físico-Financeiro)${tc ? '\n• Pedido em Locações: ' + tc : ''}`)) return;
   try {
     ok(await sb.from('crono_obras').insert({ nome, blocos: Math.round(+d.blocos), endereco: d.endereco || '', poste: d.poste, lote_m2: +d.lote_m2 || null, lotes: Math.round(+d.lotes) }));
     const u = await unificacao(nome, Math.round(+d.lotes), perfil.nome);
@@ -344,11 +344,11 @@ function abrir(id) {
   else { st.id = null; st.nome = ''; st.d = null; }
   st.mudou = false; mem.gravar('id', st.id ?? ''); renderSel(); renderForm();
 }
-$('selOrc').onchange = e => { if (st.mudou && !confirm('Sair sem salvar as alterações deste orçamento?')) { renderSel(); return; } abrir(e.target.value); };
-$('bNovo').onclick = () => { if (st.mudou && !confirm('Sair sem salvar as alterações deste orçamento?')) return;
+$('selOrc').onchange = async e => { if (st.mudou && !await confirmar('Sair sem salvar as alterações deste orçamento?')) { renderSel(); return; } abrir(e.target.value); };
+$('bNovo').onclick = async () => { if (st.mudou && !await confirmar('Sair sem salvar as alterações deste orçamento?')) return;
   st.id = null; st.nome = ''; st.d = novoDados(); st.mudou = true; mem.gravar('abertas', '["obra"]'); renderSel(); renderForm(); $('oNome').focus(); };
 $('bComparar').onclick = () => { st.comparar = !st.comparar; $('bComparar').setAttribute('aria-pressed', st.comparar); if (st.comparar) renderComparar(); else $('cmp').innerHTML = ''; };
-$('cmp').addEventListener('click', e => { const tr = e.target.closest('[data-abre]'); if (!tr) return; if (st.mudou && !confirm('Sair sem salvar as alterações deste orçamento?')) return; abrir(tr.dataset.abre); scrollTo(0, 0); });
+$('cmp').addEventListener('click', async e => { const tr = e.target.closest('[data-abre]'); if (!tr) return; if (st.mudou && !await confirmar('Sair sem salvar as alterações deste orçamento?')) return; abrir(tr.dataset.abre); scrollTo(0, 0); });
 addEventListener('beforeunload', e => { if (st.mudou && editor) { e.preventDefault(); e.returnValue = ''; } });
 
 // ----- prévia e PDF -----

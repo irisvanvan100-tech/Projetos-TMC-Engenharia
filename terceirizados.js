@@ -181,7 +181,7 @@ function janelaServ(s) {
     const t = terDe(d.terceirizado_id);
     if (s) { const [r] = await DBT.editarServ(s.id, { ...d, apto: aptos[0] }); trocaItem(T.serv, r); registrarT(`Serviço alterado: ${t.nome}, ${s.obra} ${local(r)}`); toast('Serviço alterado.'); return; }
     const dup = aptos.filter(a => T.serv.some(x => x.obra === o.nome && x.bloco === d.bloco && x.apto === a && String(x.terceirizado_id) === String(d.terceirizado_id) && emAberto(x)));
-    if (dup.length && !confirm(`${t.nome} já tem serviço em aberto no Bloco ${d.bloco}, apto ${dup.join(', ')}. Cadastrar mesmo assim?`)) return false;
+    if (dup.length && !await confirmar(`${t.nome} já tem serviço em aberto no Bloco ${d.bloco}, apto ${dup.join(', ')}. Cadastrar mesmo assim?`)) return false;
     (await DBT.novosServ(aptos.map(apto => ({ ...d, obra: o.nome, apto, criado_por: perfil.nome })))).forEach(r => T.serv.push(r));
     registrarT(`Serviço de ${t.nome} (${t.funcao}) em ${o.nome}, Bloco ${d.bloco}, apto ${aptos.join(', ')}`);
     toast(aptos.length > 1 ? `${aptos.length} serviços cadastrados.` : 'Serviço cadastrado.');
@@ -202,7 +202,7 @@ function janelaPend(s) {
 // ----- ações da aba -----
 async function acaoT(f) { try { await f(); desenharTerc(); } catch (e) { toast('Não foi possível salvar: ' + msg(e)); } }
 $('telaTerc').addEventListener('change', e => { if (e.target.id === 'tObra') { T.obra = e.target.value; memT.gravar('obra', T.obra); desenharTerc(); } });
-$('telaTerc').addEventListener('click', e => {
+$('telaTerc').addEventListener('click', async e => {
   const b = e.target.closest('button,a[data-tcobrar]'); if (!b) return;
   const d = b.dataset, serv = id => T.serv.find(x => String(x.id) === id), pend = id => T.pend.find(x => String(x.id) === id);
   if (b.id === 'tNovoServ') return janelaServ();
@@ -216,7 +216,7 @@ $('telaTerc').addEventListener('click', e => {
     const [id, L] = d.tniv.split('|'), s = serv(id), nivel = L || null;
     if ((s.nivel || null) === nivel) return;
     if (s.pago_em && nivel !== 'D') return toast('Serviço já pago. Se ficou algo por fazer, abra uma pendência.');
-    if (s.recebido_por && nivel !== 'D' && !confirm(`Este serviço já foi recebido por ${s.recebido_por}. Voltar para ${nivel ? PCT_T[nivel] + '%' : '0%'} apaga o recebimento. Continuar?`)) return;
+    if (s.recebido_por && nivel !== 'D' && !await confirmar(`Este serviço já foi recebido por ${s.recebido_por}. Voltar para ${nivel ? PCT_T[nivel] + '%' : '0%'} apaga o recebimento. Continuar?`)) return;
     const dados = nivel === 'D' ? { nivel, concluido_em: agoraISO() } : { nivel, concluido_em: null, recebido_por: null, recebido_em: null };
     return acaoT(async () => { const [r] = await DBT.editarServ(s.id, dados); trocaItem(T.serv, r);
       registrarT(`${terDe(s.terceirizado_id).nome}: ${s.obra} ${local(s)} em ${PCT_T[nivel] || 0}%`);
@@ -230,7 +230,7 @@ $('telaTerc').addEventListener('click', e => {
   }
   if (d.tpagar) {
     const s = serv(d.tpagar), t = terDe(s.terceirizado_id);
-    if (!confirm(`Confirmar o pagamento${s.valor != null ? ' de ' + brl(s.valor) : ''} a ${t.nome} (${s.obra}, ${local(s)})?`)) return;
+    if (!await confirmar(`Confirmar o pagamento${s.valor != null ? ' de ' + brl(s.valor) : ''} a ${t.nome} (${s.obra}, ${local(s)})?`)) return;
     return acaoT(async () => { const [r] = await DBT.editarServ(s.id, { pago_em: agoraISO(), pago_por: perfil.nome }); trocaItem(T.serv, r);
       registrarT(`Pago ${s.valor != null ? brl(s.valor) + ' ' : ''}a ${t.nome}: ${s.obra} ${local(s)}`); toast(pendAbertas(r).length ? 'Pagamento registrado. A pendência continua aberta.' : 'Pagamento registrado. O serviço foi para “Concluídos e pagos”.'); });
   }
@@ -240,13 +240,13 @@ $('telaTerc').addEventListener('click', e => {
   }
   if (d.tresolver) {
     const p = pend(d.tresolver), s = serv(String(p.servico_id));
-    if (!confirm(`A pendência “${p.descricao}” foi resolvida?`)) return;
+    if (!await confirmar(`A pendência “${p.descricao}” foi resolvida?`)) return;
     return acaoT(async () => { const [r] = await DBT.editarPend(p.id, { resolvida_em: agoraISO(), resolvida_por: perfil.nome }); trocaItem(T.pend, r);
       registrarT(`Pendência resolvida (${terDe(s.terceirizado_id).nome}, ${s.obra} ${local(s)}): ${p.descricao}`); toast('Pendência resolvida.'); });
   }
   if (d.tdelserv) {
     const s = serv(d.tdelserv), t = terDe(s.terceirizado_id);
-    if (!confirm(`Excluir o serviço de ${t.nome} (${s.obra}, ${local(s)})?${pendAbertas(s).length ? '\n\nAs pendências dele também saem.' : ''}`)) return;
+    if (!await confirmar(`Excluir o serviço de ${t.nome} (${s.obra}, ${local(s)})?${pendAbertas(s).length ? '\n\nAs pendências dele também saem.' : ''}`)) return;
     return acaoT(async () => { await DBT.excluirServ(s.id); T.serv = T.serv.filter(x => x.id !== s.id); T.pend = T.pend.filter(x => x.servico_id !== s.id);
       registrarT(`Serviço excluído: ${t.nome}, ${s.obra} ${local(s)}`); toast('Serviço excluído.'); });
   }

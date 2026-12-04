@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Cronograma | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204s">
+<link rel="stylesheet" href="estilo.css?v=20261204t">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -57,7 +57,7 @@ td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
 body.view .lt button:not(.on){display:none}
 body.busy{cursor:progress}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204s">
+<link rel="stylesheet" href="tema.css?v=20261204t">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -78,10 +78,10 @@ body.busy{cursor:progress}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204s"></script>
-<script src="comum.js?v=20261204s"></script>
-<script src="setores.js?v=20261204s"></script>
-<script src="fisico.js?v=20261204s"></script>
+<script src="config.js?v=20261204t"></script>
+<script src="comum.js?v=20261204t"></script>
+<script src="setores.js?v=20261204t"></script>
+<script src="fisico.js?v=20261204t"></script>
 <script>
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
@@ -144,7 +144,7 @@ async function salvarObra() {
   if (!poste) return toast('Escolha a posição da obra em relação ao poste.');
   const o = st.edita != null ? obras[st.edita] : null;
   if (obras.some(x => x !== o && x.nome.toLowerCase() === nome.toLowerCase())) return toast('Já existe uma obra com esse nome.');
-  if (o && b < o.blocos && !confirm(`Diminuir de ${o.blocos} para ${b} blocos esconde o andamento dos blocos ${b + 1} a ${o.blocos}. Continuar?`)) return;
+  if (o && b < o.blocos && !await confirmar(`Diminuir de ${o.blocos} para ${b} blocos esconde o andamento dos blocos ${b + 1} a ${o.blocos}. Continuar?`)) return;
   const dados = { nome, blocos: b, endereco, poste, lote_m2, lotes };
   try {
     if (!o) {
@@ -167,7 +167,7 @@ async function salvarObra() {
 function editObra(i) { st.edita = i; render(); scrollTo(0, 0); $('on').focus(); }
 async function delObra(i, ancora) {
   const o = obras[i];
-  if (!confirm(`Excluir a obra "${o.nome}" e todo o andamento dela? Isso não pode ser desfeito.`)) return;
+  if (!await confirmar(`Excluir a obra "${o.nome}" e todo o andamento dela? Isso não pode ser desfeito.`)) return;
   const nome = await campoNaPagina(ancora, { rotulo: `Para confirmar, digite o nome da obra: <b>${esc(o.nome)}</b>`, placeholder: o.nome, botao: 'Excluir obra', perigo: true });
   if (nome == null) return;
   if (nome.toUpperCase() !== o.nome) return toast('Nome diferente. Nada foi excluído.');

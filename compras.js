@@ -195,8 +195,8 @@ async function marcarComprado() {
   // compra repetida: item que já está todo comprado, ou quantidade maior do que o que falta
   const pl = Object.fromEntries(planejamento().map(x => [x.material, x]));
   const ja = itens.filter(x => pl[x.material] && pl[x.material].falta <= 0), acima = itens.filter(x => pl[x.material]?.falta > 0 && +x.quantidade > pl[x.material].falta + 1e-9);
-  if ((ja.length || acima.length) && !confirm(`⚠️ Atenção, compra repetida:\n${ja.length ? `\n• Já comprados por completo nesta obra (${ja.length}): ${ja.slice(0, 8).map(x => x.material).join(', ')}${ja.length > 8 ? '…' : ''}` : ''}${acima.length ? `\n• Acima do que falta (${acima.length}): ${acima.slice(0, 8).map(x => `${x.material} (falta ${num(pl[x.material].falta)}, na lista ${num(x.quantidade)})`).join(', ')}${acima.length > 8 ? '…' : ''}` : ''}\n\nComprar assim mesmo?`)) return;
-  if (!confirm(`Marcar "${nome}" como COMPRADA?\n\nOs ${itens.length} itens entram como entrada no estoque de ${d.obra}${totalItens(itens) ? `, total ${brl(totalItens(itens))}` : ''}.`)) return;
+  if ((ja.length || acima.length) && !await confirmar(`⚠️ Atenção, compra repetida:\n${ja.length ? `\n• Já comprados por completo nesta obra (${ja.length}): ${ja.slice(0, 8).map(x => x.material).join(', ')}${ja.length > 8 ? '…' : ''}` : ''}${acima.length ? `\n• Acima do que falta (${acima.length}): ${acima.slice(0, 8).map(x => `${x.material} (falta ${num(pl[x.material].falta)}, na lista ${num(x.quantidade)})`).join(', ')}${acima.length > 8 ? '…' : ''}` : ''}\n\nComprar assim mesmo?`)) return;
+  if (!await confirmar(`Marcar "${nome}" como COMPRADA?\n\nOs ${itens.length} itens entram como entrada no estoque de ${d.obra}${totalItens(itens) ? `, total ${brl(totalItens(itens))}` : ''}.`)) return;
   const b = $('cComprar'); b.disabled = true;
   let id, marcou = false;
   try {
@@ -237,13 +237,13 @@ $('appC').addEventListener('click', async e => {
     const pl = planejamento();
     if (fo.dataset.fora) return marcarFora(pl.filter(x => x.material === fo.dataset.fora && x.falta > 0));
     if (fo.dataset.desfora) {
-      const o = obraCompra(), m = fo.dataset.desfora; if (!confirm(`Desfazer "já comprado fora do sistema" de ${m}?`)) return;
+      const o = obraCompra(), m = fo.dataset.desfora; if (!await confirmar(`Desfazer "já comprado fora do sistema" de ${m}?`)) return;
       try { ok(await sb.from('compras_fora').delete().eq('obra', o.nome).eq('material', m)); fora = fora.filter(y => !(mesmaObraC(y.obra, o.nome) && y.material === m)); registrarC(`${o.nome}: ${m} voltou a faltar (desfeito "já comprado")`); redesenha(); }
       catch (err) { toast('Não foi possível desfazer: ' + msg(err)); }
       return;
     }
     const l = pl.filter(x => x.falta > 0), v = l.reduce((a, x) => a + (x.preco != null ? x.falta * x.preco : 0), 0);
-    if (!confirm(`Marcar os ${l.length} itens que faltam como JÁ COMPRADOS (fora do sistema)${v ? `, ${brl(v)}` : ''}?\n\nEles saem do "Falta comprar". O estoque não muda. Dá para desfazer em cada item.`)) return;
+    if (!await confirmar(`Marcar os ${l.length} itens que faltam como JÁ COMPRADOS (fora do sistema)${v ? `, ${brl(v)}` : ''}?\n\nEles saem do "Falta comprar". O estoque não muda. Dá para desfazer em cada item.`)) return;
     return marcarFora(l);
   }
   const b = e.target.closest('button'); if (!b) return;
@@ -265,7 +265,7 @@ $('appC').addEventListener('click', async e => {
   }
   else if (d.lpdf) { const l = listas.find(x => x.id == d.lpdf); abrePrevia({ obra: l.obra, nome: l.nome, comPrecos: l.com_precos, itens: l.itens, daSelecao: false, listaId: l.id }); }
   else if (d.ldel) {
-    const l = listas.find(x => x.id == d.ldel); if (!confirm(`Excluir a lista "${l.nome}"?`)) return;
+    const l = listas.find(x => x.id == d.ldel); if (!await confirmar(`Excluir a lista "${l.nome}"?`)) return;
     try { ok(await sb.from('listas_compra').delete().eq('id', l.id)); listas = listas.filter(x => x.id !== l.id); if (cp.listaId === l.id) cp.listaId = null; redesenha(); }
     catch (err) { toast('Não foi possível excluir: ' + msg(err)); }
   }

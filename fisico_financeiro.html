@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Físico-Financeiro | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204s">
+<link rel="stylesheet" href="estilo.css?v=20261204t">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a;--alertaclaro:#f8e1de;--ok:#3f7d3a;--okclaro:#e3f0e1;--ouro:#9a7442;--ourobarra:#c9a16f}
 .num{font-variant-numeric:tabular-nums}
@@ -62,7 +62,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
   .tab-etapas td{border:0;padding:0}.tab-etapas td.par{grid-column:span 2}.tab-etapas td.oculta{display:none}
 }
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204s">
+<link rel="stylesheet" href="tema.css?v=20261204t">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -87,10 +87,10 @@ td.r,th.r{text-align:right;white-space:nowrap}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204s"></script>
-<script src="comum.js?v=20261204s"></script>
-<script src="setores.js?v=20261204s"></script>
-<script src="fisico.js?v=20261204s"></script>
+<script src="config.js?v=20261204t"></script>
+<script src="comum.js?v=20261204t"></script>
+<script src="setores.js?v=20261204t"></script>
+<script src="fisico.js?v=20261204t"></script>
 <script>
 let perfil, editor = false, obras = [], pesosCrono = [], contratos = [], medicoes = [], linhas = [];
 const mem = memoria('tmc_ff_');
@@ -205,7 +205,7 @@ async function salvarMedicao() {
   if (!data) return toast('Coloque a data.');
   const F = calc(), e = F.etapas[etapa];
   if (F.total && e.pago + valor > e.exec + 0.5 &&
-      !confirm(`Atenção: com esta medição, ${e.nome} fica com ${reais(e.pago + valor - e.exec)} pagos a mais do que a obra executou.\n\nLançar mesmo assim?`)) return;
+      !await confirmar(`Atenção: com esta medição, ${e.nome} fica com ${reais(e.pago + valor - e.exec)} pagos a mais do que a obra executou.\n\nLançar mesmo assim?`)) return;
   const b = $('btnMed'); b.disabled = true;
   try {
     const [m] = ok(await sb.from('ff_medicoes').insert({ obra: st.obra, data, descricao, etapa, valor, usuario: perfil.nome }).select());
@@ -214,7 +214,7 @@ async function salvarMedicao() {
   } catch (x) { toast('Não foi possível lançar: ' + msg(x)); b.disabled = false; }
 }
 async function excluirMedicao(id) {
-  const m = medicoes.find(x => x.id === id); if (!m || !confirm(`Excluir a medição ${m.descricao || ''} de ${reais(m.valor)}?`)) return;
+  const m = medicoes.find(x => x.id === id); if (!m || !await confirmar(`Excluir a medição ${m.descricao || ''} de ${reais(m.valor)}?`)) return;
   try {
     ok(await sb.from('ff_medicoes').delete().eq('id', id));
     medicoes = medicoes.filter(x => x.id !== id); registrar(`${st.obra}: medição ${m.descricao || ''} de ${reais(m.valor)} excluída`);

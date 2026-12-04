@@ -8,8 +8,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Documentação | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204s">
-<link rel="stylesheet" href="componentes.css?v=20261204s">
+<link rel="stylesheet" href="estilo.css?v=20261204t">
+<link rel="stylesheet" href="componentes.css?v=20261204t">
 <style>
 select,input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
 .resumoDoc{display:flex;flex-direction:column;gap:10px}
@@ -46,13 +46,9 @@ select,input[type=text]{width:100%;padding:10px;border:1px solid var(--line);bor
 .doc .bt{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .doc .bt button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;font-size:13px}
 .doc .bt button.okb{background:#3f8f4f;border-color:#3f8f4f;color:#fff;font-weight:700}
-.alerta{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:50;width:min(440px,calc(100% - 32px));background:#fff;border:2px solid #3f8f4f;border-radius:12px;box-shadow:0 8px 30px #0003;padding:16px 18px}
-.alerta h3{margin:0 0 6px;font-size:17px;color:#2f6e3c}
-.alerta p{margin:0 0 4px}
-.alerta button{margin-top:10px}
 body.view .bt{display:none}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204s">
+<link rel="stylesheet" href="tema.css?v=20261204t">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -71,11 +67,10 @@ body.view .bt{display:none}
   <section class="panel"><h2 style="margin:0 0 10px">Todos os documentos</h2><div class="docs" id="docs"></div></section>
 </main>
 </div>
-<div class="alerta" id="alerta" hidden role="alertdialog" aria-live="assertive"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204s"></script>
-<script src="comum.js?v=20261204s"></script>
+<script src="config.js?v=20261204t"></script>
+<script src="comum.js?v=20261204t"></script>
 <script>
 // Documentação da obra: cada documento passa de pendente → em andamento → OK (ou "não se aplica").
 // Vários correm ao mesmo tempo; um documento só libera depois das dependências (DOC_DEPENDE no comum.js).
@@ -136,10 +131,11 @@ async function salvar(doc, status, obs, previsao) {
 // Sem janelas de confirmação: a mudança é feita na hora e o aviso traz "↩ Desfazer"
 function alerta(doc, s, antes, status) {
   const novos = s.liberados.filter(d => !antes.includes(d));
-  $('alerta').innerHTML = (!status ? `<h3>↩ ${esc(doc)} voltou para pendente</h3>` : `<h3>${status === 'na' ? '➖ Não se aplica' : '✅ OK'}: ${esc(doc)}</h3>`) + `${!status ? '' : s.atual ? `${novos.length ? `<p>🔓 <b>Liberado agora, já pode pedir:</b></p><p style="font-size:19px"><b>${novos.map(esc).join('<br>')}</b></p>` : ''}
-    ${s.andamento.length ? `<p>🟠 Em andamento: ${s.andamento.map(esc).join(', ')}</p>` : ''}${!novos.length && s.liberados.length ? `<p>🟢 Pode pedir: ${s.liberados.map(esc).join(', ')}</p>` : ''}` : '<p>🎉 Era o último: toda a documentação desta obra está concluída.</p>'}
-    <div style="display:flex;gap:8px"><button type="button" class="btn" id="fechaAlerta" style="flex:1">Entendi</button><button type="button" class="btn" id="desfazer" style="flex:1;background:#fff;color:var(--oliva);border:1px solid var(--oliva)">↩ Desfazer</button></div>`;
-  $('alerta').hidden = false; $('fechaAlerta').focus();
+  const html = !status ? '' : !s.atual ? '<p>🎉 Era o último: toda a documentação desta obra está concluída.</p>'
+    : (novos.length ? `<p>Liberado agora, já pode pedir:</p><span class="destaque">${novos.map(esc).join('<br>')}</span>` : '')
+    + (s.andamento.length ? `<p>Em andamento: ${s.andamento.map(esc).join(', ')}</p>` : '') + (!novos.length && s.liberados.length ? `<p>Pode pedir: ${s.liberados.map(esc).join(', ')}</p>` : '');
+  painel({ modal: false, tom: status ? 'ok' : 'at', titulo: !status ? `${doc} voltou para pendente` : `${status === 'na' ? 'Não se aplica' : 'OK'}: ${doc}`, html,
+    botoes: [{ t: '↩ Desfazer', fn: desfazer }, { t: 'Entendi', pri: true }] });
 }
 
 $('docs').addEventListener('keydown', e => {           // Enter salva, Esc cancela
@@ -149,16 +145,15 @@ $('docs').addEventListener('keydown', e => {           // Enter salva, Esc cance
 });
 $('obra').onchange = e => { st.obra = e.target.value; st.obs = st.prev = null; mem.gravar('obra', st.obra); render(); };
 let ultimo = null;   // { obra, doc, antes } da última mudança, para o ↩ Desfazer
-document.addEventListener('click', async e => {
-  if (e.target.id === 'fechaAlerta') $('alerta').hidden = true;
-  if (e.target.id !== 'desfazer' || !ultimo) return;
-  const { obra, doc, antes } = ultimo; ultimo = null; $('alerta').hidden = true;
+async function desfazer() {
+  if (!ultimo) return;
+  const { obra, doc, antes } = ultimo; ultimo = null;
   try {
     st.obra = obra; await salvar(doc, antes?.status ?? null, antes?.status ? antes.obs : undefined, antes?.previsao ?? null);
     if (!antes?.status && antes?.obs) await salvar(doc, null, antes.obs);
     registrar(`${obra} › ${doc}: desfeito (voltou para ${antes?.status ? ROTULO[antes.status].replace(/^\S+ /, '') : 'pendente'})`); render(); toast(`${doc}: desfeito.`);
   } catch (err) { toast('Não foi possível desfazer: ' + msg(err)); }
-});
+}
 $('docs').addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (e.target.closest('.obsEd') && !b) return;               // digitando a observação
