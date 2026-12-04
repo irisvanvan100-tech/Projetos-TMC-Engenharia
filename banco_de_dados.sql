@@ -75,7 +75,7 @@ create table if not exists funcionarios_quinzena (
   id uuid primary key default gen_random_uuid(),
   quinzena_id uuid not null references quinzenas on delete cascade,
   nome text not null,
-  funcao text not null check (funcao in ('servente','pedreiro')),
+  funcao text not null check (funcao in ('servente','pedreiro','outro')),
   valor_diaria numeric(10,2) not null default 0,
   criado_em timestamptz default clock_timestamp()
 );
@@ -92,13 +92,18 @@ create table if not exists funcionarios (
   primeiro_nome text not null,
   segundo_nome text not null,
   cpf text not null unique check (cpf ~ '^[0-9]{11}$'),
-  funcao text not null default 'servente' check (funcao in ('servente','pedreiro')),
+  funcao text not null default 'servente' check (funcao in ('servente','pedreiro','outro')),
   valor_diaria numeric(10,2) not null default 0,   -- última diária usada (sugestão para a próxima quinzena)
   criado_em timestamptz not null default now()
 );
 -- cada linha da quinzena aponta para o cadastro (linhas antigas ficam sem, até completar o CPF)
 alter table funcionarios_quinzena add column if not exists funcionario_id uuid references funcionarios(id) on delete set null;
 create index if not exists funcionarios_quinzena_func_idx on funcionarios_quinzena (funcionario_id);
+-- função 'outro' (Outros funcionários: diária diferente de servente e pedreiro) também nos bancos já criados
+alter table funcionarios_quinzena drop constraint if exists funcionarios_quinzena_funcao_check;
+alter table funcionarios_quinzena add constraint funcionarios_quinzena_funcao_check check (funcao in ('servente','pedreiro','outro'));
+alter table funcionarios drop constraint if exists funcionarios_funcao_check;
+alter table funcionarios add constraint funcionarios_funcao_check check (funcao in ('servente','pedreiro','outro'));
 
 -- 2b) TERCEIRIZADOS (aba da Folha de Ponto): bombeiro, gesseiro, carpinteiro, ceramista, instalador de esquadrias…
 -- Cada serviço é de um apartamento (obra / bloco / apto), com andamento A–D igual ao Cronograma.

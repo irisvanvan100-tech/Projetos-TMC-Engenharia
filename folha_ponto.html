@@ -210,6 +210,9 @@ const SEM = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
 const diaSemana = d => SEM[new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8)).getDay()];
 const totalFunc = (id, pontos) => Object.keys(pontos).filter(k => k.startsWith(id + '|')).reduce((s, k) => s + Number(pontos[k]), 0);
 
+// Funções da folha: [código, título, singular]. 'outro' = quem tem diária diferente (betoneiro, encarregado, armador…)
+const FUNCOES = [['servente', 'Serventes', 'Servente'], ['pedreiro', 'Pedreiros', 'Pedreiro'], ['outro', 'Outros funcionários', 'Outro']];
+const nomeFuncao = f => (FUNCOES.find(x => x[0] === f) || FUNCOES[0])[2];
 let perfil, quinzenas = [], atual = null, funcs = [], pontos = {}, dias = [], editor = false, modoQ = 'nova', funcaoNova = 'servente';
 
 function listaDias(ini, fim) {
@@ -279,12 +282,12 @@ function refeicoes() {
   const aj = atual.ajuste_refeicoes || {};
   const linhas = dias.map(d => {
     const pres = f => funcs.filter(x => x.funcao === f && Number(pontos[x.id + '|' + d] || 0) > 0).length;
-    const s = pres('servente'), p = pres('pedreiro'), auto = s + p;
+    const s = pres('servente'), p = pres('pedreiro'), o = pres('outro'), auto = s + p + o;
     const alm = aj[d] ?? auto, paes = alm * c.ppa;
-    return { d, s, p, auto, alm, paes, custo: alm * c.pa + paes * c.pp, ajustado: aj[d] != null };
+    return { d, s, p, o, auto, alm, paes, custo: alm * c.pa + paes * c.pp, ajustado: aj[d] != null };
   });
   const soma = k => linhas.reduce((t, l) => t + l[k], 0);
-  return { c, linhas, s: soma('s'), p: soma('p'), alm: soma('alm'), paes: soma('paes'), custo: soma('custo') };
+  return { c, linhas, s: soma('s'), p: soma('p'), o: soma('o'), alm: soma('alm'), paes: soma('paes'), custo: soma('custo') };
 }
 
 function redesenhar() {
@@ -304,6 +307,7 @@ function secaoRefeicoes() {
     <div class="rolagem"><table><thead><tr><th>Alimentação</th>${cab}<th>TOTAL</th></tr></thead><tbody>
       ${linha('Serventes presentes', l => l.s, r.s)}
       ${linha('Pedreiros presentes', l => l.p, r.p)}
+      ${r.o ? linha('Outros presentes', l => l.o, r.o) : ''}
       <tr><td>Almoços</td>${almoco}<td class="tot">${r.alm}</td></tr>
       ${linha('Pães', l => l.paes, r.paes)}
       ${linha('Custo do dia', l => brl(l.custo), brl(r.custo))}
@@ -324,8 +328,8 @@ function secaoTerc() {
 function desenhar() {
   const tot = f => funcs.filter(x => x.funcao === f).reduce((s, x) => s + totalFunc(x.id, pontos) * x.valor_diaria, 0);
   $('conteudo').innerHTML = `<div class="info"><strong>${esc(atual.obra)}</strong><br>Quinzena de ${fmtData(atual.data_inicio)} a ${fmtData(atual.data_fim)}${editor ? '<br>Use 1 para presença, 0 para ausência e 0,5 para meia diária.' : ''}</div>
-    ${tabela('servente', 'Serventes')}${tabela('pedreiro', 'Pedreiros')}${secaoRefeicoes()}${secaoTerc()}
-    <div class="resumo"><div>Serventes<b>${brl(tot('servente'))}</b></div><div>Pedreiros<b>${brl(tot('pedreiro'))}</b></div><div>Alimentação<b>${brl(refeicoes().custo)}</b></div><div>Terceirizados<b>${brl(totTerc())}</b></div><div>Total geral (mão de obra + alimentação + terceirizados)<b>${brl(tot('servente') + tot('pedreiro') + refeicoes().custo + totTerc())}</b></div></div>`;
+    ${FUNCOES.map(([f, t]) => f === 'outro' && !editor && !funcs.some(x => x.funcao === f) ? '' : tabela(f, t)).join('')}${secaoRefeicoes()}${secaoTerc()}
+    <div class="resumo">${FUNCOES.map(([f, t]) => f === 'outro' && !tot(f) ? '' : `<div>${f === 'outro' ? 'Outros' : t}<b>${brl(tot(f))}</b></div>`).join('')}<div>Alimentação<b>${brl(refeicoes().custo)}</b></div><div>Terceirizados<b>${brl(totTerc())}</b></div><div>Total geral (mão de obra + alimentação + terceirizados)<b>${brl(FUNCOES.reduce((a, [f]) => a + tot(f), 0) + refeicoes().custo + totTerc())}</b></div></div>`;
 }
 
 // Lançamento de presença: 1, 0 ou 0,5
@@ -456,10 +460,10 @@ function desenharHist() {
   const comCpf = lista.filter(p => p.cad), semCpf = lista.filter(p => !p.cad);
   $('hRes').innerHTML = `<div>Funcionários${ano ? ' em ' + ano : ''}<b>${lista.filter(p => p.ls.length).length}</b></div><div>Diárias pagas<b>${num(lista.reduce((a, p) => a + p.dias, 0))}</b></div><div>Total pago (mão de obra)<b>${brl(lista.reduce((a, p) => a + p.total, 0))}</b></div>`;
   const cartao = p => `<details class="func ${p.cad ? '' : 'semcpf'}"><summary><div class="n"><b>${esc(p.cad ? nomeDe(p.cad) : p.nome)}</b>
-      <small>${p.cad ? 'CPF ' + cpfVisivel(p.cad.cpf) : '<span class="tag">sem CPF</span>'} • ${p.funcao === 'pedreiro' ? 'Pedreiro' : 'Servente'} • ${p.ls.length} ${p.ls.length === 1 ? 'quinzena' : 'quinzenas'}${p.ls[0] ? ' • última: ' + esc(p.ls[0].q.obra) + ' ' + fmtData(p.ls[0].q.data_inicio).slice(0, 5) : ''}</small></div>
+      <small>${p.cad ? 'CPF ' + cpfVisivel(p.cad.cpf) : '<span class="tag">sem CPF</span>'} • ${nomeFuncao(p.funcao)} • ${p.ls.length} ${p.ls.length === 1 ? 'quinzena' : 'quinzenas'}${p.ls[0] ? ' • última: ' + esc(p.ls[0].q.obra) + ' ' + fmtData(p.ls[0].q.data_inicio).slice(0, 5) : ''}</small></div>
       <div class="t"><b>${brl(p.total)}</b><small>${num(p.dias)} diárias</small></div>
       ${editor ? (p.cad ? `<button type="button" class="sec" data-hedit="${p.k}">Editar</button>` : `<button type="button" data-hcpf="${esc(p.k)}">Completar CPF</button>`) : ''}</summary>
-    <div class="det">${p.ls.length ? `<table><thead><tr><th>Quinzena</th><th>Obra</th><th>Função</th><th>Diárias</th><th>Diária</th><th>Recebeu</th></tr></thead><tbody>${p.ls.map(l => `<tr><td>${fmtData(l.q.data_inicio)} a ${fmtData(l.q.data_fim)}</td><td>${esc(l.q.obra)}</td><td>${l.funcao === 'pedreiro' ? 'Pedreiro' : 'Servente'}</td><td>${num(l.dias)}</td><td>${brl(l.valor_diaria)}</td><td>${brl(l.valor)}</td></tr>`).join('')}</tbody></table>` : '<p class="nota">Não trabalhou neste período.</p>'}</div></details>`;
+    <div class="det">${p.ls.length ? `<table><thead><tr><th>Quinzena</th><th>Obra</th><th>Função</th><th>Diárias</th><th>Diária</th><th>Recebeu</th></tr></thead><tbody>${p.ls.map(l => `<tr><td>${fmtData(l.q.data_inicio)} a ${fmtData(l.q.data_fim)}</td><td>${esc(l.q.obra)}</td><td>${nomeFuncao(l.funcao)}</td><td>${num(l.dias)}</td><td>${brl(l.valor_diaria)}</td><td>${brl(l.valor)}</td></tr>`).join('')}</tbody></table>` : '<p class="nota">Não trabalhou neste período.</p>'}</div></details>`;
   $('hLista').innerHTML = (comCpf.map(cartao).join('') || '') +
     (semCpf.length ? `<h3 style="margin:18px 0 8px">Sem CPF (lançados antes do cadastro)</h3>${editor ? '<p class="nota" style="margin:0 0 8px">Complete o CPF para que o histórico dessas pessoas fique no cadastro.</p>' : ''}${semCpf.map(cartao).join('')}` : '') ||
     `<p class="vazio">${busca ? 'Ninguém encontrado com essa busca.' : 'Nenhum funcionário neste ano.'}</p>`;
@@ -521,7 +525,7 @@ $('conteudo').addEventListener('change', async e => {
 });
 $('conteudo').addEventListener('click', async e => {
   const add = e.target.dataset.add, del = e.target.dataset.del;
-  if (add) { funcaoNova = add; abrirF('quinzena', 'Adicionar ' + (add === 'servente' ? 'servente' : 'pedreiro')); }
+  if (add) { funcaoNova = add; abrirF('quinzena', add === 'outro' ? 'Adicionar outro funcionário' : 'Adicionar ' + nomeFuncao(add).toLowerCase()); }
   if (del) {
     const f = funcs.find(x => x.id === del);
     if (!confirm('Excluir ' + f.nome + ' e todos os pontos dele nesta quinzena?')) return;
@@ -539,8 +543,8 @@ async function gerarPDF(q, dias, funcs, pontos) {
   doc.text('OBRA: ' + q.obra, 10, 22);
   doc.text('QUINZENA: ' + fmtData(q.data_inicio) + ' a ' + fmtData(q.data_fim), 10, 27);
   let y = 32, geral = 0;
-  [['servente', 'SERVENTES'], ['pedreiro', 'PEDREIROS']].forEach(([f, titulo]) => {
-    const lista = funcs.filter(x => x.funcao === f);
+  FUNCOES.map(([f, t]) => [f, t.toUpperCase()]).forEach(([f, titulo]) => {
+    const lista = funcs.filter(x => x.funcao === f); if (f === 'outro' && !lista.length) return;
     let soma = 0;
     const corpo = lista.map(x => {
       const t = totalFunc(x.id, pontos), pagar = t * x.valor_diaria; soma += pagar;
@@ -563,6 +567,7 @@ async function gerarPDF(q, dias, funcs, pontos) {
     body: [
       ['Serventes presentes', ...r.linhas.map(l => l.s), r.s],
       ['Pedreiros presentes', ...r.linhas.map(l => l.p), r.p],
+      ...(r.o ? [['Outros presentes', ...r.linhas.map(l => l.o), r.o]] : []),
       ['Almoços', ...r.linhas.map(l => l.alm), r.alm],
       ['Pães', ...r.linhas.map(l => l.paes), r.paes],
       ['Custo do dia', ...r.linhas.map(l => brl(l.custo)), brl(r.custo)]
