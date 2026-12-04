@@ -1,0 +1,139 @@
+/* ============================================================
+   TEMA DO SISTEMA (guia de estilo) — carregado por ÚLTIMO em todas as páginas,
+   por isso vale por cima dos estilos antigos de cada página.
+   Cores com significado fixo, 4 tamanhos de letra, botões, tabelas leves, modo escuro.
+   Veja a página guia.html (só o administrador).
+   ============================================================ */
+:root{
+  /* marca e neutros */
+  --marca:#5f6f55; --marca-forte:#46543e; --marca-suave:#eef1ea;
+  --tinta:#1d221a; --texto:#3a4036; --suave:#6e7468; --linha:#e8e4da; --fundo:#f7f5f0; --sup:#ffffff; --sup2:#fbfaf7;
+  /* significado fixo: ok = feito | at = atenção | mal = problema/a pagar | pago = dinheiro pago | doc = documentação */
+  --ok:#2e8b4e; --ok-f:#e7f3eb; --at:#b7791f; --at-f:#fbf1de; --mal:#c0392b; --mal-f:#fbe9e6; --pago:#2a6fdb; --pago-f:#e6effc; --doc:#7b61d6;
+  --sombra:0 1px 2px #1d221a0d,0 4px 16px #1d221a0a; --raio:12px;
+  --fonte:Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  /* nomes antigos das páginas apontam para o tema */
+  --oliva:var(--marca); --olivaesc:var(--marca-forte); --olivaclaro:var(--marca-suave); --bege:#efebe3; --borda:var(--linha); --erro:var(--mal); --alerta:var(--mal);
+  --bg:var(--fundo); --surface:var(--sup); --fg:var(--tinta); --muted:var(--suave); --line:var(--linha); --accent:var(--marca); --accent-strong:var(--marca-forte);
+  --chip:var(--sup2); --ok-bg:var(--ok-f); --nc:var(--mal); --nc-bg:var(--mal-f); --danger:var(--mal); --desk:#efece5; --sand:#efebe3; --display:var(--fonte); --body:var(--fonte);
+  --exec:var(--marca); --cinza:var(--suave); --verde:var(--ok); --olive:var(--marca); --bad:var(--mal);
+}
+html.escuro{
+  --marca:#5d7a4f; --marca-forte:#c3d2b8; --marca-suave:#26301f;
+  --tinta:#f1f3ee; --texto:#d7dbd2; --suave:#9aa194; --linha:#323a2e; --fundo:#121610; --sup:#1a1f17; --sup2:#20261c;
+  --ok:#4fbf74; --ok-f:#1d3324; --at:#e0a84a; --at-f:#3a2e18; --mal:#ef6b5c; --mal-f:#3d211d; --pago:#6aa0ff; --pago-f:#1c2a44; --doc:#a08cf0;
+  --sombra:0 1px 2px #0006; --bege:#262d22; --desk:#0e110c; --sand:#262d22;
+  color-scheme:dark;
+}
+
+/* ícones de traço (comum.js › ICONE) */
+.ico{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;flex:none}
+
+/* ===== 1 · letras: uma família, 4 tamanhos (título da página, título de quadro, texto, legenda) ===== */
+body{font-family:var(--fonte);font-size:14.5px;line-height:1.5;color:var(--texto);background:var(--fundo);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{color:var(--tinta);letter-spacing:-.005em}
+.num,td.n,.n,.r{font-variant-numeric:tabular-nums}
+
+/* ===== 2 · sem maiúsculas forçadas em rótulos e títulos pequenos ===== */
+label.f,.f,.lbl,.etapa h3,.passo small,.kpi small,th{text-transform:none!important;letter-spacing:0!important}
+label.f{color:var(--tinta)!important;font-weight:500!important;font-size:13px!important}
+
+/* ===== 6 · cabeçalho fino e claro (o painel lateral já tem a logo) ===== */
+header.topo{background:var(--sup);color:var(--tinta);border-bottom:1px solid var(--linha);padding:10px 24px;min-height:56px;box-shadow:none}
+header.topo h1{color:var(--tinta);font-size:18px;font-weight:650}
+header.topo .quem{color:var(--suave);opacity:1;font-size:13px}
+body.comLat header.topo .marca{display:none}
+header.topo button,header.topo .btnlink{background:var(--sup);color:var(--tinta);border:1px solid var(--linha);border-radius:9px}
+header.topo .menuBtn{background:var(--marca-suave)!important;color:var(--marca-forte)!important;border:0!important}
+header.topo .prog{background:var(--linha)}header.topo .prog i{background:var(--marca)}
+/* Início: saudação sem a faixa verde */
+.topo2{background:transparent!important;color:var(--tinta)!important;padding-block:22px 10px!important}
+.topo2 h1{color:var(--tinta)!important;font-size:24px!important;font-weight:650!important}
+.topo2 small{color:var(--suave)!important;opacity:1!important;font-weight:500!important}
+.topo2 .sino{background:var(--sup)!important;border:1px solid var(--linha)!important}
+.topo2 .menuBtn{background:var(--marca-suave)!important;color:var(--marca-forte)!important}
+.obras{margin-top:0!important}.kpis.semobra{margin-top:0!important}
+
+/* ===== 4 · painel lateral claro, ícones de traço ===== */
+.lat{background:var(--sup)!important;color:var(--texto)!important;border-right:1px solid var(--linha);box-shadow:none}
+.lat a{color:var(--texto)!important;font-weight:500!important}
+.lat a:hover{background:var(--sup2)!important}
+.lat a.on,.lat a.dentro{background:var(--marca-suave)!important;color:var(--marca-forte)!important}
+.lat .ic{display:grid;place-items:center}
+.lat .ic svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.lat a:not(.on) .ic svg{color:var(--suave)}
+.lat .sub{border-left-color:var(--linha)!important}
+.lat .sub a{color:var(--suave)!important;font-weight:400!important}
+.lat .sub a.on{color:var(--marca-forte)!important;font-weight:600!important;background:transparent!important}
+.lat .latMarca{background:transparent!important;border:0}
+.lat .latPe{border-top-color:var(--linha)!important;color:var(--suave)!important}
+.lat .latSair,.lat .latPin,.lat .latTema{background:var(--sup2)!important;color:var(--tinta)!important;border:1px solid var(--linha)!important}
+.lat .novo{background:var(--at-f)!important;color:var(--at)!important}
+body.menuAberto .latFundo{background:#0006}
+.lat .latTema{border-radius:6px;padding:5px 8px;cursor:pointer;font-size:14px;display:grid;place-items:center}
+.lat .latTema svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* menu recolhido: só o botão de fixar no rodapé (o do modo escuro aparece ao abrir) */
+@media (min-width:901px){body.latMini .lat:not(:hover):not(:focus-within) .latTema{display:none}}
+
+/* ===== 3 · botões: principal (cheio), secundário (contorno), perigo (vermelho no texto) ===== */
+.btn,.btnL,.bt.pri,.pri,button.pri,.acoesR .pri,.okb,#nSalvar,#bSalvar{border-radius:9px!important}
+.perigo,button.perigo,.acP button.perigo{background:transparent!important;color:var(--mal)!important;border-color:transparent!important}
+.perigo:hover{background:var(--mal-f)!important}
+
+/* ===== 7 · quadros: sombra suave, borda clara ===== */
+.card,.panel,.cx,.bloco,.kpi,.pc,.ob,.ped,.tcard,.sec,.cxR,.info,.cmp,.vazioO,.vaz,.resumoO div,.hres div,.resumo>div,.rolagem,.placa,.porque{box-shadow:var(--sombra);border-color:var(--linha)}
+.kpi,.pc,.ob,.cx,.cxR,.panel,.card{border-radius:var(--raio)}
+
+/* ===== 8 · números grandes e alinhados ===== */
+.kpi b,.total b,.resumo b,.hres b,.resumoO b,.big{font-variant-numeric:tabular-nums;color:var(--tinta)}
+.kpi.alerta b{color:var(--mal)!important}
+
+/* ===== 11 · tabelas leves ===== */
+thead th{background:transparent!important;color:var(--suave)!important;font-weight:600!important;font-size:12.5px!important;border-color:var(--linha)!important}
+.folhaC th,.folhaL th,.folhaO th,.folha th,.paper th{background:#7a8b6f!important;color:#fff!important}   /* PDF continua igual */
+td,th{border-color:var(--linha)}
+
+/* ===== 9 · telas vazias ===== */
+.vazio,.vaz,.vazioO{color:var(--suave);text-align:center}
+
+/* ===== 5 · etiquetas de situação com cor fixa ===== */
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:2px 10px;font:600 12px var(--fonte);white-space:nowrap}
+.tag.ok{background:var(--ok-f);color:var(--ok)}.tag.at{background:var(--at-f);color:var(--at)}.tag.mal{background:var(--mal-f);color:var(--mal)}.tag.pago{background:var(--pago-f);color:var(--pago)}
+.tag.doc{background:#7b61d61f;color:var(--doc)}
+html.escuro .tag.doc{background:#a08cf02e}
+.pill.pago,.st.pago,.tag.ok,.sdoc.ok{background:var(--ok-f)!important;color:var(--ok)!important}
+.pill.apagar,.st.devolvido{background:var(--mal-f)!important;color:var(--mal)!important}
+.st.uso{background:var(--pago-f)!important;color:var(--pago)!important}
+.st.solicitado{background:var(--at-f)!important;color:var(--at)!important}
+.aviso,.avisos{background:var(--at-f)!important;border-color:color-mix(in srgb,var(--at) 35%,transparent)!important;color:var(--texto)}
+
+/* ===== 15 · aviso rápido (confirmação ✓ / erro) e carregamento em esqueleto ===== */
+#toast{background:var(--tinta)!important;color:var(--sup)!important;border-radius:12px!important;padding:11px 16px 11px 14px!important;font-weight:500;box-shadow:0 10px 30px #0003;display:flex;align-items:center;gap:10px;bottom:28px!important}
+#toast.ok::before,#toast.erro::before{content:'';width:22px;height:22px;flex:none;border-radius:50%;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5L20 7'/%3E%3C/svg%3E") center/13px no-repeat}
+#toast.erro::before{background:var(--mal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 7v6M12 17h.01'/%3E%3C/svg%3E") center/13px no-repeat}
+#carregando{font-size:0;padding:28px;max-width:900px}
+#carregando::before,#carregando::after{content:'';display:block;height:14px;border-radius:7px;margin:12px 0;background:linear-gradient(90deg,var(--linha) 0,var(--sup2) 50%,var(--linha) 100%);background-size:200% 100%;animation:esqueleto 1.3s infinite}
+#carregando::before{width:38%;height:22px}#carregando::after{width:72%;box-shadow:0 34px 0 0 var(--linha),0 68px 0 0 var(--linha)}
+@keyframes esqueleto{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){#carregando::before,#carregando::after{animation:none}}
+
+/* ===== 10 · celular: um campo por linha e salvar sempre à mão ===== */
+@media (max-width:700px){
+  .lin>div,.grid2>div,.row>*{flex-basis:100%!important}
+  .somaP{position:sticky;bottom:0;background:var(--sup);margin:12px -16px -16px!important;padding:12px 16px!important;border-top:1px solid var(--linha);z-index:3}
+}
+
+/* ===== 13 · modo escuro: superfícies que as páginas pintam de branco ===== */
+html.escuro body{background:var(--fundo);color:var(--texto)}
+html.escuro :is(.card,.panel,.cx,.bloco,.kpi,.pc,.ob,.ped,.tcard,.sec,.cxR,.info,.cmp,.vazioO,.vaz,.resumoO div,.hres div,.resumo>div,.rolagem,.placa,.obra,.docs .doc,.item,.ent,.ci,.func,.tpess,.itP,.qtdL button,.mats button,.chips button,.tchips button,.chipsL button,.chipsS button,.opc button,.abas button,.abasL button,.acP button,.acoesR button,.barraO button,.bt,.tb input,.tbl button,.lt button,.campoPg>td,div.campoPg,.passo,.trel,.tok,.tpend,.hdia,dialog,.alerta,.venda,.cardC,.cont,.sel){background-color:var(--sup)!important;color:var(--texto)!important;border-color:var(--linha)!important}
+html.escuro :is(input,select,textarea){background:var(--sup2)!important;color:var(--tinta)!important;border-color:var(--linha)!important}
+html.escuro :is(h1,h2,h3,h4,b,strong){color:var(--tinta)}
+html.escuro :is(.muted,small,.nota,.dica,.t4){color:var(--suave)}
+html.escuro :is(.chips button.on,.chips button[aria-pressed="true"],.tchips button[aria-pressed="true"],.chipsL button[aria-pressed="true"],.opc button[aria-pressed="true"],.abas button.on,.abas button[aria-pressed="true"],.abasL button[aria-pressed="true"],.mats button[aria-pressed="true"]){background:var(--marca)!important;color:#fff!important}
+html.escuro :is(.btn,.btnL,.pri,.okb,.bt.pri,.acoesR .pri,#nSalvar,#bSalvar,button.fim){background:var(--marca)!important;color:#fff!important;border-color:var(--marca)!important}
+html.escuro td:first-child,html.escuro th:first-child{background-color:inherit}
+html.escuro :is(.folha,.folhaC,.folhaL,.folhaO,.paper){background:#fff!important;color:#1c1c1c!important}   /* o PDF continua em papel branco */
+html.escuro .overlay{background:#0e110c}
+html.escuro .anel span,html.escuro .anelO span{background:var(--sup)!important;color:var(--tinta)}
+html.escuro #avisoCopia{background:var(--at-f);color:var(--texto);border-color:var(--linha)}

@@ -17,7 +17,7 @@ async function carregarModelo() {
   } catch (e) { modelo = null; }   // banco ainda sem as tabelas novas
 }
 const filtraCat = (l, cat, busca) => l.filter(x => (cat === 'TODAS' || x.cat === cat) && x.material.toLowerCase().includes(busca.toLowerCase()));
-const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...[...new Set(l.map(x => x.cat))].sort(ordemCat)].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...[...new Set(l.map(x => x.cat))].sort(ordemCat)].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c === 'TODAS' ? 'Todas' : bonito(c))}</button>`).join('')}</div>`;
 const SEM_TABELAS = '<div class="card">Rode o <b>banco_de_dados.sql</b> novo no Supabase para usar o modelo de 1 bloco.</div>';
 
 // ----- aba 📐 Modelo de 1 bloco -----

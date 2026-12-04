@@ -53,7 +53,7 @@ const itensSelecionados = plano => porOrdemCat(plano).filter(x => cp.sel[x.mater
 const metragem = x => x.tam ? `${num(x.quantidade)} × ${metros(x.tam)} m = ${num(x.quantidade * x.tam)} m${x.precoM != null ? ` • ${brl(x.precoM)}/m` : ''}` : '';
 const totalItens = itens => itens.reduce((a, x) => a + (x.preco != null ? x.quantidade * x.preco : 0), 0);
 const filtraCat = (l, cat, busca) => l.filter(x => (cat === 'TODAS' || x.cat === cat) && x.material.toLowerCase().includes(busca.toLowerCase()));
-const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...[...new Set(l.map(x => x.cat))].sort(ordemCat)].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...[...new Set(l.map(x => x.cat))].sort(ordemCat)].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c === 'TODAS' ? 'Todas' : bonito(c))}</button>`).join('')}</div>`;
 const SEM_TABELAS = '<div class="card">Não foi possível abrir a lista de compras. Rode o <b>banco_de_dados.sql</b> novo no Supabase.</div>';
 
 // ----- aba 🛒 Compras -----
@@ -94,7 +94,7 @@ function rPorQue(o, plano) {
 function linhaCompra(x) {
   const q = cp.sel[x.material], on = q != null;
   return `<div class="ci ${on ? 'on' : ''}">
-    <label class="ck"><input type="checkbox" class="editor" data-sel="${esc(x.material)}" ${on ? 'checked' : ''}><span><b>${esc(x.material)}</b><small>${esc(x.cat)} • ${esc(x.unidade)}</small></span></label>
+    <label class="ck"><input type="checkbox" class="editor" data-sel="${esc(x.material)}" ${on ? 'checked' : ''}><span><b>${esc(bonito(x.material))}</b><small>${esc(bonito(x.cat))} • ${esc(x.unidade)}</small></span></label>
     <div class="nums"><span>Previsto<b>${num(x.prev)}</b></span><span>Comprado<b>${num(x.comp)}</b>${x.fora ? `<small class="fora">${num(x.fora)} fora do sistema${editor ? ` <a href="#" data-desfora="${esc(x.material)}">desfazer</a>` : ''}</small>` : ''}</span><span>Usado<b>${num(x.usado)}</b></span><span>Saldo<b>${num(x.saldo)}</b></span><span class="${x.falta ? 'fx' : ''}">Falta<b>${num(x.falta)}</b></span></div>
     <div class="pr">${x.preco == null ? '<small>sem preço</small>' : x.tam ? `${brl(x.precoM)}/m • peça de ${metros(x.tam)} m = ${brl(x.preco)} <small>(${x.fonte})</small>` : `${brl(x.preco)}/${esc(x.unidade)} <small>(${x.fonte})</small>`}
       ${editor && x.falta > 0 && !on ? `<button class="pq jaComp" type="button" data-fora="${esc(x.material)}" title="Já foi comprado antes do sistema (não entra no estoque)">✔ Já comprado</button>` : ''}

@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Obras em andamento | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204i">
+<link rel="stylesheet" href="estilo.css?v=20261204k">
 <style>
 main{max-width:1100px;margin:0 auto;padding:18px 20px 60px}
 .resumoO{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
@@ -30,6 +30,8 @@ main{max-width:1100px;margin:0 auto;padding:18px 20px 60px}
 .vazioO{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:26px;text-align:center;color:#6b7163}
 body.view .soEditor{display:none}
 </style>
+<link rel="stylesheet" href="tema.css?v=20261204k">
+<script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
 <p id="carregando">Carregando…</p>
@@ -44,10 +46,10 @@ body.view .soEditor{display:none}
 <main><div class="resumoO" id="resumo"></div><div id="lista"></div></main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204i"></script>
-<script src="comum.js?v=20261204i"></script>
-<script src="setores.js?v=20261204i"></script>
-<script src="fisico.js?v=20261204i"></script>
+<script src="config.js?v=20261204k"></script>
+<script src="comum.js?v=20261204k"></script>
+<script src="setores.js?v=20261204k"></script>
+<script src="fisico.js?v=20261204k"></script>
 <script>
 // Obras › Andamento: obras ativas (em andamento), com o resumo de cada uma e o botão 🏁 Finalizar.
 // Obras › Entregues (?ver=entregues): obras finalizadas, com a data e quem finalizou (dá para reabrir).
@@ -81,7 +83,7 @@ function render() {
   if (!l.length) { $('lista').innerHTML = `<div class="vazioO">${ENTREGUES ? 'Nenhuma obra entregue ainda. Quando uma obra terminar, use 🏁 Finalizar em Obras › Andamento.' : 'Nenhuma obra em andamento. Cadastre em <a href="cronograma.html?tela=o"><b>Obras › Cadastro</b></a>.'}</div>`; return; }
   $('lista').innerHTML = `<div class="lobras">${l.sort((a, b) => ENTREGUES ? String(b.o.finalizada_em).localeCompare(String(a.o.finalizada_em)) : b.r.pct - a.r.pct).map(({ o, r }) => `
     <section class="ob ${ENTREGUES ? 'entregue' : ''}"><div class="topoO"><span class="anelO" style="--p:${r.pct.toFixed(0)}"><span>${r.pct.toFixed(0)}%</span></span>
-      <div><h2>${esc(o.nome)}</h2><div class="m">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} • ${o.blocos * 4} apartamentos${o.endereco ? '<br>📍 ' + esc(o.endereco) : ''}</div></div></div>
+      <div><h2>${esc(bonito(o.nome, true))}</h2><div class="m">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} • ${o.blocos * 4} apartamentos${o.endereco ? '<br>📍 ' + esc(o.endereco) : ''}</div></div></div>
       <dl>${ENTREGUES
         ? `<dt>Entregue em</dt><dd><b>${dataTs(o.finalizada_em)}</b>${o.finalizada_por ? ' por ' + esc(o.finalizada_por) : ''}</dd><dt>Início</dt><dd>${dataTs(o.criado_em)} (${dias(o.criado_em, o.finalizada_em)} dias de obra)</dd>`
         : `<dt>Etapa atual</dt><dd>${r.etapa ? `<b>${esc(r.etapa.nome)}</b> (${Math.round(r.etapa.pct)}%)` : '<b>Todos os setores em 100% ✅</b>'}</dd><dt>Início</dt><dd>${dataTs(o.criado_em)} (há ${dias(o.criado_em, Date.now())} dias)</dd>

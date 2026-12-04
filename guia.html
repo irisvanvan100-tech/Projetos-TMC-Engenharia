@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icone.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5f6f55">
+<title>Guia de estilo | TMC Engenharia</title>
+<link rel="stylesheet" href="estilo.css?v=20261204k">
+<style>
+main{max-width:1180px;margin:0 auto;padding:22px 24px 60px}
+.g2{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin-bottom:16px}
+@media (max-width:900px){.g2{grid-template-columns:1fr}}
+.bx{background:var(--sup);border-radius:12px;padding:20px;box-shadow:var(--sombra)}
+.bx h2{margin:0;font-size:15px}.bx>p:not([class]){margin:2px 0 14px;color:var(--suave);font-size:12.5px}
+.cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.cor{border-radius:10px;overflow:hidden;background:var(--sup2);border:1px solid var(--linha)}
+.cor i{display:block;height:54px}.cor div{padding:8px 10px;font-size:12px;color:var(--suave)}.cor b{display:block;color:var(--tinta);font-size:13px}
+.esc p{margin:0 0 10px}
+.t1{font-size:22px;font-weight:650;color:var(--tinta)}.t2{font-size:15px;font-weight:600;color:var(--tinta)}.t3{font-size:14.5px}.t4{font-size:12px;color:var(--suave);font-weight:500}
+.lin{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.b{border-radius:9px;padding:9px 16px;font-weight:600;border:1px solid transparent;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.b.p{background:var(--marca);color:#fff}.b.s{background:transparent;color:var(--tinta);border-color:var(--linha)}.b.d{background:transparent;color:var(--mal)}
+.icones{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.icones div{background:var(--sup2);border-radius:10px;padding:14px 8px;text-align:center;font-size:12px;color:var(--suave)}
+.icones .ico{width:24px;height:24px;color:var(--tinta);display:block;margin:0 auto 8px}
+.regras li{margin:0 0 6px}
+code{background:var(--sup2);border:1px solid var(--linha);border-radius:5px;padding:0 5px;font-size:12.5px}
+</style>
+<link rel="stylesheet" href="tema.css?v=20261204k">
+<script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
+</head>
+<body>
+<p id="carregando">Carregando…</p>
+<div id="sistema" class="oculto">
+<header class="topo"><img class="marca" src="logo.jpg" alt="TMC Engenharia"><h1>Guia de estilo</h1><span class="quem" id="quem"></span><a class="btnlink" id="linkInicio" href="index.html">Início</a><button id="btnSair" type="button">Sair</button></header>
+<main>
+  <p class="t4" style="margin:0 0 16px">O padrão visual do sistema. Toda tela nova segue esta página. As cores e os ícones abaixo vêm do próprio sistema (<code>tema.css</code> e <code>comum.js</code>): mudou lá, muda aqui.</p>
+  <div class="g2">
+    <section class="bx"><h2>Cores</h2><p>Cada cor tem um significado e só é usada para ele.</p><div class="cores" id="cores"></div></section>
+    <section class="bx esc"><h2>Letras: só 4 tamanhos</h2><p>Título da página, título de quadro, texto e legenda.</p>
+      <p class="t1">Título da página — 22</p><p class="t2">Título de quadro — 15</p><p class="t3">Texto — 14,5. Listas, tabelas e formulários.</p><p class="t4">Legenda — 12. Datas, unidades, explicações.</p>
+      <h2 style="margin-top:18px">Botões</h2><div class="lin"><button class="b p" type="button" id="demo">Principal (um por tela)</button><button class="b s" type="button">Secundário</button><button class="b d" type="button">Excluir</button></div>
+      <h2 style="margin-top:18px">Etiquetas de situação</h2><div class="lin"><span class="tag ok">Concluído</span><span class="tag at">Comprar</span><span class="tag at">Cobrar</span><span class="tag mal">A pagar</span><span class="tag pago">Pago</span><span class="tag doc">Documento</span></div></section>
+  </div>
+  <section class="bx" style="margin-bottom:16px"><h2>Ícones de traço</h2><p>Os mesmos em todo o sistema. Desenhados no código: nada para baixar, a página continua leve.</p><div class="icones" id="icones"></div></section>
+  <section class="bx"><h2>Regras</h2><ul class="regras t3">
+    <li><b>Nomes</b> aparecem como "Areia grossa" e "Jabuti Garden" (o banco guarda em maiúsculas; a tela arruma com <code>bonito()</code>). Siglas ficam como estão: ITBI, BCI, CP II.</li>
+    <li><b>Valores em R$</b> sempre alinhados à direita, com o número mais importante maior.</li>
+    <li><b>Um botão principal por tela</b>; os outros são secundários. Excluir é vermelho só no texto.</li>
+    <li><b>Vermelho</b> só para problema ou a pagar, <b>amarelo</b> para atenção, <b>verde</b> para feito, <b>azul</b> para dinheiro pago, <b>roxo</b> para documentação.</li>
+    <li><b>Quadros</b> separados por espaço e sombra suave, sem bordas fortes.</li>
+    <li><b>Celular:</b> um campo por linha, rótulo em cima, salvar sempre à mão.</li>
+    <li><b>Modo escuro:</b> botão no rodapé do menu. O PDF continua em papel branco.</li>
+    <li><b>Rapidez:</b> sem fontes ou imagens de fora para o visual; efeitos curtos e leves.</li></ul></section>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=20261204k"></script>
+<script src="comum.js?v=20261204k"></script>
+<script>
+// Só o administrador abre esta página
+const CORES = [['--marca', 'Marca', 'menu, botão principal'], ['--ok', 'Feito / ok', 'concluído, chegou'], ['--at', 'Atenção', 'comprar, cobrar'], ['--mal', 'Problema', 'a pagar, atraso'],
+  ['--pago', 'Dinheiro pago', 'gráficos financeiros'], ['--doc', 'Documentação', 'anel e etiquetas'], ['--tinta', 'Texto forte', 'títulos'], ['--suave', 'Texto suave', 'legendas'], ['--linha', 'Linhas', 'divisões'], ['--fundo', 'Fundo', 'da página']];
+const NOMES = { casa: 'Início', obra: 'Obras', compras: 'Compras', estoque: 'Estoque', regua: 'Medições', chave: 'Entregas', ferramenta: 'Retrabalhos', doc: 'Documentação', financeiro: 'Financeiro', vendas: 'Vendas', locacoes: 'Locações', guia: 'Guia de estilo', lua: 'Modo escuro', sol: 'Modo claro' };
+(async () => {
+  if (!(await TMC.sessao())) return location.replace('index.html');
+  const perfil = await TMC.perfil(); if (!perfil?.admin) return location.replace('index.html');
+  TMC.cabecalho(perfil, true, 'admin');
+  const v = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  $('cores').innerHTML = CORES.map(([k, n, u]) => `<div class="cor"><i style="background:var(${k})"></i><div><b>${n}</b>${u} • ${v(k)}</div></div>`).join('');
+  $('icones').innerHTML = Object.keys(ICONE).map(k => `<div>${icone(k)}${NOMES[k] || k}</div>`).join('');
+  $('demo').onclick = () => toast('Exemplo de confirmação: salvo.');
+  TMC.mostrarPagina();
+})().catch(TMC.falhaAoAbrir);
+</script>
+</body>
+</html>

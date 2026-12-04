@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Estoque | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204i">
+<link rel="stylesheet" href="estilo.css?v=20261204k">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -88,6 +88,8 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 .modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:20}
 .modal img{max-width:95%;max-height:90%;border-radius:6px}
 </style>
+<link rel="stylesheet" href="tema.css?v=20261204k">
+<script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
 <p id="carregando">Carregando…</p>
@@ -122,9 +124,9 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204i"></script>
-<script src="comum.js?v=20261204i"></script>
-<script src="estoque_modelo.js?v=20261204i"></script>
+<script src="config.js?v=20261204k"></script>
+<script src="comum.js?v=20261204k"></script>
+<script src="estoque_modelo.js?v=20261204k"></script>
 <script>
 
 let perfil, editor = false, aoVivo = false, materiais = [], movs = [], obras = [], resumo = {}, apelidos = {};
@@ -457,7 +459,7 @@ function linhasSaldo() {
   let total = 0;
   const linhas = lista.map(m => {
     const r = resumo[m.nome], s = r ? r.saldo : 0, p = medio(m.nome), v = r ? r.emEstoque : 0; total += v;
-    return `<tr><td>${esc(m.nome)}<div class="muted">${esc(m.categoria)}${m.comprimento ? ` • peça de ${metros(m.comprimento)} m` : m.unidade ? ' • ' + esc(m.unidade) : ''}</div>${perfil?.admin ? `<div class="adm"><button class="pq" data-ren="${esc(m.nome)}" type="button">✏️ Renomear</button><button class="pq" data-unid="${esc(m.nome)}" type="button">📏 Unidade</button><button class="pq" data-apaga="${esc(m.nome)}" type="button">🗑 Apagar</button></div>` : ''}</td><td class="n ${s < 0 ? 'neg' : ''}">${num(s)}</td>
+    return `<tr><td>${esc(bonito(m.nome))}<div class="muted">${esc(bonito(m.categoria))}${m.comprimento ? ` • peça de ${metros(m.comprimento)} m` : m.unidade ? ' • ' + esc(m.unidade) : ''}</div>${perfil?.admin ? `<div class="adm"><button class="pq" data-ren="${esc(m.nome)}" type="button">✏️ Renomear</button><button class="pq" data-unid="${esc(m.nome)}" type="button">📏 Unidade</button><button class="pq" data-apaga="${esc(m.nome)}" type="button">🗑 Apagar</button></div>` : ''}</td><td class="n ${s < 0 ? 'neg' : ''}">${num(s)}</td>
       <td class="n">${v ? '<b>' + brl(v) + '</b>' : s > 0 && p == null ? '<span class="muted">sem preço</span>' : '–'}${p != null ? '<div class="muted">méd. ' + brl(p) + '/un</div>' : ''}</td></tr>`;
   }).join('');
   if (!linhas) return '<tr><td colspan="3" class="muted">Nenhum material encontrado.</td></tr>';
@@ -477,7 +479,7 @@ function rS() {
   <div class="resumo"><div>Total comprado${st.obraFiltro ? ' (obra)' : ''}<b>${brl(gasto)}</b></div><div>Materiais com saldo<b>${comSaldo}</b></div><div>Saldo negativo<b class="${neg ? 'neg' : ''}">${neg}</b></div></div>
   <div class="card"><label class="muted" for="fo">Mostrar estoque de</label>${selObras('fo', 'Todas as obras (soma)', st.obraFiltro)}
   <input id="busca" placeholder="🔍 Buscar material" value="${esc(st.busca)}" autocomplete="off">
-  <div class="chips">${cats.map(c => `<button class="${c === st.cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+  <div class="chips">${cats.map(c => `<button class="${c === st.cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c === 'TODAS' ? 'Todas' : bonito(c))}</button>`).join('')}</div>
   <button class="btn sec editor" id="btnNovoMat">+ Novo material</button>
   <table><thead><tr><th>Material</th><th class="n">Saldo</th><th class="n">Valor</th></tr></thead><tbody id="tabSaldo">${linhasSaldo()}</tbody></table></div>`;
 }

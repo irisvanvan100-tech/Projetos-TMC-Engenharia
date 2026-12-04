@@ -121,7 +121,8 @@ async function abrirArquivo(espaco, caminho) {
 // ----- avisos e memória do aparelho -----
 function toast(m) {
   let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
-  t.textContent = m; t.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 3500);
+  const erro = /^(não |nao |erro|informe|escolha|cadastre|digite|marque|selecione|o banco|a data|já existe|essa |esse |falta|preencha|sem |valor inválido|nome diferente)/i.test(m);
+  t.textContent = m; t.className = 'show ' + (erro ? 'erro' : 'ok'); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', erro ? 4500 : 2600);
 }
 // Campo na própria página, no lugar da janela do navegador (prompt): abre logo abaixo de "ancora"
 // e devolve o texto digitado, ou null se cancelar. Enter confirma, Esc cancela. Ancora pode ser uma linha de tabela (TR).
@@ -226,44 +227,79 @@ TMC.sair = async function () { copia.apagarTudo(); await sb.auth.signOut(); loca
 // Cabeçalho: nome, nível de acesso, Início e Sair
 // ----- Painel lateral (todas as páginas): grupos e páginas; cada pessoa vê só o que tem permissão -----
 // m = módulo que libera o item | novo = ainda em construção (aparece só para o administrador)
+// Ícones de traço do sistema (24×24, stroke = cor do texto). Desenhados aqui: nenhuma imagem para baixar.
+const ICONE = {
+  casa: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+  obra: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2"/>',
+  compras: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h3l2.5 12h11l2-8H6.5"/>',
+  estoque: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  regua: '<path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+  chave: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  ferramenta: '<path d="M14.7 6.3a4 4 0 0 0 5 5L13 18l-3 3-4-4 3-3 6.7-6.7a4 4 0 0 0-1-1"/>',
+  doc: '<path d="M14 3H6a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M14 3v5.5h5.5M9 14l2 2 4-4"/>',
+  financeiro: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
+  vendas: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  locacoes: '<path d="M2 17V7h12v10M14 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  guia: '<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/><path d="M12 21a2.5 2.5 0 0 1 0-5h1.5a2.5 2.5 0 0 0 2.5-2.5"/>',
+  lua: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
+  sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+};
+const icone = (k, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONE[k] || ''}</svg>`;
+// nome guardado em MAIÚSCULAS no banco → "Areia grossa" na tela (siglas, números e medidas continuam como estão)
+const SIGLAS = new Set(['ITBI', 'BCI', 'PVC', 'CP', 'CPII', 'LED', 'TMC', 'CE', 'II', 'III', 'IV', 'TV', 'WC', 'PPR', 'CPVC', 'PEX', 'DR', 'IPTU', 'CNPJ', 'CPF', 'ART', 'RRT', 'SPP']);
+// titulo = true (nome de obra): cada palavra com a primeira maiúscula, menos de/da/do/e ("Jabuti Garden Fase 2")
+const MIUDAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o', 'com', 'para']);
+function bonito(t, titulo = false) {
+  const s = String(t ?? ''); if (!s || s !== s.toUpperCase()) return s;          // já tem minúsculas: deixa como está
+  let primeira = true;
+  return s.split(/(\s+|\/|-|\(|\))/).map(p => {
+    if (!/[A-ZÀ-Ú]/.test(p)) return p;
+    const ini = primeira; primeira = false;
+    if (/\d/.test(p) || SIGLAS.has(p)) return /^\d+X\d+$/.test(p) ? p.replace('X', ' × ') : p;
+    const m = p.toLowerCase();
+    return ini || (titulo && !MIUDAS.has(m)) ? m.charAt(0).toUpperCase() + m.slice(1) : m;
+  }).join('').replace(/(\d)(MM|CM|M|KG|L)\b/g, (x, n, u) => n + ' ' + u.toLowerCase());   // 2,5MM → 2,5 mm
+}
+
 TMC.MENU = [
-  { t: 'Início', ic: '🏠', p: 'index.html', sempre: true },
-  { t: 'Obras', ic: '🏗', sub: [
+  { t: 'Início', ic: 'casa', p: 'index.html', sempre: true },
+  { t: 'Obras', ic: 'obra', sub: [
     { t: 'Cadastro', p: 'cronograma.html?tela=o', m: 'cronograma' },
     { t: 'Andamento', p: 'obras.html', m: 'cronograma' },
     { t: 'Entregues', p: 'obras.html?ver=entregues', m: 'cronograma' },
     { t: 'Orçamentos', p: 'orcamentos.html', m: 'orcamentos' }] },
-  { t: 'Compras', ic: '🛒', p: 'material.html', m: 'material' },
-  { t: 'Estoque', ic: '📦', sub: [
+  { t: 'Compras', ic: 'compras', p: 'material.html', m: 'material' },
+  { t: 'Estoque', ic: 'estoque', sub: [
     { t: 'Materiais', p: 'estoque.html', m: 'estoque' },
     { t: 'Ferramentas', p: 'construcao.html?p=ferramentas', novo: true }] },
-  { t: 'Medições', ic: '📏', sub: [
+  { t: 'Medições', ic: 'regua', sub: [
     { t: 'Cronograma', p: 'cronograma.html', m: 'cronograma' },
     { t: 'Físico-financeiro', p: 'fisico_financeiro.html', m: 'fisico' },
     { t: 'Folha de ponto', p: 'folha_ponto.html', m: 'folha' }] },
-  { t: 'Entregas', ic: '🔑', sub: [
+  { t: 'Entregas', ic: 'chave', sub: [
     { t: 'Vistorias', p: 'vistoria.html', m: 'vistoria' },
     { t: 'Entrega das chaves', p: 'entrega_chaves.html', m: 'entrega' }] },
-  { t: 'Retrabalhos', ic: '🔧', p: 'retrabalhos.html', m: 'retrabalhos' },
-  { t: 'Documentação', ic: '📄', p: 'documentacao.html', m: 'documentacao' },
-  { t: 'Financeiro', ic: '💵', sub: [{ t: 'Prestação de contas', p: 'prestacao_contas.html', m: 'prestacao' }] },
-  { t: 'Vendas', ic: '💰', p: 'construcao.html?p=vendas', novo: true },
-  { t: 'Locações', ic: '🏘', p: 'locacoes.html', m: 'locacoes' }
+  { t: 'Retrabalhos', ic: 'ferramenta', p: 'retrabalhos.html', m: 'retrabalhos' },
+  { t: 'Documentação', ic: 'doc', p: 'documentacao.html', m: 'documentacao' },
+  { t: 'Financeiro', ic: 'financeiro', sub: [{ t: 'Prestação de contas', p: 'prestacao_contas.html', m: 'prestacao' }] },
+  { t: 'Vendas', ic: 'vendas', p: 'construcao.html?p=vendas', novo: true },
+  { t: 'Locações', ic: 'locacoes', p: 'locacoes.html', m: 'locacoes' },
+  { t: 'Guia de estilo', ic: 'guia', p: 'guia.html', soAdmin: true }
 ];
 TMC.menuLateral = function (perfil) {
   if (!perfil) return;
   document.querySelector('nav.lat')?.remove(); document.querySelector('.latFundo')?.remove();
-  const ve = x => x.sempre || (x.novo ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
+  const ve = x => x.sempre || (x.novo || x.soAdmin ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
   const aqui = location.pathname.split('/').pop() || 'index.html', busca = location.search;
   const ativo = x => { const [arq, q] = x.p.split('?'); return arq === aqui && (q ? busca.includes(q) : !/tela=|p=|ver=/.test(busca)); };
-  const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${x.ic}</span>` : ''}<span class="tx">${esc(x.t)}</span>${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
+  const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${icone(x.ic)}</span>` : ''}<span class="tx">${esc(x.t)}</span>${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
   const html = TMC.MENU.map(g => {
     if (!g.sub) return ve(g) ? link(g) : '';
     const l = g.sub.filter(ve); if (!l.length) return '';
-    return `<div class="grupo"><a href="${l[0].p}" class="${l.some(ativo) ? 'dentro' : ''}"><span class="ic">${g.ic}</span><span class="tx">${esc(g.t)}</span></a><div class="sub">${l.map(x => link(x)).join('')}</div></div>`;
+    return `<div class="grupo"><a href="${l[0].p}" class="${l.some(ativo) ? 'dentro' : ''}"><span class="ic">${icone(g.ic)}</span><span class="tx">${esc(g.t)}</span></a><div class="sub">${l.map(x => link(x)).join('')}</div></div>`;
   }).join('');
   document.body.insertAdjacentHTML('afterbegin', `<nav class="lat" aria-label="Menu do sistema"><a class="latMarca" href="index.html"><img class="lg" src="logo.jpg" alt="TMC Engenharia"><img class="mi" src="icone.png" alt=""></a>${html}
-    <div class="latPe"><span class="tx">${esc(perfil.nome)}${perfil.admin ? ' (admin)' : ''}</span><button type="button" class="latPin"></button><button type="button" class="latSair">Sair</button></div></nav><div class="latFundo"></div>`);
+    <div class="latPe"><span class="tx">${esc(perfil.nome)}${perfil.admin ? ' (admin)' : ''}</span><button type="button" class="latTema"></button><button type="button" class="latPin"></button><button type="button" class="latSair">Sair</button></div></nav><div class="latFundo"></div>`);
   document.body.classList.add('comLat');
   document.querySelector('.latSair').onclick = () => this.sair();
   // computador: o painel fica recolhido (só ícones) e abre ao passar o mouse; 📌 deixa fixo aberto (lembrado no aparelho)
@@ -272,6 +308,11 @@ TMC.menuLateral = function (perfil) {
     pin.textContent = fixo ? '📌' : '📍'; pin.title = fixo ? 'Recolher o menu automaticamente' : 'Deixar o menu sempre aberto'; pin.setAttribute('aria-pressed', fixo); };
   pin.onclick = () => { memLat.gravar('fixo', memLat.ler('fixo') === '1' ? '0' : '1'); aplica(); pin.blur(); };   // sem o foco, recolhe ao tirar o mouse
   aplica();
+  // modo escuro (lembrado no aparelho; a linha no <head> de cada página aplica antes de desenhar)
+  const tema = document.querySelector('.latTema'), raiz = document.documentElement;
+  const pinta = () => { const esc = raiz.classList.contains('escuro'); tema.innerHTML = icone(esc ? 'sol' : 'lua'); tema.title = esc ? 'Modo claro' : 'Modo escuro'; };
+  tema.onclick = () => { raiz.classList.toggle('escuro'); try { localStorage.setItem('tmc_tema', raiz.classList.contains('escuro') ? 'escuro' : 'claro'); } catch (e) {} pinta(); tema.blur(); };
+  pinta();
   document.querySelector('.latFundo').onclick = () => document.body.classList.remove('menuAberto');
   // botão ☰ (celular) no começo do cabeçalho da página
   const cab = document.querySelector('header.topo, header.topo2 .lim');
