@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>TMC Engenharia | Sistema</title>
-<link rel="stylesheet" href="estilo.css?v=20261204r">
+<link rel="stylesheet" href="estilo.css?v=20261204s">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a}
 a{color:inherit;text-decoration:none}
@@ -40,7 +40,12 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .topo2 .sino[aria-expanded=true]{background:#fff}
 .topo2 .acoes{display:flex;gap:10px;align-items:center;margin-left:auto}
 .topo2 .sair{background:#ffffff26;border:0;color:#fff;border-radius:8px;padding:8px 14px}
-.obras{display:flex;gap:10px;overflow-x:auto;margin-top:-48px;padding-bottom:4px}
+.obras{display:flex;gap:10px;overflow-x:auto;margin-top:-48px;padding-bottom:4px;scroll-behavior:smooth}
+/* notebook: setas para passar as obras (a fileira rola de lado, sem ficar uma embaixo da outra); no celular desliza com o dedo */
+.obrasW{position:relative}
+.setaO{position:absolute;top:50%;left:-12px;transform:translateY(-50%);z-index:3;width:38px;height:38px;border-radius:50%;border:1px solid var(--borda,#ddd);background:#fff;color:#2f352b;font-size:24px;line-height:1;cursor:pointer;box-shadow:0 4px 14px #2f352b30;display:grid;place-items:center;padding:0 0 3px}
+.setaO.dir{left:auto;right:-12px}.setaO[hidden]{display:none}
+@media (hover:none){.setaO{display:none!important}}
 .obra{display:flex;align-items:center;gap:12px;border:1.5px solid transparent;border-radius:14px;padding:10px 14px;background:#fff;min-width:230px;text-align:left;box-shadow:0 4px 14px #2f352b14}
 .obra[aria-pressed="true"]{border-color:var(--oliva);box-shadow:0 0 0 2px var(--oliva),0 4px 14px #2f352b14}
 .obra b{display:block}
@@ -133,7 +138,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 @media (max-width:520px){.kpis{grid-template-columns:1fr 1fr}.hb{grid-template-columns:110px 1fr 40px}.hb2{grid-template-columns:96px 1fr 80px}.pc{padding:14px}}
 @media (prefers-reduced-motion:reduce){.card,.kpi .bar span{transition:none}}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204r">
+<link rel="stylesheet" href="tema.css?v=20261204s">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -164,7 +169,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <header class="topo2 gut"><div class="lim"><img class="marca" src="logo.jpg" alt="TMC Engenharia">
     <h1 id="ola"></h1><span class="acoes"><button class="sino" id="sino" type="button" hidden aria-label="Avisos" title="Avisos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b id="sinoN"></b></button><button class="sair" data-sair type="button">Sair</button></span></div></header>
   <main class="gut"><div class="lim">
-    <div class="obras" id="obras"></div>
+    <div class="obrasW"><button type="button" class="setaO" data-seta="-1" aria-label="Obras anteriores" hidden>‹</button><div class="obras" id="obras"></div><button type="button" class="setaO dir" data-seta="1" aria-label="Mais obras" hidden>›</button></div>
     <div class="kpis" id="kpis"></div>
     <section class="atencao" id="atencao" hidden></section>
     <div id="avisos" hidden></div>
@@ -174,10 +179,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204r"></script>
-<script src="comum.js?v=20261204r"></script>
-<script src="setores.js?v=20261204r"></script>
-<script src="fisico.js?v=20261204r"></script>
+<script src="config.js?v=20261204s"></script>
+<script src="comum.js?v=20261204s"></script>
+<script src="setores.js?v=20261204s"></script>
+<script src="fisico.js?v=20261204s"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -203,6 +208,10 @@ $('form').onsubmit = async e => {
   $('senha').value = ''; rotear();
 };
 document.querySelectorAll('[data-sair]').forEach(b => b.onclick = () => TMC.sair());
+// setas das obras: aparecem só quando há obras escondidas daquele lado
+function setasObras() { const c = $('obras'), f = c.scrollLeft + c.clientWidth >= c.scrollWidth - 2; document.querySelector('[data-seta="-1"]').hidden = c.scrollLeft <= 2; document.querySelector('[data-seta="1"]').hidden = f; }
+$('obras').addEventListener('scroll', setasObras, { passive: true }); addEventListener('resize', setasObras);
+document.querySelectorAll('[data-seta]').forEach(b => b.onclick = () => $('obras').scrollBy({ left: b.dataset.seta * $('obras').clientWidth * 0.8 }));
 $('sino').onclick = () => { avisosAbertos = !avisosAbertos; desenhaAvisos(); if (avisosAbertos) $('avisos').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('avisos').addEventListener('click', e => { if (e.target.closest('.fechaAv')) { avisosAbertos = false; desenhaAvisos(); } });
 
@@ -345,7 +354,7 @@ function desenha() {
   const n = numeros(), o = obras.find(x => x.nome === obraSel);
   $('obras').innerHTML = obras.map(x => { const p = pode('cronograma') ? andamento(x.nome) : null, f = pode('fisico') ? ffDe(x.nome) : null, dc = pode('documentacao') && D.documentacao ? docsSituacao(D.documentacao.filter(d => d.obra === x.nome)) : null;
     const aneis = `${p != null ? `<span class="anelC"><span class="anel" style="--p:${p.toFixed(0)}" title="Obra executada: ${pct(p)}%"><span class="num">${p.toFixed(0)}%</span></span><small>Obra</small></span>` : ''}${f?.total ? `<span class="anelC"><span class="anel fin" style="--p:${Math.min(100, f.fin).toFixed(0)}" title="Dinheiro pago: ${pct(f.fin)}%"><span class="num">${f.fin.toFixed(0)}%</span></span><small>Pago</small></span>` : pode('fisico') ? '<span class="anelC sem" title="Contrato ainda não cadastrado no Físico-Financeiro"><span class="anel" style="--p:0"><span class="num">—</span></span><small>Pago</small></span>' : ''}${dc ? `<span class="anelC"><span class="anel doc" style="--p:${dc.pct.toFixed(0)}" title="Documentação: ${dc.feitos} de ${dc.total} documentos"><span class="num">${dc.pct.toFixed(0)}%</span></span><small>Docs</small></span>` : ''}`;
-    return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}"><span class="otx"><b>${esc(bonito(x.nome, true))}</b><small>${x.blocos ? `${x.blocos} ${x.blocos === 1 ? "bloco" : "blocos"} • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small>${dc ? `<small class="docx">${dc.atual ? icone('doc') + ' ' + esc(dc.atual) + (dc.proxima ? ' → ' + esc(dc.proxima) : '') : icone('doc') + ' Documentação concluída'}</small>` : ''}</span>${aneis ? `<span class="aneis">${aneis}</span>` : ''}</button>`; }).join('');
+    return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}"><span class="otx"><b>${esc(bonito(x.nome, true))}</b><small>${x.blocos ? `${x.blocos} ${x.blocos === 1 ? "bloco" : "blocos"} • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small>${dc ? `<small class="docx">${dc.atual ? icone('doc') + ' ' + esc(dc.atual) + (dc.proxima ? ' → ' + esc(dc.proxima) : '') : icone('doc') + ' Documentação concluída'}</small>` : ''}</span>${aneis ? `<span class="aneis">${aneis}</span>` : ''}</button>`; }).join(''); setasObras();
   $('obras').hidden = !obras.length; $('kpis').classList.toggle('semobra', !obras.length);
   const k = [];
   if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%;background:var(--exec)"></span></div></div>`);
