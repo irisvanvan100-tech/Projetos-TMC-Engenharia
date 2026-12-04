@@ -450,6 +450,9 @@ create table if not exists pendencias (
   vistoria_id bigint references vistorias(id) on delete set null
 );
 create index if not exists pendencias_obra_idx on pendencias (obra);
+-- Retrabalho resolvido: data e quem resolveu (vazio = aberta). O Início e a lista contam só as abertas.
+alter table pendencias add column if not exists resolvido_em timestamptz;
+alter table pendencias add column if not exists resolvido_por text;
 
 -- ----------------------------------------------------------------------------
 -- 4d) FÍSICO-FINANCEIRO (contrato de mão de obra × andamento do Cronograma)

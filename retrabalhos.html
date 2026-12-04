@@ -50,6 +50,12 @@ textarea{min-height:72px;resize:vertical}
 .tg{font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px}
 .tg.orig{background:var(--chip);color:var(--muted)}
 .tg.falta{background:#fbe7cf;color:#8a4b0f}
+.tg.res{background:var(--ok-f,#e7f3eb);color:var(--ok,#2e8b4e)}
+.item.resolvida{background:var(--sup2,#fbfaf7)}.item.resolvida .d{text-decoration:line-through;text-decoration-color:#9aa194;color:var(--muted)}
+.item .acts .okr{color:#fff;background:var(--ok,#2e8b4e);border-color:var(--ok,#2e8b4e);font-weight:700}
+.filtroR{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.filtroR button{border:1px solid var(--line);background:var(--surface);border-radius:20px;padding:5px 12px;font-size:13px;cursor:pointer}
+.filtroR button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 .vazio{color:var(--muted);font-size:13px;padding:6px 2px}
 /* ----- prévia do PDF: papel sempre branco ----- */
 .paper{--ink:#20241c;--soft:#646a5c;--rule:#d9d2c3;--band:#7A8B6F;--band2:#efe8dc; width:794px;min-height:1123px;margin:0 auto;background:#fff;color:var(--ink);box-shadow:0 2px 14px #0000002a; padding:44px 48px 40px;font:11.5px/1.45 var(--body);display:flex;flex-direction:column;color-scheme:light}
@@ -128,6 +134,7 @@ textarea{min-height:72px;resize:vertical}
 
     <section class="panel">
       <div class="listhead"><h2 id="tituloLista">Pendências</h2><button class="btnprev" id="btnPrev2" type="button">📄 Ver prévia</button></div>
+      <div class="filtroR" id="filtroR"></div>
       <div class="lista" id="lista"></div>
     </section>
   </div>
@@ -150,7 +157,8 @@ const APTS = ['101', '102', '201', '202'];
 const COMODOS = ['WC', 'Sala', 'Varanda', 'Cozinha', 'Quarto 01', 'Suíte', 'Área de serviço', 'Outro'];
 const mem = memoria('tmc_ret_');
 
-let perfil, editor = false, itens = [], cronoObras = [], comodo = 'WC', editando = null, confirmaDel = null;
+let perfil, editor = false, itens = [], cronoObras = [], comodo = 'WC', editando = null, confirmaDel = null, filtro = mem.ler('filtro', 'abertas');
+const resolvida = x => !!x.resolvido_em;
 
 // ===== DADOS =====
 async function carregar() {
@@ -160,7 +168,7 @@ async function carregar() {
   ]);
 }
 // Obras = as do cronograma + as que já têm pendência (ex.: vindas de uma vistoria)
-function listaObras() { return [...new Set([...cronoObras.map(o => o.nome), ...itens.map(x => x.obra)])].sort((a, b) => a.localeCompare(b, 'pt')); }
+function listaObras() { return [...new Set([...cronoObras.map(o => o.nome), ...itens.filter(x => !resolvida(x)).map(x => x.obra)])].sort((a, b) => a.localeCompare(b, 'pt')); }
 // Obra escolhida (o campo aceita escolher da lista ou digitar uma obra nova)
 let obraSel = '';
 function montaObras() {
@@ -238,6 +246,14 @@ $('lista').onclick = async e => {
     render(); $('frm').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('desc').focus({ preventScroll: true });
   } else if (b.dataset.a === 'del') { confirmaDel = id; render(); }
   else if (b.dataset.a === 'nao') { confirmaDel = null; render(); }
+  else if (b.dataset.a === 'res' || b.dataset.a === 'reabre') {          // Aberta ↔ Resolvida (com data e quem resolveu)
+    const dados = b.dataset.a === 'res' ? { resolvido_em: new Date().toISOString(), resolvido_por: perfil.nome } : { resolvido_em: null, resolvido_por: null };
+    b.disabled = true;
+    try { ok(await sb.from('pendencias').update(dados).eq('id', id)); Object.assign(it, dados);
+      sb.from('historico').insert({ modulo: 'retrabalhos', usuario: perfil.nome, texto: `${it.obra} • ${it.local} • ${it.comodo}: ${UP(it.descricao)} ${dados.resolvido_em ? 'resolvida' : 'reaberta'}` }).then(() => {}, () => {});
+      render(); toast(dados.resolvido_em ? 'Pendência resolvida.' : 'Pendência reaberta.'); }
+    catch (err) { b.disabled = false; toast('Não foi possível salvar: ' + msg(err)); }
+  }
   else if (b.dataset.a === 'sim') {
     try { ok(await sb.from('pendencias').delete().eq('id', id)); itens = itens.filter(x => x.id !== id); confirmaDel = null; if (editando === id) limpaForm(); render(); toast('Pendência apagada.'); }
     catch (err) { toast('Não foi possível apagar: ' + msg(err)); }
@@ -247,6 +263,8 @@ $('lista').onclick = async e => {
 // ===== LISTA E PRÉVIA =====
 const obraAtual = () => obraSel;
 const daObra = () => itens.filter(x => x.obra === obraAtual());
+const abertas = () => daObra().filter(x => !resolvida(x));
+$('filtroR').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; filtro = b.dataset.f; mem.gravar('filtro', filtro); render(); };
 function ordem(a, b) {
   const la = a.local === 'Área comum' ? 'zz' : a.local, lb = b.local === 'Área comum' ? 'zz' : b.local;
   const ca = COMODOS.indexOf(a.comodo), cb = COMODOS.indexOf(b.comodo);
@@ -254,25 +272,28 @@ function ordem(a, b) {
 }
 const incompleta = x => !x.responsavel || !x.material;
 function render() {
-  const lista = daObra().sort(ordem);
-  $('tituloLista').textContent = `Pendências de ${obraAtual() || '—'} (${lista.length})`;
+  const todas = daObra(), nAb = todas.filter(x => !resolvida(x)).length, nRes = todas.length - nAb;
+  const lista = todas.filter(x => filtro === 'todas' || (filtro === 'resolvidas') === resolvida(x)).sort(ordem);
+  $('tituloLista').textContent = `Pendências de ${obraAtual() || '—'} (${nAb} ${nAb === 1 ? 'aberta' : 'abertas'})`;
+  $('filtroR').innerHTML = [['abertas', `Abertas (${nAb})`], ['resolvidas', `Resolvidas (${nRes})`], ['todas', 'Todas']].map(([f, t]) => `<button type="button" data-f="${f}" aria-pressed="${filtro === f}">${t}</button>`).join('');
   const nums = new Map(lista.map((x, i) => [x.id, i + 1]));
-  $('lista').innerHTML = lista.length ? lista.map(x => `<div class="item ${confirmaDel === x.id ? 'sure' : ''}">
+  $('lista').innerHTML = lista.length ? lista.map(x => `<div class="item ${confirmaDel === x.id ? 'sure' : ''} ${resolvida(x) ? 'resolvida' : ''}">
       <span class="n">${String(nums.get(x.id)).padStart(2, '0')}</span>
       <div class="t"><div class="loc">${esc(x.local)} • ${esc(x.comodo)}</div><div class="d">${esc(UP(x.descricao))}</div>
         <div class="meta">${x.responsavel ? '👷 ' + esc(x.responsavel) : 'sem responsável'}${x.material ? ' • 🧱 ' + esc(x.material) : ''}</div>
-        <div class="tags">${x.origem === 'vistoria' ? '<span class="tg orig">📋 da vistoria</span>' : ''}${incompleta(x) ? `<span class="tg falta">⚠ a completar: ${[!x.responsavel && 'responsável', !x.material && 'material'].filter(Boolean).join(' e ')}</span>` : ''}</div></div>
+        <div class="tags">${resolvida(x) ? `<span class="tg res">✅ Resolvida em ${fmtData(String(x.resolvido_em).slice(0, 10))}${x.resolvido_por ? ' por ' + esc(x.resolvido_por) : ''}</span>` : ''}${x.origem === 'vistoria' ? '<span class="tg orig">📋 da vistoria</span>' : ''}${!resolvida(x) && incompleta(x) ? `<span class="tg falta">⚠ a completar: ${[!x.responsavel && 'responsável', !x.material && 'material'].filter(Boolean).join(' e ')}</span>` : ''}</div></div>
       <div class="acts editor">${confirmaDel === x.id
         ? `<button data-a="sim" data-id="${x.id}" class="del">Apagar</button><button data-a="nao" data-id="${x.id}">Não</button>`
-        : `<button data-a="edit" data-id="${x.id}" aria-label="Editar">Editar</button><button data-a="del" data-id="${x.id}" aria-label="Apagar">✕</button>`}</div>
-    </div>`).join('') : '<p class="vazio">Nenhuma pendência nesta obra ainda.</p>';
+        : resolvida(x) ? `<button data-a="reabre" data-id="${x.id}">↩ Reabrir</button>`
+        : `<button data-a="res" data-id="${x.id}" class="okr">✅ Resolvida</button><button data-a="edit" data-id="${x.id}" aria-label="Editar">Editar</button><button data-a="del" data-id="${x.id}" aria-label="Apagar">✕</button>`}</div>
+    </div>`).join('') : `<p class="vazio">${filtro === 'abertas' && todas.length ? '✅ Nenhuma pendência aberta nesta obra.' : filtro === 'resolvidas' ? 'Nenhuma pendência resolvida ainda.' : 'Nenhuma pendência nesta obra ainda.'}</p>`;
   $('respList').innerHTML = [...new Set(itens.map(x => x.responsavel).filter(Boolean))].map(r => `<option value="${esc(r)}">`).join('');
 }
 // materiais iguais viram uma linha só: "Rejunte platina 1 kg × 3"
 function matsAgrupados(lista) { const m = new Map(); lista.filter(x => x.material).forEach(x => { const key = x.material.trim().toLocaleLowerCase('pt-BR'); const c = m.get(key) || { t: x.material.trim(), n: 0 }; c.n++; m.set(key, c); }); return [...m.values()]; }
 function grupos(lista) { const g = {}; lista.forEach(x => (g[x.local] ??= []).push(x)); return g; }
 function papel() {
-  const lista = daObra().sort(ordem), nums = new Map(lista.map((x, i) => [x.id, i + 1]));
+  const lista = abertas().sort(ordem), nums = new Map(lista.map((x, i) => [x.id, i + 1]));   // o PDF é a lista do que falta corrigir
   const hoje = new Date().toLocaleDateString('pt-BR'), g = grupos(lista);
   const porResp = {}; lista.forEach(x => { const r = x.responsavel || 'Sem responsável'; porResp[r] = (porResp[r] || 0) + 1; });
   const mats = matsAgrupados(lista);

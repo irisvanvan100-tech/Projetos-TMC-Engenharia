@@ -253,7 +253,7 @@ const LEITURAS = {
     return { st, ps };
   },
   material: () => todos(() => sb.from('material_entregas').select('obra,quantidade,preco').is('pago_em', null)),
-  retrabalhos: () => todos(() => sb.from('pendencias').select('obra,responsavel,material')),
+  retrabalhos: () => todos(() => sb.from('pendencias').select('obra,responsavel,material').is('resolvido_em', null)).catch(() => todos(() => sb.from('pendencias').select('obra,responsavel,material'))),   // só as abertas
   estoque: async () => {
     const [mv, mo, mt, pa] = await Promise.all([todos(() => sb.from('movimentos').select('obra,material,tipo,quantidade,preco')), todos(() => sb.from('modelo_bloco').select('material,quantidade,perda')).catch(() => []), todos(() => sb.from('materiais').select('nome,categoria')).catch(() => []),
       sb.from('parametros').select('valor').eq('chave', 'perda_padrao').maybeSingle().then(r => r.data?.valor ?? 5)]);
