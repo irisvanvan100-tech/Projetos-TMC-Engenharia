@@ -112,3 +112,8 @@ body.comLat .fab,body.comLat .fabC,body.comLat .faixa{left:240px}
   .menuBtn{display:inline-flex;align-items:center;justify-content:center;background:#ffffff26;color:#fff;border:0;border-radius:8px;width:40px;height:40px;font-size:20px;cursor:pointer;flex:none}
 }
 @media print{.lat,.latFundo,.menuBtn{display:none!important}body.comLat{padding-left:0}}
+
+/* visual minimalista: sem barra de rolagem no painel lateral e nas fileiras que deslizam para o lado (continua rolando) */
+.lat,.obras,.chips,.tchips,.chipsL,.chipsS,.abas,.abasL,.hchips{scrollbar-width:none;-ms-overflow-style:none}
+.lat::-webkit-scrollbar,.obras::-webkit-scrollbar,.chips::-webkit-scrollbar,.tchips::-webkit-scrollbar,.chipsL::-webkit-scrollbar,
+.chipsS::-webkit-scrollbar,.abas::-webkit-scrollbar,.abasL::-webkit-scrollbar,.hchips::-webkit-scrollbar{display:none;width:0;height:0}
