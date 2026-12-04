@@ -155,7 +155,7 @@ let perfil, editor = false, itens = [], cronoObras = [], comodo = 'WC', editando
 // ===== DADOS =====
 async function carregar() {
   [cronoObras, itens] = await Promise.all([
-    sb.from('crono_obras').select('nome,blocos').order('nome').then(ok).catch(() => []),
+    sb.from('crono_obras').select('nome,blocos,finalizada_em').order('nome').then(ok).then(l => l.filter(o => !o.finalizada_em)).catch(() => []),   // entregue só volta se tiver pendência
     todos(() => sb.from('pendencias').select('*').order('id'))
   ]);
 }

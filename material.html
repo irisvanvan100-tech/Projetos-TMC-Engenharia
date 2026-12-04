@@ -286,6 +286,8 @@ async function carregar() {
   prepara();
 }
 function prepara() {
+  // obra entregue (Obras › Entregues) sai da lista; só fica enquanto tiver entrega a pagar
+  obras = obras.filter(o => !o.finalizada_em || entregas.some(x => x.obra === o.nome && !x.pago_em));
   if (!obras.some(o => o.nome === st.obra)) st.obra = obras[0]?.nome || '';
   st.material = precos[0]?.material || '';
   entregas.filter(x => !x.pago_em).forEach(x => st.sel.add(x.id));     // a pagar já vêm marcadas para o PDF
@@ -346,7 +348,7 @@ const guardar = () => ({ obras, precos, entregas });
 const restaurar = d => { ({ obras, precos, entregas } = d); prepara(); };
 function render() {
   if (aoVivo) copia.gravarDepois('material', perfil, guardar);     // mantém a cópia com as últimas entregas
-  $('obra').innerHTML = obras.map(o => `<option ${o.nome === st.obra ? 'selected' : ''}>${esc(o.nome)}</option>`).join('') || '<option value="">Cadastre a obra em Obras › Cadastro</option>';
+  $('obra').innerHTML = obras.map(o => `<option value="${esc(o.nome)}" ${o.nome === st.obra ? 'selected' : ''}>${esc(o.nome)}${o.finalizada_em ? ' (entregue, entrega a pagar)' : ''}</option>`).join('') || '<option value="">Cadastre a obra em Obras › Cadastro</option>';
   $('tituloEnt').textContent = `3. Entregas de ${st.obra || '—'}`;
   $('registrar').textContent = `Registrar chegada em ${st.obra || '—'}`;
   const todosForn = [...new Set(entregas.map(x => x.fornecedor))].sort(), fornObra = [...new Set(daObra().map(x => x.fornecedor))].sort();

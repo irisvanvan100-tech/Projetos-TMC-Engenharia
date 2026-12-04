@@ -139,7 +139,7 @@ async function carregar() {
   [materiais, movs, obras, ap] = await Promise.all([
     todos(() => sb.from('materiais').select('*').order('categoria').order('nome')),
     todos(() => sb.from('movimentos').select('*').order('id')),
-    todos(() => sb.from('crono_obras').select('nome,blocos').order('nome')),
+    todos(() => sb.from('crono_obras').select('nome,blocos,finalizada_em').order('nome')),
     todos(() => sb.from('material_apelidos').select('texto,material')).catch(() => []),   // tabela ainda não criada: segue sem aprendizado
     carregarModelo()
   ]);
@@ -147,6 +147,7 @@ async function carregar() {
   prepara();
 }
 function prepara() {
+  obras = obras.filter(o => !o.finalizada_em);               // obra entregue só aparece em Obras › Entregues
   materiais = porOrdemCat(materiais, m => m.categoria);     // categorias na ordem da obra
   if (st.obraFiltro && !obras.some(o => o.nome === st.obraFiltro)) st.obraFiltro = '';
   if (!st.obraFiltro && obras.length === 1) st.obraFiltro = obras[0].nome;

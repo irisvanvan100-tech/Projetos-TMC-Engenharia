@@ -83,8 +83,10 @@ const ROTULO = { andamento: '🟠 Em andamento', ok: '✅ OK', na: '➖ Não se 
 
 async function carregar() {
   [obras, linhas] = await Promise.all([
-    todos(() => sb.from('crono_obras').select('nome').order('nome')),
+    todos(() => sb.from('crono_obras').select('nome,finalizada_em').order('nome')),
     todos(() => sb.from('docs_obra').select('*'))]);
+  // obra entregue só continua aqui enquanto faltar documento (averbação etc.)
+  obras = obras.filter(o => { if (!o.finalizada_em) return true; const l = linhas.filter(x => x.obra === o.nome); return l.length && docsSituacao(l).atual; });
 }
 const daObra = () => linhas.filter(l => l.obra === st.obra);
 const maisDias = n => { const d = new Date(hojeISO() + 'T12:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
@@ -93,7 +95,7 @@ const chips = (l, vazio) => l.length ? `<div class="chips">${l.map(d => `<span>$
 
 function render() {
   if (!obras.some(o => o.nome === st.obra)) st.obra = obras[0]?.nome || '';
-  $('obra').innerHTML = obras.map(o => `<option ${o.nome === st.obra ? 'selected' : ''}>${esc(o.nome)}</option>`).join('') || '<option>Nenhuma obra no Cronograma</option>';
+  $('obra').innerHTML = obras.map(o => `<option value="${esc(o.nome)}" ${o.nome === st.obra ? 'selected' : ''}>${esc(o.nome)}${o.finalizada_em ? ' (entregue)' : ''}</option>`).join('') || '<option>Nenhuma obra no Cronograma</option>';
   const s = docsSituacao(daObra());
   $('resumo').innerHTML = `<div class="cont"><b>${s.feitos} de ${s.total}</b> documentos concluídos${s.na ? ` (${s.na} não se aplica${s.na > 1 ? 'm' : ''})` : ''}</div>
     <div class="bar"><span style="width:${s.pct}%"></span></div>
