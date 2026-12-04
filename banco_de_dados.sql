@@ -1147,6 +1147,11 @@ insert into modelo_bloco (material, quantidade, unidade, preco_ref, ordem) selec
 ) v where not exists (select 1 from modelo_bloco)
 on conflict (material) do nothing;
 
+-- EXTRAS › Acabamentos: materiais finais (churrasqueira e extintor). O Início e as Compras avisam "Hora de comprar"
+-- quando o setor EXTRAS do Cronograma chega a 25%. Quantidade por bloco: 1 por apartamento (mude em Estoque › Modelo).
+insert into materiais (categoria, nome) values ('EXTRAS', 'CHURRASQUEIRA'), ('EXTRAS', 'EXTINTOR DE INCÊNDIO') on conflict (nome) do nothing;
+insert into modelo_bloco (material, quantidade, unidade, perda) values ('CHURRASQUEIRA', 4, 'UN', 0), ('EXTINTOR DE INCÊNDIO', 4, 'UN', 0) on conflict (material) do nothing;
+
 insert into parametros (chave, valor) values ('perda_padrao', 5) on conflict (chave) do nothing;
 
 -- ----------------------------------------------------------------------------

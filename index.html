@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>TMC Engenharia | Sistema</title>
-<link rel="stylesheet" href="estilo.css?v=20261204t">
+<link rel="stylesheet" href="estilo.css?v=20261204u">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a}
 a{color:inherit;text-decoration:none}
@@ -138,7 +138,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 @media (max-width:520px){.kpis{grid-template-columns:1fr 1fr}.hb{grid-template-columns:110px 1fr 40px}.hb2{grid-template-columns:96px 1fr 80px}.pc{padding:14px}}
 @media (prefers-reduced-motion:reduce){.card,.kpi .bar span{transition:none}}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204t">
+<link rel="stylesheet" href="tema.css?v=20261204u">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -179,10 +179,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204t"></script>
-<script src="comum.js?v=20261204t"></script>
-<script src="setores.js?v=20261204t"></script>
-<script src="fisico.js?v=20261204t"></script>
+<script src="config.js?v=20261204u"></script>
+<script src="comum.js?v=20261204u"></script>
+<script src="setores.js?v=20261204u"></script>
+<script src="fisico.js?v=20261204u"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -384,7 +384,7 @@ function desenhaAtencao(n, ob) {
   if (ob && D.terc) { const t = D.terc.filter(x => mesma(x.obra, ob.nome)); if (t.length) l.push([tag('mal', 'A pagar'), `${t.length} ${t.length === 1 ? 'serviço' : 'serviços'} de terceirizado concluído${t.length === 1 ? '' : 's'}`, reais(t.reduce((a, x) => a + (+x.valor || 0), 0)), 'folha_ponto.html']); }
   if (ob && n.estoque?.neg.length) { const g = n.estoque.neg; l.push([tag('mal', 'Estoque'), `Saldo negativo: ${g.slice(0, 2).map(m => bonito(m).toLowerCase()).join(', ')}${g.length > 2 ? ` e mais ${g.length - 2}` : ''}`, `${g.length} ${g.length === 1 ? 'material' : 'materiais'}`, 'estoque.html']); }
   if (ob && n.fisico?.total && !n.fisico.frente) l.push([tag('at', 'Atenção'), 'Pago mais do que o executado', reais(-n.fisico.folga), 'fisico_financeiro.html']);
-  (avisosDaObra(ob) || []).slice(0, 3).forEach(a => l.push([tag('at', 'Comprar'), `${a.usa.charAt(0) + a.usa.slice(1).toLowerCase()}: ${a.cats.map(c => bonito(c.cat).toLowerCase()).join(', ')}`, `${a.cats.reduce((x, c) => x + c.n, 0)} itens`, `material.html?obra=${encodeURIComponent(ob.nome)}&aba=compras`]));
+  (avisosDaObra(ob) || []).slice(0, 3).forEach(a => l.push([tag('at', 'Comprar'), `${a.usa.charAt(0) + a.usa.slice(1).toLowerCase()}: ${a.cats.map(c => bonito(c.cat).toLowerCase()).join(', ')}`, `${a.cats.reduce((x, c) => x + c.n, 0)} ${a.mats ? "unidades" : "itens"}`, `material.html?obra=${encodeURIComponent(ob.nome)}&aba=compras`]));
   if (ob && n.retrabalhos?.inc) l.push([tag('at', 'Completar'), `${n.retrabalhos.inc} ${n.retrabalhos.inc === 1 ? 'retrabalho sem responsável ou material' : 'retrabalhos sem responsável ou material'}`, '', 'retrabalhos.html']);
   if (ob && n.documentacao?.atrasados?.length) l.push([tag('mal', 'Atrasado'), `Documento passou da previsão: ${n.documentacao.atrasados.join(', ')}`, `${n.documentacao.atrasados.length}`, 'documentacao.html']);
   if (ob && n.documentacao?.atual) l.push([tag('doc', 'Documento'), n.documentacao.andamento.length ? `Em andamento: ${n.documentacao.andamento.join(', ')}` : `Pode pedir: ${n.documentacao.liberados.join(', ') || n.documentacao.atual}`, `${n.documentacao.feitos} de ${n.documentacao.total}`, 'documentacao.html']);

@@ -57,14 +57,17 @@ const AVISOS_COMPRA = [
   { cats: ['ELÉTRICA', 'HIDRÁULICA - ÁGUA', 'HIDRÁULICA - ESGOTO'], usa: 'INSTALAÇÕES', gatilho: 'FUNDAÇÃO' },
   { cats: ['COBERTA', 'MADEIREIRA / FÔRMAS'], usa: 'COBERTURA', gatilho: 'ESTRUTURA E ALVENARIA - SUPERIOR' },
   { cats: ['ESQUADRIAS', 'LOUÇAS E METAIS', 'ACABAMENTOS'], usa: 'ACABAMENTOS', gatilho: 'ACABAMENTOS DE ESTRUTURAS E ALVENARIAS' },
-  { cats: ['TINTAS'], usa: 'PINTURA', gatilho: 'ACABAMENTOS' }
+  { cats: ['TINTAS'], usa: 'PINTURA', gatilho: 'ACABAMENTOS' },
+  // materiais finais do item "Acabamentos" de EXTRAS: avisa já com EXTRAS em 25% (vale pelo nome, em qualquer categoria)
+  { mats: /CHURRASQ|EXTINTOR/, usa: 'EXTRAS', gatilho: 'EXTRAS', pct: 25 }
 ];
 // pct: % de cada setor da obra (0–100, na ordem de SETORES) | faltas: [{ material, cat, falta }]
 function avisosCompra(pct, faltas) {
   const p = nome => pct[SETORES.findIndex(s => s.nome === nome)] || 0;
   return AVISOS_COMPRA.map(a => {
     const g = p(a.gatilho), u = p(a.usa);
-    if (g < AVISO_PCT || u >= 100) return null;
+    if (g < (a.pct ?? AVISO_PCT) || u >= 100) return null;
+    if (a.mats) { const l = faltas.filter(x => a.mats.test(x.material) && x.falta > 0).map(x => ({ cat: x.material, n: x.falta })); return l.length ? { ...a, g, u, cats: l } : null; }
     const cats = a.cats.map(c => ({ cat: c, n: faltas.filter(x => x.cat === c && x.falta > 0).length })).filter(x => x.n);
     return cats.length ? { ...a, g, u, cats } : null;
   }).filter(Boolean);
@@ -82,7 +85,7 @@ const textoAviso = a => { const cap = t => t.charAt(0) + t.slice(1).toLowerCase(
 
 // ----- Ordem das categorias de material = ordem em que a obra anda (Estoque, Compras, Modelo e Orçamentos) -----
 const ORDEM_CATS = ['MATERIAL', 'FERRAMENTAS', 'PRÉ-MOLDADOS', 'HIDRÁULICA - ESGOTO', 'HIDRÁULICA - ÁGUA', 'ELÉTRICA', 'MADEIREIRA / FÔRMAS',
-  'COBERTA', 'IMPERMEABILIZANTES', 'ACABAMENTOS', 'ESQUADRIAS', 'LOUÇAS E METAIS', 'OUTROS', 'TINTAS'];
+  'COBERTA', 'IMPERMEABILIZANTES', 'ACABAMENTOS', 'ESQUADRIAS', 'LOUÇAS E METAIS', 'OUTROS', 'TINTAS', 'EXTRAS'];
 const posCat = c => { const i = ORDEM_CATS.indexOf(String(c || '').toUpperCase()); return i < 0 ? ORDEM_CATS.length : i; };
 const ordemCat = (a, b) => posCat(a) - posCat(b) || String(a).localeCompare(String(b));     // categoria nova (fora da lista) vai para o fim
 // ordena uma lista de itens pela categoria (mantém a ordem original dentro de cada categoria)
