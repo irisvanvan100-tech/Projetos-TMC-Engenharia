@@ -163,6 +163,9 @@ alter table crono_obras add column if not exists endereco text not null default 
 alter table crono_obras add column if not exists poste text check (poste in ('lado', 'contrario'));
 -- obra finalizada (Obras › Andamento › 🏁 Finalizar): sai das obras em andamento e vai para Obras › Entregues
 alter table crono_obras add column if not exists finalizada_em timestamptz;
+-- lote: tamanho (m²) e quantos lotes a obra ocupa (2 ou mais = precisa de Unificação na Documentação)
+alter table crono_obras add column if not exists lote_m2 numeric(10,2);
+alter table crono_obras add column if not exists lotes int check (lotes > 0);
 alter table crono_obras add column if not exists finalizada_por text;
 
 -- Se já existir uma tabela crono_status de outra versão (sem as colunas ou a chave esperadas),

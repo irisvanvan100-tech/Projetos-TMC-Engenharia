@@ -138,29 +138,42 @@ async function marca(si, ii, L) {
 // cadastrar (st.edita = null) ou salvar a edição de uma obra: nome, blocos, endereço e poste
 async function salvarObra() {
   const nome = $('on').value.trim().toUpperCase(), b = parseInt($('ob').value), endereco = $('oe').value.trim(), poste = $('op').value || null;
+  const lote_m2 = lerNum($('olm').value) || null, lotes = parseInt($('olq').value) || null;
   if (!nome || !(b > 0)) return toast('Informe o nome e a quantidade de blocos.');
+  if (!lotes && st.edita == null) return toast('Informe quantos lotes a obra ocupa (2 ou mais precisa de Unificação).');
   if (!poste) return toast('Escolha a posição da obra em relação ao poste.');
   const o = st.edita != null ? obras[st.edita] : null;
   if (obras.some(x => x !== o && x.nome.toLowerCase() === nome.toLowerCase())) return toast('Já existe uma obra com esse nome.');
   if (o && b < o.blocos && !confirm(`Diminuir de ${o.blocos} para ${b} blocos esconde o andamento dos blocos ${b + 1} a ${o.blocos}. Continuar?`)) return;
-  const dados = { nome, blocos: b, endereco, poste };
+  const dados = { nome, blocos: b, endereco, poste, lote_m2, lotes };
   try {
     if (!o) {
       ok(await sb.from('crono_obras').insert(dados));
       obras.push(dados); obras.sort((a, x) => a.nome.localeCompare(x.nome));
       const qtds = {}; document.querySelectorAll('[data-cont]').forEach(i => qtds[i.dataset.cont] = Math.max(0, parseInt(i.value) || 0));
       st.obra = nome; st.bloco = 0; registrar(`Obra cadastrada: ${nome} (${b} blocos, ${b * 4} aptos, ${textoPoste(poste)})`); render();
-      const n = await pedirContainers(nome, qtds, conts, perfil.nome).catch(() => -1);
+      const n = await pedirContainers(nome, qtds, conts, perfil.nome).catch(() => -1), u = await unificacao(nome, lotes);
       if (n > 0) registrar(`${nome}: pedido de ${n} container(s) em Locações`);
-      toast(n < 0 ? 'Obra cadastrada, mas o pedido de container não foi salvo (precisa poder editar Locações).' : `Obra cadastrada${n ? ` e ${n} container(s) pedido(s) em Locações` : ''}.`);
+      toast(n < 0 ? 'Obra cadastrada, mas o pedido de container não foi salvo (precisa poder editar Locações).' : `Obra cadastrada${n ? ` e ${n} container(s) pedido(s) em Locações` : ''}.${u}`);
     } else {
       ok(await sb.from('crono_obras').update(dados).eq('nome', o.nome));
       if (nome !== o.nome) { status[nome] = status[o.nome]; delete status[o.nome]; if (st.obra === o.nome) st.obra = nome; }
       registrar(`Obra ${o.nome}${nome !== o.nome ? ' renomeada para ' + nome : ''}: ${b} blocos, ${textoPoste(poste)}${endereco ? ', ' + endereco : ''}`);
       Object.assign(o, dados); if (st.obra === nome && st.bloco >= b) st.bloco = 0;
-      st.edita = null; render(); toast('Obra atualizada.');
+      st.edita = null; render(); toast('Obra atualizada.' + await unificacao(nome, lotes));
     }
   } catch (e) { toast('Não foi possível salvar: ' + msg(e)); }
+}
+// Lotes: 1 lote = Unificação "não se aplica"; 2 ou mais = Unificação precisa ser feita (volta para pendente se estava "não se aplica")
+async function unificacao(obra, lotes) {
+  if (!(lotes > 0)) return '';
+  try {
+    const at = ok(await sb.from('docs_obra').select('status').eq('obra', obra).eq('doc', 'Unificação'))[0]?.status;
+    const quem = { atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome };
+    if (lotes === 1 && !at) { ok(await sb.from('docs_obra').upsert({ obra, doc: 'Unificação', status: 'na', obs: '1 lote: não precisa unificar', ...quem }, { onConflict: 'obra,doc' })); return ' Unificação: não se aplica (1 lote).'; }
+    if (lotes > 1 && at === 'na') { ok(await sb.from('docs_obra').update({ status: null, obs: '', ...quem }).eq('obra', obra).eq('doc', 'Unificação')); }
+    return lotes > 1 && at !== 'ok' ? ` ${lotes} lotes: a Unificação entra na Documentação.` : '';
+  } catch (e) { return ' (A Documentação não foi atualizada: precisa poder editar a Documentação.)'; }
 }
 function editObra(i) { st.edita = i; render(); scrollTo(0, 0); $('on').focus(); }
 async function delObra(i, ancora) {
@@ -211,13 +224,16 @@ function rO() {
   <select id="op"><option value="">Posição em relação ao poste…</option>
     <option value="lado" ${e?.poste === 'lado' ? 'selected' : ''}>Do lado do poste</option>
     <option value="contrario" ${e?.poste === 'contrario' ? 'selected' : ''}>Contrário ao poste</option></select>
+  <div style="display:flex;gap:8px"><input id="olm" inputmode="decimal" placeholder="Tamanho do lote (m²)" value="${e?.lote_m2 ? num(e.lote_m2) : ''}" style="flex:1">
+    <input id="olq" type="number" min="1" step="1" inputmode="numeric" placeholder="Quantos lotes?" value="${e?.lotes || ''}" style="flex:1"></div>
+  <p class="muted" style="margin:0 0 4px">Ex.: 1 bloco ocupa 2 lotes. Com 2 lotes ou mais, a obra precisa da <b>Unificação</b> na Documentação; com 1 lote, ela fica como "não se aplica".</p>
   <p class="muted" style="margin:4px 0">Contrário ao poste: cada bloco leva 1 poste de 6 m, 1 rack elétrico, 1 barra roscada 3/8 x 1 m e 1 roldana de louça a mais.<br>Do lado do poste: poste, rack e barra roscada não entram (a roldana fica com as do modelo).</p>
   ${e ? '' : `<b style="margin-top:6px">Containers da obra</b>${conts.length ? conts.map(c => `<label class="muted" style="display:flex;align-items:center;gap:8px;margin:2px 0">
     <input type="number" min="0" step="1" inputmode="numeric" data-cont="${esc(c.nome)}" placeholder="0" style="width:90px">${esc(bonito(c.nome))} • ${brl(c.valor_mensal)} por mês</label>`).join('') + '<p class="muted" style="margin:2px 0 6px">Vira um pedido em Locações; o técnico marca quando chegar.</p>'
     : '<p class="muted" style="margin:2px 0 6px">Nenhum container na tabela de Locações (cadastre lá, em Preços).</p>'}`}
   <button class="btn" id="btnAddObra">${e ? 'Salvar alterações' : 'Cadastrar obra'}</button>${e ? '<button class="btn" id="btnCancelaObra" type="button" style="background:#fff;color:var(--oliva);border:1px solid var(--oliva)">Cancelar</button>' : ''}
 </div>
-  <div class="card"><b>Obras</b><table>${obras.map((o, i) => `<tr><td>${esc(o.nome)}<div class="muted">${o.blocos} blocos • ${o.blocos * 4} aptos • ${pO(mapa(o.nome), todasCols(o), o.nome).toFixed(1)}%</div><div class="muted">${o.finalizada_em ? '🏁 entregue em ' + fmtData(String(o.finalizada_em).slice(0, 10)) + ' • ' : ''}${o.endereco ? '📍 ' + esc(o.endereco) + ' • ' : ''}${o.poste ? '🔌 ' + textoPoste(o.poste) : '⚠️ poste não informado'}</div></td><td class="editor" style="text-align:right;white-space:nowrap"><button class="pq" data-edobra="${i}">✏️ Editar</button> <button class="pq" data-delobra="${i}" aria-label="Excluir obra">🗑</button></td></tr>`).join('') || '<tr><td class="muted">Nenhuma obra.</td></tr>'}</table></div>`;
+  <div class="card"><b>Obras</b><table>${obras.map((o, i) => `<tr><td>${esc(o.nome)}<div class="muted">${o.blocos} blocos • ${o.blocos * 4} aptos • ${pO(mapa(o.nome), todasCols(o), o.nome).toFixed(1)}%</div><div class="muted">${o.finalizada_em ? '🏁 entregue em ' + fmtData(String(o.finalizada_em).slice(0, 10)) + ' • ' : ''}${o.endereco ? '📍 ' + esc(o.endereco) + ' • ' : ''}${o.lotes ? `📐 ${o.lotes} ${o.lotes === 1 ? 'lote' : 'lotes'}${o.lote_m2 ? ' de ' + num(o.lote_m2) + ' m²' : ''} • ` : ''}${o.poste ? '🔌 ' + textoPoste(o.poste) : '⚠️ poste não informado'}</div></td><td class="editor" style="text-align:right;white-space:nowrap"><button class="pq" data-edobra="${i}">✏️ Editar</button> <button class="pq" data-delobra="${i}" aria-label="Excluir obra">🗑</button></td></tr>`).join('') || '<tr><td class="muted">Nenhuma obra.</td></tr>'}</table></div>`;
 }
 // ===== HISTÓRICO DA OBRA: tudo o que foi registrado sobre a obra (de todas as páginas que a pessoa pode ver), por dia =====
 const MODS_H = { cronograma: 'Cronograma', material: 'Compras', estoque: 'Estoque', documentacao: 'Documentação', folha: 'Folha e terceirizados',
