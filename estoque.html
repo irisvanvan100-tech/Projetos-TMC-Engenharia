@@ -252,6 +252,7 @@ function comprime(f) {
 // Grava uma ou várias linhas de entrada/saída na obra escolhida (com a foto da nota, se houver)
 async function gravarMovimentos(itens, botao, rotulo) {
   const tipo = $('mt').value, obra = $('mo').value, ent = tipo === 'E';
+  if (ent && soSaida()) return toast('Não dá para lançar entrada aqui: ela chega sozinha pelas Compras.');
   if (!obra) return toast('Escolha a obra.');
   if (!ent) {
     const tot = {}; itens.forEach(c => tot[c.mat] = (tot[c.mat] || 0) + c.q);
@@ -425,15 +426,19 @@ async function verFoto(caminho) {
 
 // ===== TELAS =====
 const selObras = (id, vazio, sel) => `<select id="${id}" aria-label="Obra"><option value="">${vazio}</option>${obras.map(o => `<option value="${esc(o.nome)}" ${o.nome === sel ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>`;
+// Entradas chegam sozinhas pelas Compras (entrega registrada pelo engenheiro). Aqui só o admin lança entrada (ajuste);
+// os outros lançam apenas a SAÍDA do material usado.
+const soSaida = () => !perfil?.admin;
 function formLanc() {
-  return `<div class="card editor"><b>Lançar movimento</b>
-  <div class="row"><select id="mt" aria-label="Tipo"><option value="E">⬆️ Entrada (chegou)</option><option value="S">⬇️ Saída (usado)</option></select>${selObras('mo', 'Escolha a obra…', st.obraFiltro || mem.ler('obraLanc'))}</div>
+  return `<div class="card editor"><b>${soSaida() ? 'Lançar saída (material usado)' : 'Lançar movimento'}</b>
+  ${soSaida() ? '<p class="muted" style="margin:2px 0 6px">As entradas chegam sozinhas quando o engenheiro registra a entrega em Compras.</p>' : ''}
+  <div class="row">${soSaida() ? '<input type="hidden" id="mt" value="S">' : '<select id="mt" aria-label="Tipo"><option value="E">⬆️ Entrada (ajuste do admin)</option><option value="S" selected>⬇️ Saída (usado)</option></select>'}${selObras('mo', 'Escolha a obra…', st.obraFiltro || mem.ler('obraLanc'))}</div>
   <div class="seg"><button data-modo="um" class="${st.modo === 'um' ? 'on' : ''}">Um item</button><button data-modo="lista" class="${st.modo === 'lista' ? 'on' : ''}">Lista de itens</button></div>
   ${st.modo === 'um' ? `<input list="dl" id="mm" placeholder="Material (digite para buscar)" autocomplete="off"><datalist id="dl">${materiais.map(m => `<option value="${esc(m.nome)}">${esc(m.categoria)}</option>`).join('')}</datalist>
   <input id="mq" inputmode="decimal" placeholder="Quantidade">` : `<label class="muted" for="ml">Um item por linha, com a quantidade no começo ou no fim. Ex.: <i>10 laje</i> • <i>cano 25 - 6</i> • <i>cabo 2,5 azul 100</i></label>
   <textarea id="ml" placeholder="10 laje&#10;cano 25mm 6&#10;joelho 25 - 20&#10;cabo 2,5 azul 100">${esc(st.lista || '')}</textarea>
   <button class="btn sec" id="btnIdent">🔎 Identificar materiais</button><div id="conf"></div>`}
-  <div id="ent"><div class="row">${st.modo === 'um' ? '<input id="mp" inputmode="decimal" placeholder="Preço unitário R$">' : ''}<input id="mnf" placeholder="Nº da nota"></div><input id="mfo" placeholder="Fornecedor">
+  <div id="ent" class="oculto"><div class="row">${st.modo === 'um' ? '<input id="mp" inputmode="decimal" placeholder="Preço unitário R$">' : ''}<input id="mnf" placeholder="Nº da nota"></div><input id="mfo" placeholder="Fornecedor">
   <label class="muted" for="mf">Foto da nota fiscal (opcional)</label><input id="mf" type="file" accept="image/*" capture="environment"></div>
   ${st.modo === 'um' ? '<button class="btn" id="btnSalvar">Salvar</button>' : '<button class="btn" id="btnSalvarLista">Salvar todos</button>'}</div>`;
 }
