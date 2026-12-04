@@ -150,7 +150,7 @@ const APTS = ['101', '102', '201', '202'];
 const COMODOS = ['WC', 'Sala', 'Varanda', 'Cozinha', 'Quarto 01', 'Suíte', 'Área de serviço', 'Outro'];
 const mem = memoria('tmc_ret_');
 
-let perfil, editor = false, itens = [], cronoObras = [], comodo = 'WC', editando = null, confirmar = null;
+let perfil, editor = false, itens = [], cronoObras = [], comodo = 'WC', editando = null, confirmaDel = null;
 
 // ===== DADOS =====
 async function carregar() {
@@ -236,10 +236,10 @@ $('lista').onclick = async e => {
     chips(); $('desc').value = it.descricao; $('resp').value = it.responsavel; $('mat').value = it.material;
     $('btnSalvar').textContent = 'Salvar alteração'; $('btnCancelar').hidden = false;
     render(); $('frm').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('desc').focus({ preventScroll: true });
-  } else if (b.dataset.a === 'del') { confirmar = id; render(); }
-  else if (b.dataset.a === 'nao') { confirmar = null; render(); }
+  } else if (b.dataset.a === 'del') { confirmaDel = id; render(); }
+  else if (b.dataset.a === 'nao') { confirmaDel = null; render(); }
   else if (b.dataset.a === 'sim') {
-    try { ok(await sb.from('pendencias').delete().eq('id', id)); itens = itens.filter(x => x.id !== id); confirmar = null; if (editando === id) limpaForm(); render(); toast('Pendência apagada.'); }
+    try { ok(await sb.from('pendencias').delete().eq('id', id)); itens = itens.filter(x => x.id !== id); confirmaDel = null; if (editando === id) limpaForm(); render(); toast('Pendência apagada.'); }
     catch (err) { toast('Não foi possível apagar: ' + msg(err)); }
   }
 };
@@ -257,12 +257,12 @@ function render() {
   const lista = daObra().sort(ordem);
   $('tituloLista').textContent = `Pendências de ${obraAtual() || '—'} (${lista.length})`;
   const nums = new Map(lista.map((x, i) => [x.id, i + 1]));
-  $('lista').innerHTML = lista.length ? lista.map(x => `<div class="item ${confirmar === x.id ? 'sure' : ''}">
+  $('lista').innerHTML = lista.length ? lista.map(x => `<div class="item ${confirmaDel === x.id ? 'sure' : ''}">
       <span class="n">${String(nums.get(x.id)).padStart(2, '0')}</span>
       <div class="t"><div class="loc">${esc(x.local)} • ${esc(x.comodo)}</div><div class="d">${esc(UP(x.descricao))}</div>
         <div class="meta">${x.responsavel ? '👷 ' + esc(x.responsavel) : 'sem responsável'}${x.material ? ' • 🧱 ' + esc(x.material) : ''}</div>
         <div class="tags">${x.origem === 'vistoria' ? '<span class="tg orig">📋 da vistoria</span>' : ''}${incompleta(x) ? `<span class="tg falta">⚠ a completar: ${[!x.responsavel && 'responsável', !x.material && 'material'].filter(Boolean).join(' e ')}</span>` : ''}</div></div>
-      <div class="acts editor">${confirmar === x.id
+      <div class="acts editor">${confirmaDel === x.id
         ? `<button data-a="sim" data-id="${x.id}" class="del">Apagar</button><button data-a="nao" data-id="${x.id}">Não</button>`
         : `<button data-a="edit" data-id="${x.id}" aria-label="Editar">Editar</button><button data-a="del" data-id="${x.id}" aria-label="Apagar">✕</button>`}</div>
     </div>`).join('') : '<p class="vazio">Nenhuma pendência nesta obra ainda.</p>';
