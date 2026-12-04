@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Cronograma | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204n">
+<link rel="stylesheet" href="estilo.css?v=20261204o">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -57,7 +57,7 @@ td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
 body.view .lt button:not(.on){display:none}
 body.busy{cursor:progress}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204n">
+<link rel="stylesheet" href="tema.css?v=20261204o">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -78,10 +78,10 @@ body.busy{cursor:progress}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204n"></script>
-<script src="comum.js?v=20261204n"></script>
-<script src="setores.js?v=20261204n"></script>
-<script src="fisico.js?v=20261204n"></script>
+<script src="config.js?v=20261204o"></script>
+<script src="comum.js?v=20261204o"></script>
+<script src="setores.js?v=20261204o"></script>
+<script src="fisico.js?v=20261204o"></script>
 <script>
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
@@ -89,6 +89,7 @@ let perfil, editor = false, aoVivo = false, obras = [], status = {}, psObra = []
 const st = { tela: new URLSearchParams(location.search).get('tela') === 'o' ? 'o' : 'c', obra: null, bloco: 0, apt: -1, aberta: -1, edita: null };   // ?tela=o: menu Obras › Cadastro
 
 // ===== DADOS =====
+let conts = [];   // tipos de container da tabela de Locações (só no Cadastro)
 async function carregar() {
   let linhas, ps;
   [obras, linhas, ps] = await Promise.all([
@@ -96,6 +97,7 @@ async function carregar() {
     todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')),
     todos(() => sb.from('crono_pesos_obra').select('obra,setor,peso'))
   ]);
+  if (st.tela === 'o') conts = (await todos(() => sb.from('loc_itens').select('nome,valor_mensal').order('ordem')).catch(() => [])).filter(i => ehContainer(i.nome));
   psObra = ps;
   status = {}; linhas.forEach(r => { (status[r.obra] ??= {})[r.setor + '|' + r.item + '|' + r.apto] = r.nivel; });
   escolherObra();
@@ -146,7 +148,11 @@ async function salvarObra() {
     if (!o) {
       ok(await sb.from('crono_obras').insert(dados));
       obras.push(dados); obras.sort((a, x) => a.nome.localeCompare(x.nome));
-      st.obra = nome; st.bloco = 0; registrar(`Obra cadastrada: ${nome} (${b} blocos, ${b * 4} aptos, ${textoPoste(poste)})`); render(); toast('Obra cadastrada. O andamento dela fica em Medições › Cronograma.');
+      const qtds = {}; document.querySelectorAll('[data-cont]').forEach(i => qtds[i.dataset.cont] = Math.max(0, parseInt(i.value) || 0));
+      st.obra = nome; st.bloco = 0; registrar(`Obra cadastrada: ${nome} (${b} blocos, ${b * 4} aptos, ${textoPoste(poste)})`); render();
+      const n = await pedirContainers(nome, qtds, conts, perfil.nome).catch(() => -1);
+      if (n > 0) registrar(`${nome}: pedido de ${n} container(s) em Locações`);
+      toast(n < 0 ? 'Obra cadastrada, mas o pedido de container não foi salvo (precisa poder editar Locações).' : `Obra cadastrada${n ? ` e ${n} container(s) pedido(s) em Locações` : ''}.`);
     } else {
       ok(await sb.from('crono_obras').update(dados).eq('nome', o.nome));
       if (nome !== o.nome) { status[nome] = status[o.nome]; delete status[o.nome]; if (st.obra === o.nome) st.obra = nome; }
@@ -206,6 +212,9 @@ function rO() {
     <option value="lado" ${e?.poste === 'lado' ? 'selected' : ''}>Do lado do poste</option>
     <option value="contrario" ${e?.poste === 'contrario' ? 'selected' : ''}>Contrário ao poste</option></select>
   <p class="muted" style="margin:4px 0">Contrário ao poste: cada bloco leva 1 poste de 6 m, 1 rack elétrico, 1 barra roscada 3/8 x 1 m e 1 roldana de louça a mais.<br>Do lado do poste: poste, rack e barra roscada não entram (a roldana fica com as do modelo).</p>
+  ${e ? '' : `<b style="margin-top:6px">Containers da obra</b>${conts.length ? conts.map(c => `<label class="muted" style="display:flex;align-items:center;gap:8px;margin:2px 0">
+    <input type="number" min="0" step="1" inputmode="numeric" data-cont="${esc(c.nome)}" placeholder="0" style="width:90px">${esc(bonito(c.nome))} • ${brl(c.valor_mensal)} por mês</label>`).join('') + '<p class="muted" style="margin:2px 0 6px">Vira um pedido em Locações; o técnico marca quando chegar.</p>'
+    : '<p class="muted" style="margin:2px 0 6px">Nenhum container na tabela de Locações (cadastre lá, em Preços).</p>'}`}
   <button class="btn" id="btnAddObra">${e ? 'Salvar alterações' : 'Cadastrar obra'}</button>${e ? '<button class="btn" id="btnCancelaObra" type="button" style="background:#fff;color:var(--oliva);border:1px solid var(--oliva)">Cancelar</button>' : ''}
 </div>
   <div class="card"><b>Obras</b><table>${obras.map((o, i) => `<tr><td>${esc(o.nome)}<div class="muted">${o.blocos} blocos • ${o.blocos * 4} aptos • ${pO(mapa(o.nome), todasCols(o), o.nome).toFixed(1)}%</div><div class="muted">${o.finalizada_em ? '🏁 entregue em ' + fmtData(String(o.finalizada_em).slice(0, 10)) + ' • ' : ''}${o.endereco ? '📍 ' + esc(o.endereco) + ' • ' : ''}${o.poste ? '🔌 ' + textoPoste(o.poste) : '⚠️ poste não informado'}</div></td><td class="editor" style="text-align:right;white-space:nowrap"><button class="pq" data-edobra="${i}">✏️ Editar</button> <button class="pq" data-delobra="${i}" aria-label="Excluir obra">🗑</button></td></tr>`).join('') || '<tr><td class="muted">Nenhuma obra.</td></tr>'}</table></div>`;

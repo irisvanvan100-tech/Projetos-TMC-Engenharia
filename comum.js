@@ -95,6 +95,15 @@ const DOCUMENTOS = ['Certidão resumida', 'ITBI', 'Numeração', 'Unificação',
 const DOC_DEPENDE = { 'ITBI': ['Certidão resumida'], 'Escritura': ['ITBI'], 'Unificação': ['Escritura'], 'BCI': ['Numeração'],
   'Alvará': ['Escritura', 'Licença ambiental'], 'Água e energia': ['Numeração', 'BCI'], 'Habite-se': ['Alvará', 'Água e energia'],
   'Certidão de averbação': ['Habite-se'], 'Averbação da construção': ['Certidão de averbação'] };
+// Containers = itens da tabela de Locações com "CONTAINER" no nome (escritório, normal…: cada um com seu preço).
+// Na obra nova (Cadastro ou Orçamento → Começar a obra) vira um pedido em Locações; o técnico marca a chegada lá.
+const ehContainer = nome => /CONTAINER/i.test(nome);
+async function pedirContainers(obra, qtds, itens, quem) {
+  const l = itens.filter(i => ehContainer(i.nome) && +qtds[i.nome] > 0); if (!l.length) return 0;
+  const p = ok(await sb.from('loc_pedidos').insert({ obra, criado_por: quem, obs: 'Containers do cadastro da obra' }).select().single());
+  ok(await sb.from('loc_pedido_itens').insert(l.map(i => ({ pedido_id: p.id, item: i.nome, quantidade: +qtds[i.nome], valor_mensal: +i.valor_mensal }))));
+  return l.reduce((a, i) => a + +qtds[i.nome], 0);
+}
 // Prazo médio de cada documento (dias), usado para sugerir a previsão ao marcar "Em andamento".
 const DOC_PRAZO = { 'Certidão resumida': 7, 'ITBI': 14, 'Numeração': 21, 'Unificação': 30, 'Escritura': 30, 'Licença ambiental': 45, 'Alvará': 30,
   'Quadro de áreas': 7, 'Manifestos': 14, 'BCI': 30, 'Água e energia': 30, 'Habite-se': 30, 'Certidão de averbação': 15, 'Averbação da construção': 30, 'Engenharia': 15 };
