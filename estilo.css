@@ -82,12 +82,12 @@ div.campoPg{margin:8px 0}
 .lat .latPe .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.comLat{padding-left:240px}
 body.comLat #linkInicio,body.comLat #btnSair,body.comLat .topo2 .marca,body.comLat .topo2 .sair{display:none!important}
-body.comLat .fab,body.comLat .fabC{left:240px}
+body.comLat .fab,body.comLat .fabC,body.comLat .faixa{left:240px}
 .menuBtn{display:none}
 /* recolhido: faixa de ícones; abre por cima da página ao passar o mouse (só no computador) */
 @media (min-width:901px){
   body.comLat.latMini{padding-left:64px}
-  body.comLat.latMini .fab,body.comLat.latMini .fabC{left:64px}
+  body.comLat.latMini .fab,body.comLat.latMini .fabC,body.comLat.latMini .faixa{left:64px}
   body.latMini .lat{width:64px;overflow-x:hidden;transition:width .18s ease,box-shadow .18s}
   body.latMini .lat a{white-space:nowrap}
   body.latMini .lat:not(:hover):not(:focus-within) .tx,
@@ -104,7 +104,7 @@ body.comLat .fab,body.comLat .fabC{left:240px}
 @media (max-width:900px){
   body.comLat{padding-left:0}
   .lat .latPin{display:none}
-  body.comLat .fab,body.comLat .fabC{left:0}
+  body.comLat .fab,body.comLat .fabC,body.comLat .faixa{left:0}
   body.comLat #btnSair,body.comLat .topo2 .sair{display:inline-block!important}
   .lat{width:270px;transform:translateX(-100%);transition:transform .2s;z-index:60}
   body.menuAberto .lat{transform:none}
