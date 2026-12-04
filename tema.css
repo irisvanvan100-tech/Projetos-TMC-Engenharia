@@ -143,3 +143,6 @@ html.escuro #avisoCopia{background:var(--at-f);color:var(--texto);border-color:v
 .topo2 h1{min-width:0!important}
 .topo2 .acoes{flex:none}
 @media (max-width:900px){body.comLat .topo2 .sair{display:none!important}.topo2 h1{font-size:20px!important}.topo2 .lim{gap:10px!important}}
+/* Computador (mouse): as fileiras de botões (categorias, setores…) quebram linha em vez de rolar de lado,
+   porque sem barra de rolagem o mouse não alcança os últimos. No celular continua deslizando com o dedo. */
+@media (hover:hover) and (pointer:fine){.chips,#telaCompras .chips{flex-wrap:wrap;overflow:visible}}
