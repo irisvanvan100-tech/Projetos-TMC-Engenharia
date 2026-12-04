@@ -256,7 +256,8 @@ async function gravarMovimentos(itens, botao, rotulo) {
   if (!ent) {
     const tot = {}; itens.forEach(c => tot[c.mat] = (tot[c.mat] || 0) + c.q);
     const neg = Object.entries(tot).filter(([m, q]) => saldoObra(m, obra) - q < 0).map(([m, q]) => `${m} (tem ${num(saldoObra(m, obra))}, saindo ${num(q)})`);
-    if (neg.length && !confirm(`O saldo em ${obra} vai ficar negativo em:\n${neg.join('\n')}\n\nLançar mesmo assim?`)) return;
+    if (neg.length && !perfil.admin) return toast(`Não dá para sair mais do que tem em ${obra}: ${neg.join('; ')}. Confira a quantidade ou lance a entrada que falta.`);
+    if (neg.length && !confirm(`O saldo em ${obra} vai ficar negativo em:\n${neg.join('\n')}\n\nLançar mesmo assim? (só o admin pode)`)) return;
   }
   const bt = $(botao); bt.disabled = true; bt.textContent = 'Salvando…';
   let foto = null;

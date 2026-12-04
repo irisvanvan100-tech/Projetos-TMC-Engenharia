@@ -287,9 +287,9 @@ function numeros() {
   if (D.retrabalhos) { const l = D.retrabalhos.filter(x => mesma(x.obra, o)); r.retrabalhos = { n: l.length, inc: l.filter(x => !x.responsavel || !x.material).length }; }
   if (D.estoque) {
     const ob = obras.find(x => x.nome === o), comp = {}, l = D.estoque.mv.filter(x => mesma(x.obra, o));
-    l.forEach(x => { if (x.tipo === 'E') comp[x.material] = (comp[x.material] || 0) + +x.quantidade; });
+    const sal = {}; l.forEach(x => { const q = +x.quantidade; sal[x.material] = (sal[x.material] || 0) + (x.tipo === 'E' ? q : -q); if (x.tipo === 'E') comp[x.material] = (comp[x.material] || 0) + q; });
     const falta = ob?.blocos ? modeloDaObra(D.estoque.mo, ob).filter(it => Math.ceil(it.quantidade * ob.blocos * (1 + (it.perda ?? D.estoque.perda) / 100) - 1e-9) > (comp[it.material] || 0)).length : null;
-    r.estoque = { comprado: l.filter(x => x.tipo === 'E').reduce((a, x) => a + x.quantidade * (x.preco || 0), 0), falta };
+    r.estoque = { comprado: l.filter(x => x.tipo === 'E').reduce((a, x) => a + x.quantidade * (x.preco || 0), 0), falta, neg: Object.keys(sal).filter(m => sal[m] < -1e-9) };
   }
   if (D.vistoria) { const l = D.vistoria.filter(x => mesma(x.obra, o)); r.vistoria = { n: l.length, nc: l.reduce((a, x) => a + (x.total_nc || 0), 0) }; }
   if (D.entrega) { const l = D.entrega.filter(x => mesma(x.obra, o)); r.entrega = { n: l.length, ult: l[0]?.data_entrega }; }
@@ -370,6 +370,7 @@ function desenhaAtencao(n, ob) {
   const l = [], tag = (c, t) => `<span class="tag ${c}">${t}</span>`;
   if (ob && n.material?.n) l.push([tag('mal', 'A pagar'), `${n.material.n} ${n.material.n === 1 ? 'entrega' : 'entregas'} de material`, reais(n.material.v), 'material.html?aba=chegada']);
   if (ob && D.terc) { const t = D.terc.filter(x => mesma(x.obra, ob.nome)); if (t.length) l.push([tag('mal', 'A pagar'), `${t.length} ${t.length === 1 ? 'serviço' : 'serviços'} de terceirizado concluído${t.length === 1 ? '' : 's'}`, reais(t.reduce((a, x) => a + (+x.valor || 0), 0)), 'folha_ponto.html']); }
+  if (ob && n.estoque?.neg.length) { const g = n.estoque.neg; l.push([tag('mal', 'Estoque'), `Saldo negativo: ${g.slice(0, 2).map(m => bonito(m).toLowerCase()).join(', ')}${g.length > 2 ? ` e mais ${g.length - 2}` : ''}`, `${g.length} ${g.length === 1 ? 'material' : 'materiais'}`, 'estoque.html']); }
   if (ob && n.fisico?.total && !n.fisico.frente) l.push([tag('at', 'Atenção'), 'Pago mais do que o executado', reais(-n.fisico.folga), 'fisico_financeiro.html']);
   (avisosDaObra(ob) || []).slice(0, 3).forEach(a => l.push([tag('at', 'Comprar'), `${a.usa.charAt(0) + a.usa.slice(1).toLowerCase()}: ${a.cats.map(c => bonito(c.cat).toLowerCase()).join(', ')}`, `${a.cats.reduce((x, c) => x + c.n, 0)} itens`, `material.html?obra=${encodeURIComponent(ob.nome)}&aba=compras`]));
   if (ob && n.retrabalhos?.inc) l.push([tag('at', 'Completar'), `${n.retrabalhos.inc} ${n.retrabalhos.inc === 1 ? 'retrabalho sem responsável ou material' : 'retrabalhos sem responsável ou material'}`, '', 'retrabalhos.html']);
