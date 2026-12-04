@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>TMC Engenharia | Sistema</title>
-<link rel="stylesheet" href="estilo.css?v=20261204f">
+<link rel="stylesheet" href="estilo.css?v=20261204g">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a}
 a{color:inherit;text-decoration:none}
@@ -60,10 +60,16 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .obra small em{font-style:normal;font-weight:700}.obra .vf{color:var(--olivaesc)}.obra .vp{color:#9a7442}
 .anel.fin{background:conic-gradient(#c9a16f calc(var(--p)*1%),#e6e0d4 0)}
 .anel.doc{background:conic-gradient(#6a4ce2 calc(var(--p)*1%),#e6e0d4 0)}
-.aneis{display:flex;gap:6px;flex:none}
+.obras .obra{flex-direction:column;align-items:stretch;gap:10px;width:270px;min-width:270px;flex:none;padding:12px 14px}
+.obra .otx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.obra .otx b{font-size:15px;line-height:1.25}
+.obra .otx small{display:block}
+.obra small.docx{max-width:none;margin-top:0}
+.aneis{display:grid;grid-template-columns:repeat(3,1fr);justify-items:center;gap:6px;margin-top:auto;padding-top:10px;border-top:1px solid #eee5d6}
+.anelC.sem{opacity:.55}
 .anelC{display:flex;flex-direction:column;align-items:center;gap:2px}
 .anelC>small{font-size:10.5px;color:var(--suave);line-height:1}
-@media (max-width:520px){.obra{flex-direction:column;align-items:flex-start;gap:8px;min-width:240px;max-width:260px}.obra small.docx{max-width:none}}
+
 .kpi .bar{height:5px;background:var(--olivaclaro);border-radius:4px;margin-top:6px;overflow:hidden}
 .kpi .bar span{display:block;height:100%;background:var(--oliva);transition:width .4s}
 .cont{display:flex;align-items:center;gap:12px;background:var(--olivaclaro);border:1px solid #cfd8c6;border-radius:12px;padding:12px 14px;margin:14px 0 4px}
@@ -156,10 +162,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204f"></script>
-<script src="comum.js?v=20261204f"></script>
-<script src="setores.js?v=20261204f"></script>
-<script src="fisico.js?v=20261204f"></script>
+<script src="config.js?v=20261204g"></script>
+<script src="comum.js?v=20261204g"></script>
+<script src="setores.js?v=20261204g"></script>
+<script src="fisico.js?v=20261204g"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -323,7 +329,8 @@ function desenhaAvisos() {
 function desenha() {
   const n = numeros(), o = obras.find(x => x.nome === obraSel);
   $('obras').innerHTML = obras.map(x => { const p = pode('cronograma') ? andamento(x.nome) : null, f = pode('fisico') ? ffDe(x.nome) : null, dc = pode('documentacao') && D.documentacao ? docsSituacao(D.documentacao.filter(d => d.obra === x.nome)) : null;
-    return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}"><span class="aneis">${p != null ? `<span class="anelC"><span class="anel" style="--p:${p.toFixed(0)}" title="Obra executada: ${pct(p)}%"><span class="num">${p.toFixed(0)}%</span></span><small>Obra</small></span>` : ''}${f?.total ? `<span class="anelC"><span class="anel fin" style="--p:${f.fin.toFixed(0)}" title="Dinheiro pago: ${pct(f.fin)}%"><span class="num">${f.fin.toFixed(0)}%</span></span><small>Pago</small></span>` : ''}${dc ? `<span class="anelC"><span class="anel doc" style="--p:${dc.pct.toFixed(0)}" title="Documentação: ${dc.feitos} de ${dc.total} documentos"><span class="num">${dc.pct.toFixed(0)}%</span></span><small>Docs</small></span>` : ''}</span><span><b>${esc(x.nome)}</b><small>${f?.total ? `Obra <em class="vf">${pct(f.fis)}%</em> • Pago <em class="vp">${pct(f.fin)}%</em>` : x.blocos ? `${x.blocos} blocos • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small>${dc ? `<small class="docx">${dc.atual ? '📄 ' + esc(dc.atual) + (dc.proxima ? ' → ' + esc(dc.proxima) : '') : '📄 Documentação concluída'}</small>` : ''}</span></button>`; }).join('');
+    const aneis = `${p != null ? `<span class="anelC"><span class="anel" style="--p:${p.toFixed(0)}" title="Obra executada: ${pct(p)}%"><span class="num">${p.toFixed(0)}%</span></span><small>Obra</small></span>` : ''}${f?.total ? `<span class="anelC"><span class="anel fin" style="--p:${Math.min(100, f.fin).toFixed(0)}" title="Dinheiro pago: ${pct(f.fin)}%"><span class="num">${f.fin.toFixed(0)}%</span></span><small>Pago</small></span>` : pode('fisico') ? '<span class="anelC sem" title="Contrato ainda não cadastrado no Físico-Financeiro"><span class="anel" style="--p:0"><span class="num">—</span></span><small>Pago</small></span>' : ''}${dc ? `<span class="anelC"><span class="anel doc" style="--p:${dc.pct.toFixed(0)}" title="Documentação: ${dc.feitos} de ${dc.total} documentos"><span class="num">${dc.pct.toFixed(0)}%</span></span><small>Docs</small></span>` : ''}`;
+    return `<button class="obra" type="button" data-obra="${esc(x.nome)}" aria-pressed="${x.nome === obraSel}"><span class="otx"><b>${esc(x.nome)}</b><small>${x.blocos ? `${x.blocos} blocos • ${x.blocos * 4} aptos` : 'sem blocos cadastrados'}</small>${dc ? `<small class="docx">${dc.atual ? '📄 ' + esc(dc.atual) + (dc.proxima ? ' → ' + esc(dc.proxima) : '') : '📄 Documentação concluída'}</small>` : ''}</span>${aneis ? `<span class="aneis">${aneis}</span>` : ''}</button>`; }).join('');
   $('obras').hidden = !obras.length; $('kpis').classList.toggle('semobra', !obras.length);
   const k = [];
   if (pode('cronograma') && o) k.push(n.cronograma === undefined ? kpi('Andamento da obra', '…') : `<div class="kpi"><small>Andamento da obra</small><b class="num">${pct(n.cronograma ?? 0)}%</b><div class="bar"><span style="width:${n.cronograma ?? 0}%;background:var(--exec)"></span></div></div>`);
