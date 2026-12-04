@@ -14,7 +14,7 @@ create table if not exists categorias (nome text primary key);
 create table if not exists lancamentos (
   id bigint generated always as identity primary key,
   data date not null,
-  obra text not null references obras(nome) on update cascade,
+  obra text not null,                         -- nome da obra de Obras › Cadastro (crono_obras)
   fornecedor text not null default '',
   descricao text not null,
   categoria text not null references categorias(nome) on update cascade,
@@ -23,6 +23,8 @@ create table if not exists lancamentos (
   conferido boolean not null default false,
   criado_em timestamptz not null default now()
 );
+-- a obra do lançamento agora vem de Obras › Cadastro (crono_obras), e não mais da lista própria "obras"
+alter table lancamentos drop constraint if exists lancamentos_obra_fkey;
 create table if not exists caixa (
   id int primary key default 1 check (id = 1),
   recebido numeric(12,2) not null default 0
