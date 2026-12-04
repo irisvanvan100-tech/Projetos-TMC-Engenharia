@@ -47,13 +47,13 @@ function planejamento() {
              preco, tam, precoM, fonte: ult[it.material] != null ? 'último pago' : it.preco_ref != null ? 'planilha' : '' };
   });
 }
-const itensSelecionados = plano => plano.filter(x => cp.sel[x.material] != null)
+const itensSelecionados = plano => porOrdemCat(plano).filter(x => cp.sel[x.material] != null)
   .map(x => ({ material: x.material, unidade: x.unidade, quantidade: cp.sel[x.material], preco: x.preco, tam: x.tam, precoM: x.precoM }));
 // texto da metragem de peça com tamanho: "26 × 5,50 m = 143 m • R$ 10,98/m"
 const metragem = x => x.tam ? `${num(x.quantidade)} × ${metros(x.tam)} m = ${num(x.quantidade * x.tam)} m${x.precoM != null ? ` • ${brl(x.precoM)}/m` : ''}` : '';
 const totalItens = itens => itens.reduce((a, x) => a + (x.preco != null ? x.quantidade * x.preco : 0), 0);
 const filtraCat = (l, cat, busca) => l.filter(x => (cat === 'TODAS' || x.cat === cat) && x.material.toLowerCase().includes(busca.toLowerCase()));
-const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...new Set(l.map(x => x.cat))].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...[...new Set(l.map(x => x.cat))].sort(ordemCat)].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
 const SEM_TABELAS = '<div class="card">Não foi possível abrir a lista de compras. Rode o <b>banco_de_dados.sql</b> novo no Supabase.</div>';
 
 // ----- aba 🛒 Compras -----
@@ -65,7 +65,7 @@ function rC() {
   if (!o) return '<div class="card">Cadastre a quantidade de blocos desta obra em <b>Obras › Cadastro</b>.</div>';
   const plano = planejamento(), vale = k => plano.reduce((a, x) => a + (x.preco != null ? x[k] * x.preco : 0), 0);
   const semPreco = plano.filter(x => x.preco == null).length;
-  const lista = filtraCat(plano, cp.cat, cp.busca).filter(x => !cp.soFalta || x.falta > 0);
+  const lista = porOrdemCat(filtraCat(plano, cp.cat, cp.busca).filter(x => !cp.soFalta || x.falta > 0));
   const av = avisosCompra(setoresPct(andamento.filter(s => s.obra === o.nome), o.blocos * 4), plano);
   return (av.length ? `<div class="avisos"><h3>⚠️ Hora de comprar</h3>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</div>` : '') + `<div class="card"><p class="muted" style="margin:0">${o.poste ? `🔌 Obra <b>${textoPoste(o.poste)}</b>: ${o.poste === 'contrario' ? 'poste de 6 m, rack, barra roscada e +1 roldana por bloco incluídos' : 'sem poste, rack e barra roscada'}.<br>` : '⚠️ Posição do poste não informada (Obras › Cadastro › ✏️ Editar): previsto pelo modelo normal.<br>'}${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} = ${o.blocos * 4} apartamentos • previsto = quantidade de 1 bloco × ${o.blocos} + ${num(perdaPadrao)}% de perda (padrão), arredondado para cima.</p></div>
   <div class="resumo"><div>Previsto da obra<b>${brl(vale('prev'))}</b></div><div>Já comprado<b>${brl(vale('comp'))}</b></div><div>Falta comprar<b>${brl(vale('falta'))}</b></div></div>
@@ -169,7 +169,7 @@ async function pdfSemPreco() {
   doc.text(`Obra: ${o.nome} (${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'})   •   Data: ${new Date().toLocaleDateString('pt-BR')}   •   Itens: ${l.length}`, M, 38);
   const porCat = {}; l.forEach(x => (porCat[x.cat] ??= []).push(x));
   const body = []; let n = 0;
-  Object.entries(porCat).forEach(([c, itens]) => {
+  Object.entries(porCat).sort((a, b) => ordemCat(a[0], b[0])).forEach(([c, itens]) => {
     body.push([{ content: `${c} (${itens.length})`, colSpan: 6, styles: { fillColor: [239, 232, 220], fontStyle: 'bold' } }]);
     itens.forEach(x => body.push([++n, x.tam ? `${x.material} (peça de ${metros(x.tam)} m)` : x.material, x.unidade, num(x.quantidade), num(x.prev), x.tam ? 'R$          /m' : '']));
   });

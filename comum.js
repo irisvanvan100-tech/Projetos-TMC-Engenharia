@@ -80,6 +80,14 @@ function faltasDaObra(modelo, obra, materiais, movs, perdaPadrao) {
 const textoAviso = a => { const cap = t => t.charAt(0) + t.slice(1).toLowerCase();
   return `<b>${esc(cap(a.usa))}</b>: falta ${a.cats.map(c => `${esc(c.cat.toLowerCase())} (${c.n})`).join(', ')}<small>${esc(cap(a.gatilho))} em ${Math.round(a.g)}%</small>`; };
 
+// ----- Ordem das categorias de material = ordem em que a obra anda (Estoque, Compras, Modelo e Orçamentos) -----
+const ORDEM_CATS = ['MATERIAL', 'FERRAMENTAS', 'PRÉ-MOLDADOS', 'HIDRÁULICA - ESGOTO', 'HIDRÁULICA - ÁGUA', 'ELÉTRICA', 'MADEIREIRA / FÔRMAS',
+  'COBERTA', 'IMPERMEABILIZANTES', 'ACABAMENTOS', 'ESQUADRIAS', 'LOUÇAS E METAIS', 'OUTROS', 'TINTAS'];
+const posCat = c => { const i = ORDEM_CATS.indexOf(String(c || '').toUpperCase()); return i < 0 ? ORDEM_CATS.length : i; };
+const ordemCat = (a, b) => posCat(a) - posCat(b) || String(a).localeCompare(String(b));     // categoria nova (fora da lista) vai para o fim
+// ordena uma lista de itens pela categoria (mantém a ordem original dentro de cada categoria)
+const porOrdemCat = (l, cat = x => x.cat) => l.map((x, i) => [x, i]).sort((a, b) => ordemCat(cat(a[0]), cat(b[0])) || a[1] - b[1]).map(x => x[0]);
+
 // ----- Documentação da obra (página Documentação e Início): a ordem é a ordem em que os documentos são tirados -----
 const DOCUMENTOS = ['Certidão resumida', 'ITBI', 'Numeração', 'Unificação', 'Escritura', 'Licença ambiental', 'Alvará', 'Quadro de áreas',
   'Manifestos', 'BCI', 'Água e energia', 'Habite-se', 'Certidão de averbação', 'Averbação da construção', 'Engenharia'];

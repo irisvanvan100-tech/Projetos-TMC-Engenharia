@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Orçamentos | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204d">
+<link rel="stylesheet" href="estilo.css?v=20261204e">
 <style>
 :root{--ok:#3f8f4f}
 main{max-width:1280px;margin:0 auto;padding:14px 20px 90px}
@@ -117,8 +117,8 @@ body.view .soEd{display:none!important}
   <div class="ovbody"><div id="ovCaixa" style="overflow:hidden;max-width:794px;margin:0 auto"><div class="scaler" id="ovEsc"><article class="folhaO" id="ovFolha"></article></div></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204d"></script>
-<script src="comum.js?v=20261204d"></script>
+<script src="config.js?v=20261204e"></script>
+<script src="comum.js?v=20261204e"></script>
 <script>
 // ============================================================
 // ORÇAMENTOS: previsão do custo da obra antes de começar.
@@ -240,7 +240,7 @@ function atualiza() {
   if (d.usinada) ef.push(`🚚 laje usinada: −${num(d.ajustes.cimento)} sacos de cimento e +${num(d.ajustes.m3)} m³ de concreto por bloco (${brl(c.v.usinado)})`);
   if ($('efeitos')) { $('efeitos').className = ef.length ? 'dica efeito' : 'dica'; $('efeitos').innerHTML = ef.join('<br>') || 'Escolha as opções acima: o orçamento muda na hora.'; }
   if ($('modResumo')) { const pc = {}; c.mod.forEach(x => pc[x.cat] = (pc[x.cat] || 0) + x.v);
-    $('modResumo').innerHTML = `<table class="tb"><tbody>${Object.entries(pc).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${brl(v)}</td></tr>`).join('')}</tbody></table>${c.semPreco ? `<p class="aviso" style="margin-top:8px">⚠️ ${c.semPreco} itens do modelo ainda sem preço não entram na conta. Preencha em <a href="estoque.html">Estoque › Modelo</a>.</p>` : ''}`; }
+    $('modResumo').innerHTML = `<table class="tb"><tbody>${Object.entries(pc).sort((a, b) => ordemCat(a[0], b[0])).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${brl(v)}</td></tr>`).join('')}</tbody></table>${c.semPreco ? `<p class="aviso" style="margin-top:8px">⚠️ ${c.semPreco} itens do modelo ainda sem preço não entram na conta. Preencha em <a href="estoque.html">Estoque › Modelo</a>.</p>` : ''}`; }
   c.bas.forEach(b => { const t = document.querySelector(`[data-bt="${CSS.escape(b.m)}"]`), e = document.querySelector(`[data-ex="${CSS.escape(b.m)}"]`);
     if (t) t.textContent = b.v ? brl(b.v) : '—'; if (e) e.textContent = b.extra.length ? `${b.extra.join(' • ')} → ${num(b.qb)} por bloco` : ''; });
   c.loc.forEach(x => { const t = document.querySelector(`[data-lt="${CSS.escape(x.m)}"]`); if (t) t.textContent = x.v ? brl(x.v) : '—'; });
@@ -355,7 +355,7 @@ function verPdf() {
     <div class="big"><div><small>Custo previsto</small><b>${brl(c.total)}</b></div><div><small>Por bloco</small><b>${brl(c.total / c.B)}</b></div><div><small>Por apartamento</small><b>${brl(c.porApto)}</b></div><div><small>Venda sugerida (apto, ${num(d.margem)}%)</small><b>${brl(c.venda)}</b></div></div>
     <h4>Resumo por grupo</h4>${tab(['Grupo', 'Valor', '% do total'], CATS.filter(([k]) => c.v[k]).map(([k, t]) => [t, brl(c.v[k]), pct(c.v[k])]), ['TOTAL', brl(c.total), '100%'])}
     ${bas.length ? `<h4>Materiais básicos</h4>${tab(['Material', 'Por bloco', 'Total', 'Preço', 'Valor'], bas.map(b => [esc(b.m) + (b.extra.length ? ` <small>(${b.extra.join(', ')})</small>` : ''), num(b.qb) + ' ' + esc(b.un), num(b.q), brl(b.p), brl(b.v)]))}` : ''}
-    ${c.v.modelo ? `<h4>Material do modelo (${c.mod.length} itens)</h4>${tab(['Categoria', 'Valor'], Object.entries(c.mod.reduce((a, x) => (a[x.cat] = (a[x.cat] || 0) + x.v, a), {})).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), brl(v)]))}${c.semPreco ? `<p style="color:#a0281e">${c.semPreco} itens do modelo ainda sem preço não entram.</p>` : ''}` : ''}
+    ${c.v.modelo ? `<h4>Material do modelo (${c.mod.length} itens)</h4>${tab(['Categoria', 'Valor'], Object.entries(c.mod.reduce((a, x) => (a[x.cat] = (a[x.cat] || 0) + x.v, a), {})).filter(x => x[1]).sort((a, b) => ordemCat(a[0], b[0])).map(([k, v]) => [esc(k), brl(v)]))}${c.semPreco ? `<p style="color:#a0281e">${c.semPreco} itens do modelo ainda sem preço não entram.</p>` : ''}` : ''}
     ${docs.length || d.terreno ? `<h4>Terreno e documentação</h4>${tab(['Item', 'Valor'], [...(+d.terreno ? [['Terreno', brl(d.terreno)]] : []), ...docs.map(k => [esc(k), brl(d.docs[k])])])}` : ''}
     ${loc.length || c.v.cont ? `<h4>Locações e containers</h4>${tab(['Item', 'Qtd.', 'Meses', 'Valor'], [...(c.v.cont ? [['Container', num(d.containers.n), c.M, brl(c.v.cont)]] : []), ...loc.map(x => [esc(x.m), num(x.q), num(x.meses), brl(x.v)])])}` : ''}
     ${(d.ferr || []).some(x => +x.q * +x.p) ? `<h4>Ferramentas</h4>${tab(['Ferramenta', 'Qtd.', 'Valor un.', 'Valor'], d.ferr.filter(x => +x.q * +x.p).map(x => [esc(x.nome), num(x.q), brl(x.p), brl(x.q * x.p)]))}` : ''}
@@ -384,7 +384,7 @@ $('ovBaixar').onclick = async () => {
       doc.autoTable({ ...base, startY: y + 2, head: [head.map((h, i) => i ? { content: h, styles: R } : h)], body, foot: foot ? [foot.map((v, i) => i ? { content: v, styles: R } : v)] : undefined, columnStyles: cs || Object.fromEntries(head.map((_, i) => [i, i ? R : {}])) }); };
     sub('Resumo por grupo', ['Grupo', 'Valor', '% do total'], CATS.filter(([k]) => c.v[k]).map(([k, t]) => [t, brl(c.v[k]), pct(c.v[k])]), ['TOTAL', brl(c.total), '100%']);
     if (bas.length) sub('Materiais básicos', ['Material', 'Por bloco', 'Total', 'Preço', 'Valor'], bas.map(b => [b.m + (b.extra.length ? ` (${b.extra.join(', ')})` : ''), num(b.qb) + ' ' + b.un, num(b.q), brl(b.p), brl(b.v)]));
-    if (c.v.modelo) sub(`Material do modelo (${c.mod.length} itens${c.semPreco ? `; ${c.semPreco} sem preço não entram` : ''})`, ['Categoria', 'Valor'], Object.entries(c.mod.reduce((a, x) => (a[x.cat] = (a[x.cat] || 0) + x.v, a), {})).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, brl(v)]));
+    if (c.v.modelo) sub(`Material do modelo (${c.mod.length} itens${c.semPreco ? `; ${c.semPreco} sem preço não entram` : ''})`, ['Categoria', 'Valor'], Object.entries(c.mod.reduce((a, x) => (a[x.cat] = (a[x.cat] || 0) + x.v, a), {})).filter(x => x[1]).sort((a, b) => ordemCat(a[0], b[0])).map(([k, v]) => [k, brl(v)]));
     if (docs.length || +d.terreno) sub('Terreno e documentação', ['Item', 'Valor'], [...(+d.terreno ? [['Terreno', brl(d.terreno)]] : []), ...docs.map(k => [k, brl(d.docs[k])])]);
     if (loc.length || c.v.cont) sub('Locações e containers', ['Item', 'Qtd.', 'Meses', 'Valor'], [...(c.v.cont ? [['Container', num(d.containers.n), c.M, brl(c.v.cont)]] : []), ...loc.map(x => [x.m, num(x.q), num(x.meses), brl(x.v)])]);
     if ((d.ferr || []).some(x => +x.q * +x.p)) sub('Ferramentas', ['Ferramenta', 'Qtd.', 'Valor un.', 'Valor'], d.ferr.filter(x => +x.q * +x.p).map(x => [x.nome, num(x.q), brl(x.p), brl(x.q * x.p)]));

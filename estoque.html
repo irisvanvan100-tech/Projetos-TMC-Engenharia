@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Estoque | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204d">
+<link rel="stylesheet" href="estilo.css?v=20261204e">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -122,9 +122,9 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204d"></script>
-<script src="comum.js?v=20261204d"></script>
-<script src="estoque_modelo.js?v=20261204d"></script>
+<script src="config.js?v=20261204e"></script>
+<script src="comum.js?v=20261204e"></script>
+<script src="estoque_modelo.js?v=20261204e"></script>
 <script>
 
 let perfil, editor = false, aoVivo = false, materiais = [], movs = [], obras = [], resumo = {}, apelidos = {};
@@ -145,6 +145,7 @@ async function carregar() {
   prepara();
 }
 function prepara() {
+  materiais = porOrdemCat(materiais, m => m.categoria);     // categorias na ordem da obra
   if (st.obraFiltro && !obras.some(o => o.nome === st.obraFiltro)) st.obraFiltro = '';
   if (!st.obraFiltro && obras.length === 1) st.obraFiltro = obras[0].nome;
   calcula();
@@ -349,7 +350,7 @@ async function cadastrarMaterial(nomeSugerido, categoriaSugerida) {
   const r = await janelaMaterial({ nome: nomeSugerido, categoria: categoriaSugerida }); if (!r) return null;
   try {
     materiais.push(ok(await sb.from('materiais').insert(r).select().single()));
-    materiais.sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome));
+    materiais.sort((a, b) => ordemCat(a.categoria, b.categoria) || a.nome.localeCompare(b.nome));
     registrar(`Material cadastrado: ${r.nome} (${r.categoria}, ${r.comprimento ? 'peça de ' + metros(r.comprimento) + ' m' : r.unidade})`);
     return r.nome;
   } catch (e) { toast('Não foi possível cadastrar: ' + msg(e)); return null; }
@@ -464,12 +465,12 @@ function linhasSaldo() {
   return linhas + `<tr class="tot"><td colspan="2"><b>Valor ${filtrado ? 'desta lista' : 'total em estoque'}</b></td><td class="n"><b>${brl(total)}</b></td></tr>`;
 }
 function rS() {
-  const cats = ['TODAS', ...new Set(materiais.map(m => m.categoria))];
+  const cats = ['TODAS', ...[...new Set(materiais.map(m => m.categoria))].sort(ordemCat)];
   const comSaldo = materiais.filter(m => (resumo[m.nome]?.saldo ?? 0) > 0).length, neg = materiais.filter(m => (resumo[m.nome]?.saldo ?? 0) < 0).length;
   const gasto = Object.values(resumo).reduce((a, r) => a + r.valor, 0), valorEst = Object.values(resumo).reduce((a, r) => a + r.emEstoque, 0);
   const semPreco = materiais.filter(m => (resumo[m.nome]?.saldo ?? 0) > 0 && medio(m.nome) == null).length;
   const porCat = {}; materiais.forEach(m => { const v = resumo[m.nome]?.emEstoque || 0; if (v) porCat[m.categoria] = (porCat[m.categoria] || 0) + v; });
-  const cats3 = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+  const cats3 = Object.entries(porCat).sort((a, b) => ordemCat(a[0], b[0]));
   return formLanc() + `<div class="valor"><span>Valor do estoque${st.obraFiltro ? ' • ' + esc(st.obraFiltro) : ' • todas as obras'}</span><b>${brl(valorEst)}</b>
     ${semPreco ? `<small>⚠️ ${semPreco} ${semPreco === 1 ? 'material com saldo não tem' : 'materiais com saldo não têm'} preço de compra e ${semPreco === 1 ? 'não entra' : 'não entram'} no valor.</small>` : ''}
     ${cats3.length > 1 ? `<details><summary>Por categoria</summary><table>${cats3.map(([c, v]) => `<tr><td>${esc(c)}</td><td class="n">${brl(v)}</td><td class="n muted">${(v / valorEst * 100).toFixed(0)}%</td></tr>`).join('')}</table></details>` : ''}</div>

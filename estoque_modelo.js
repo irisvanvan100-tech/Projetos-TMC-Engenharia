@@ -17,7 +17,7 @@ async function carregarModelo() {
   } catch (e) { modelo = null; }   // banco ainda sem as tabelas novas
 }
 const filtraCat = (l, cat, busca) => l.filter(x => (cat === 'TODAS' || x.cat === cat) && x.material.toLowerCase().includes(busca.toLowerCase()));
-const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...new Set(l.map(x => x.cat))].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...[...new Set(l.map(x => x.cat))].sort(ordemCat)].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
 const SEM_TABELAS = '<div class="card">Rode o <b>banco_de_dados.sql</b> novo no Supabase para usar o modelo de 1 bloco.</div>';
 
 // ----- aba 📐 Modelo de 1 bloco -----
@@ -26,7 +26,7 @@ function rP() {
   const cat = {}; materiais.forEach(m => cat[m.nome] = m.categoria);
   const itens = modelo.map(x => ({ ...x, cat: cat[x.material] || 'OUTROS' }));
   const semPreco = itens.filter(x => x.preco_ref == null).length;
-  const lista = filtraCat(itens, cp.catMod, cp.buscaMod).filter(x => !cp.semPreco || x.preco_ref == null);
+  const lista = porOrdemCat(filtraCat(itens, cp.catMod, cp.buscaMod).filter(x => !cp.semPreco || x.preco_ref == null));
   const fora = materiais.filter(m => !modelo.some(x => x.material === m.nome));
   const dis = editor ? '' : 'disabled';
   return `<div class="card"><b>Modelo de 1 bloco (4 apartamentos)</b>
