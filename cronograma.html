@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Cronograma | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204p">
+<link rel="stylesheet" href="estilo.css?v=20261204q">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -57,7 +57,7 @@ td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
 body.view .lt button:not(.on){display:none}
 body.busy{cursor:progress}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204p">
+<link rel="stylesheet" href="tema.css?v=20261204q">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -78,10 +78,10 @@ body.busy{cursor:progress}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204p"></script>
-<script src="comum.js?v=20261204p"></script>
-<script src="setores.js?v=20261204p"></script>
-<script src="fisico.js?v=20261204p"></script>
+<script src="config.js?v=20261204q"></script>
+<script src="comum.js?v=20261204q"></script>
+<script src="setores.js?v=20261204q"></script>
+<script src="fisico.js?v=20261204q"></script>
 <script>
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
@@ -222,7 +222,7 @@ function rO() {
     : '<p class="muted" style="margin:2px 0 6px">Nenhum container na tabela de Locações (cadastre lá, em Preços).</p>'}`}
   <button class="btn" id="btnAddObra">${e ? 'Salvar alterações' : 'Cadastrar obra'}</button>${e ? '<button class="btn" id="btnCancelaObra" type="button" style="background:#fff;color:var(--oliva);border:1px solid var(--oliva)">Cancelar</button>' : ''}
 </div>
-  <div class="card"><b>Obras</b><table>${obras.map((o, i) => `<tr><td>${esc(o.nome)}<div class="muted">${o.blocos} blocos • ${o.blocos * 4} aptos • ${pO(mapa(o.nome), todasCols(o), o.nome).toFixed(1)}%</div><div class="muted">${o.finalizada_em ? '🏁 entregue em ' + fmtData(String(o.finalizada_em).slice(0, 10)) + ' • ' : ''}${o.endereco ? '📍 ' + esc(o.endereco) + ' • ' : ''}${o.lotes ? `📐 ${o.lotes} ${o.lotes === 1 ? 'lote' : 'lotes'}${o.lote_m2 ? ' de ' + num(o.lote_m2) + ' m²' : ''} • ` : ''}${o.poste ? '🔌 ' + textoPoste(o.poste) : '⚠️ poste não informado'}</div></td><td class="editor" style="text-align:right;white-space:nowrap"><button class="pq" data-edobra="${i}">✏️ Editar</button> <button class="pq" data-delobra="${i}" aria-label="Excluir obra">🗑</button></td></tr>`).join('') || '<tr><td class="muted">Nenhuma obra.</td></tr>'}</table></div>`;
+  <div class="card"><b>Obras</b><table>${obras.map((o, i) => `<tr><td>${esc(o.nome)}<div class="muted">${o.blocos} ${o.blocos === 1 ? "bloco" : "blocos"} • ${o.blocos * 4} aptos • ${pO(mapa(o.nome), todasCols(o), o.nome).toFixed(1)}%</div><div class="muted">${o.finalizada_em ? '🏁 entregue em ' + fmtData(String(o.finalizada_em).slice(0, 10)) + ' • ' : ''}${o.endereco ? '📍 ' + esc(o.endereco) + ' • ' : ''}${o.lotes ? `📐 ${o.lotes} ${o.lotes === 1 ? 'lote' : 'lotes'}${o.lote_m2 ? ' de ' + num(o.lote_m2) + ' m²' : ''} • ` : ''}${o.poste ? '🔌 ' + textoPoste(o.poste) : '⚠️ poste não informado'}</div></td><td class="editor" style="text-align:right;white-space:nowrap"><button class="pq" data-edobra="${i}">✏️ Editar</button> <button class="pq" data-delobra="${i}" aria-label="Excluir obra">🗑</button></td></tr>`).join('') || '<tr><td class="muted">Nenhuma obra.</td></tr>'}</table></div>`;
 }
 // ===== HISTÓRICO DA OBRA: tudo o que foi registrado sobre a obra (de todas as páginas que a pessoa pode ver), por dia =====
 const MODS_H = { cronograma: 'Cronograma', material: 'Compras', estoque: 'Estoque', documentacao: 'Documentação', folha: 'Folha e terceirizados',
