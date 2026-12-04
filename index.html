@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>TMC Engenharia | Sistema</title>
-<link rel="stylesheet" href="estilo.css?v=20261203m">
+<link rel="stylesheet" href="estilo.css?v=20261204a">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a}
 a{color:inherit;text-decoration:none}
@@ -151,10 +151,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261203m"></script>
-<script src="comum.js?v=20261203m"></script>
-<script src="setores.js?v=20261203m"></script>
-<script src="fisico.js?v=20261203m"></script>
+<script src="config.js?v=20261204a"></script>
+<script src="comum.js?v=20261204a"></script>
+<script src="setores.js?v=20261204a"></script>
+<script src="fisico.js?v=20261204a"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -213,11 +213,11 @@ const LEITURAS = {
   async fisico() {
     const [ct, md] = await Promise.all([todos(() => sb.from('ff_contratos').select('obra,valor_unidade,pesos')), todos(() => sb.from('ff_medicoes').select('obra,etapa,valor'))]);
     const r = { ct, md };
-    if (!pode('cronograma')) [r.st, r.ps] = await Promise.all([todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')), todos(() => sb.from('crono_pesos').select('*'))]);
+    if (!pode('cronograma')) [r.st, r.ps] = await Promise.all([todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')), todos(() => sb.from('crono_pesos_obra').select('obra,setor,peso'))]);
     return r;
   },
   async cronograma() {
-    const [st, ps] = await Promise.all([todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')), todos(() => sb.from('crono_pesos').select('*'))]);
+    const [st, ps] = await Promise.all([todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')), todos(() => sb.from('crono_pesos_obra').select('obra,setor,peso'))]);
     return { st, ps };
   },
   material: () => todos(() => sb.from('material_entregas').select('obra,quantidade,preco').is('pago_em', null)),
@@ -251,7 +251,7 @@ const VAL = { A: 25, B: 50, C: 75, D: 100 };
 function andamento(nome) {
   const c = D.cronograma, o = obras.find(x => x.nome === nome); if (!c || !o || !o.blocos) return null;
   const m = {}; c.st.filter(s => s.obra === nome).forEach(s => m[s.setor + '|' + s.item + '|' + s.apto] = VAL[s.nivel] || 0);
-  let pesos = SETORES.map((_, i) => +(c.ps.find(p => p.setor === i)?.peso || 0)); if (!pesos.some(Boolean)) pesos = SETORES.map(() => 1);
+  const pesos = pesosSetores(c.ps, nome);                     // pesos do contrato da obra (os mesmos do Físico-Financeiro)
   const aptos = o.blocos * 4, tot = pesos.reduce((a, b) => a + b, 0);
   return SETORES.reduce((a, s, si) => a + pesos[si] * s.itens.reduce((b, _, ii) => { let x = 0; for (let ap = 0; ap < aptos; ap++) x += m[si + '|' + ii + '|' + ap] || 0; return b + x / aptos; }, 0) / s.itens.length, 0) / tot;
 }
@@ -340,9 +340,9 @@ const APTS = ['101', '102', '201', '202'];
 const nomeCurto = s => { const t = { 'ACABAMENTOS DE ESTRUTURAS E ALVENARIAS': 'Reboco e gesso', 'ÁREAS EXTERNAS - PRÉDIO': 'Áreas externas' }[s] || s.replace('ESTRUTURA E ALVENARIA - ', 'ESTRUTURA ');
   return t.charAt(0) + t.slice(1).toLowerCase(); };
 // % de cada apartamento (mesma conta do andamento da obra, com os pesos dos setores)
-function aptosPct(linhas, aptos, ps) {
+function aptosPct(linhas, aptos, ps, obra) {
   const m = {}; linhas.forEach(r => m[r.setor + '|' + r.item + '|' + r.apto] = VAL[r.nivel] || 0);
-  const pw = pesosSetores(ps), tot = pw.reduce((a, b) => a + b, 0);
+  const pw = pesosSetores(ps, obra), tot = pw.reduce((a, b) => a + b, 0);
   return Array.from({ length: aptos }, (_, ap) => SETORES.reduce((a, s, si) => a + pw[si] * s.itens.reduce((b, _, ii) => b + (m[si + '|' + ii + '|' + ap] || 0), 0) / s.itens.length, 0) / tot);
 }
 // um tom de verde, do mais claro (pouco feito) ao mais escuro (pronto)
@@ -362,7 +362,7 @@ function desenhaGraficos(n, ob) {
     if (n.fisico?.total) cards.push(`<section class="pc g"><h2>Executado × Pago por etapa</h2><p class="sub2">Físico-Financeiro: quanto cada etapa do contrato andou e quanto dela já foi pago</p>
       <div class="leg"><span><i style="background:var(--exec)"></i>Executado</span><span><i style="background:var(--pago)"></i>Pago</span></div>
       <div class="hb2">${n.fisico.etapas.map(e => `<span class="n" title="${esc(e.nome)}">${esc(e.nome.replace('Estrutura e alvenaria - ', 'Estrutura '))}</span><span class="t" title="${esc(e.nome)}: executado ${pct(e.fis)}% • pago ${pct(e.fin)}%"><div><span style="width:${Math.min(100, e.fis)}%;background:var(--exec)"></span></div><div><span style="width:${Math.min(100, e.fin)}%;background:var(--pago)"></span></div></span><span class="v num">${Math.round(e.fis)}% exec.<br>${Math.round(e.fin)}% pago</span>`).join('')}</div></section>`);
-    const ap = aptosPct(linhas, aptos, c.ps);
+    const ap = aptosPct(linhas, aptos, c.ps, ob.nome);
     cards.push(`<section class="pc p"><h2>Andamento por bloco</h2><p class="sub2">Cada quadrinho é um apartamento (101, 102, 201, 202)</p><div class="blocos">${Array.from({ length: ob.blocos }, (_, b) => { const l = ap.slice(b * 4, b * 4 + 4);
       return `<div><small>Bloco ${b + 1}</small><b class="num">${Math.round(l.reduce((a, v) => a + v, 0) / 4)}%</b><span class="mini">${l.map((v, i) => `<i style="background:${tom(v)}" title="Bloco ${b + 1} • Apto ${APTS[i]}: ${pct(v)}%"></i>`).join('')}</span></div>`; }).join('')}</div>
       <div class="escala">0%${RAMPA.map(r => `<i style="background:${r}"></i>`).join('')}100%</div></section>`);

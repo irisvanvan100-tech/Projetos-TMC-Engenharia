@@ -451,6 +451,53 @@ create table if not exists ff_medicoes (
   usuario text,
   criado_em timestamptz not null default now()
 );
+
+-- Pesos do Cronograma = pesos do contrato da obra (Físico-Financeiro). O banco recalcula sozinho a cada mudança no contrato.
+-- As 11 etapas do contrato viram os 13 setores do Cronograma; etapa com 2 setores divide o peso pela quantidade de itens de cada setor.
+-- Obra sem contrato: pesos padrão do contrato (3/10/15/15/10/5/15/15/5/5/2). (A tabela antiga crono_pesos não é mais usada.)
+create table if not exists crono_pesos_obra (
+  obra text not null references crono_obras(nome) on update cascade on delete cascade,
+  setor int not null,
+  peso numeric(8,4) not null default 0,
+  primary key (obra, setor)
+);
+create or replace function sincronizar_pesos_obra(p_obra text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  mapa   constant jsonb := '[[0],[1],[2],[3],[5],[6],[9,10],[4,8],[11],[7],[12]]';   -- etapa do contrato -> setores (ordem do fisico.js)
+  itens  constant jsonb := '[6,11,8,4,5,4,7,9,6,7,2,2,4]';                          -- itens de cada setor (ordem do setores.js)
+  padrao constant jsonb := '[3,10,15,15,10,5,15,15,5,5,2]';
+  pes jsonb; i int; s jsonb; tot numeric;
+begin
+  delete from crono_pesos_obra where obra = p_obra;
+  if not exists (select 1 from crono_obras where nome = p_obra) then return; end if;
+  select pesos into pes from ff_contratos where obra = p_obra;
+  if pes is null or jsonb_typeof(pes) <> 'array' or jsonb_array_length(pes) <> 11 then pes := padrao; end if;
+  for i in 0..10 loop
+    select sum((itens ->> (x::int))::numeric) into tot from jsonb_array_elements_text(mapa -> i) x;
+    for s in select * from jsonb_array_elements(mapa -> i) loop
+      insert into crono_pesos_obra (obra, setor, peso)
+      values (p_obra, (s::text)::int, coalesce((pes ->> i)::numeric, 0) * (itens ->> ((s::text)::int))::numeric / tot)
+      on conflict (obra, setor) do update set peso = crono_pesos_obra.peso + excluded.peso;
+    end loop;
+  end loop;
+end $$;
+create or replace function contrato_pesos_no_cronograma() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform sincronizar_pesos_obra(case when tg_op = 'DELETE' then old.obra else new.obra end);
+  return null;
+end $$;
+drop trigger if exists contrato_pesos_no_cronograma on ff_contratos;
+create trigger contrato_pesos_no_cronograma after insert or update of pesos or delete on ff_contratos
+  for each row execute function contrato_pesos_no_cronograma();
+create or replace function obra_nova_pesos() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin perform sincronizar_pesos_obra(new.nome); return null; end $$;
+drop trigger if exists obra_nova_pesos on crono_obras;
+create trigger obra_nova_pesos after insert on crono_obras for each row execute function obra_nova_pesos();
+-- obras que já existem: calcula agora
+select sincronizar_pesos_obra(nome) from crono_obras;
 create index if not exists ff_medicoes_obra_idx on ff_medicoes (obra, data);
 
 -- ----------------------------------------------------------------------------
@@ -561,7 +608,7 @@ do $$ declare
     "quinzenas": "folha", "funcionarios_quinzena": "folha", "pontos": "folha", "funcionarios": "folha",
     "terceirizados": "folha", "terceiro_servicos": "folha", "terceiro_pendencias": "folha",
     "obras": "prestacao", "categorias": "prestacao", "lancamentos": "prestacao", "caixa": "prestacao", "comprovantes": "prestacao",
-    "crono_obras": "cronograma", "crono_status": "cronograma", "crono_pesos": "cronograma",
+    "crono_obras": "cronograma", "crono_status": "cronograma", "crono_pesos": "cronograma", "crono_pesos_obra": "cronograma",
     "materiais": "estoque", "movimentos": "estoque", "material_apelidos": "estoque",
     "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "material",
     "material_precos": "material", "material_entregas": "material",
@@ -611,6 +658,7 @@ create policy "estoque ve obras" on crono_obras for select to authenticated usin
 create policy "fisico ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('fisico')));      -- físico-financeiro usa o andamento
 create policy "fisico ve andamento" on crono_status for select to authenticated using ((select pode_ver_modulo('fisico')));
 create policy "fisico ve pesos" on crono_pesos for select to authenticated using ((select pode_ver_modulo('fisico')));
+create policy "fisico ve pesos da obra" on crono_pesos_obra for select to authenticated using ((select pode_ver_modulo('fisico')));
 -- página Compras (coluna "material" do perfil): lista de compras usa o modelo, os materiais e as entradas do Estoque
 create policy "compras ve modelo" on modelo_bloco for select to authenticated using ((select pode_ver_modulo('material')));
 create policy "compras ve parametros" on parametros for select to authenticated using ((select pode_ver_modulo('material')));
