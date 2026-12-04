@@ -137,7 +137,13 @@ function docsSituacao(linhas) {
 
 // ----- Supabase -----
 const ok = r => { if (r.error) throw r.error; return r.data; };
-const msg = e => (e && e.message) || 'Erro inesperado.';
+// Erros do navegador/banco (em inglês) viram frases simples
+const ERROS = [[/failed to fetch|networkerror|load failed|network request failed|fetch failed/i, 'sem internet agora. Nada foi perdido: tente de novo quando a conexão voltar.'],
+  [/jwt expired|invalid jwt|refresh token/i, 'sua sessão expirou. Saia e entre de novo.'],
+  [/row-level security|permission denied/i, 'seu usuário não tem permissão para isso.'],
+  [/duplicate key|already exists/i, 'esse registro já existe.'],
+  [/foreign key/i, 'esse item está ligado a outro cadastro do sistema.']];
+const msg = e => { const t = (e && (e.message || (typeof e === 'string' ? e : ''))) || 'erro inesperado.'; return (ERROS.find(([r]) => r.test(t)) || [, t])[1]; };
 // Busca todas as linhas. O Supabase devolve no máximo 1000 por vez: se a 1ª página vier cheia,
 // as próximas são buscadas 4 de cada vez, ao mesmo tempo (em vez de uma depois da outra).
 async function todos(consulta) {

@@ -178,7 +178,7 @@ async function pdfSemPreco() {
     columnStyles: { 0: { cellWidth: 9 }, 2: { cellWidth: 14 }, 3: { halign: 'right', cellWidth: 20 }, 4: { halign: 'right', cellWidth: 26 }, 5: { cellWidth: 34 } } });
   const pags = doc.getNumberOfPages();
   for (let i = 1; i <= pags; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • Materiais sem preço • ' + o.nome, M, 290); doc.text(`Página ${i} de ${pags}`, 196, 290, { align: 'right' }); }
-  doc.save(nomeArquivo('materiais_sem_preco', o.nome, new Date().toISOString().slice(0, 10)));
+  doc.save(nomeArquivo('materiais_sem_preco', o.nome, hojeISO()));
 }
 async function guardarLista() {
   const d = cp.prev, nome = $('cNome').value.trim();

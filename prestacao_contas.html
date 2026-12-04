@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prestação de Contas | Obras</title>
-<link rel="stylesheet" href="estilo.css?v=20261204u">
+<link rel="stylesheet" href="estilo.css?v=20261204v">
 <style>
 :root{--bg:#F3EFE6;--card:#fff9f0;--sand:#E3C4A8;--olive:#7A8B6F;--ink:#2e342a;--mute:#6b7163;--line:#e2d8c6;--bad:#b4533c}
 *{box-sizing:border-box}
@@ -59,7 +59,7 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 .pfoto{height:504px;display:flex;flex-direction:column}.pfoto div{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .pfoto img{max-width:100%;max-height:100%}.pfoto b,.pfoto span{font-size:11.5px}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204u">
+<link rel="stylesheet" href="tema.css?v=20261204v">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -130,15 +130,15 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 <input type="file" id="inCamR" accept="image/*" capture="environment" class="hide">
 <input type="file" id="inGalR" accept="image/*" multiple class="hide">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204u"></script>
-<script src="comum.js?v=20261204u"></script>
+<script src="config.js?v=20261204v"></script>
+<script src="comum.js?v=20261204v"></script>
 <script>
 const BUCKET = "comprovantes";
 let leitor = false, rows = [], obras = [], cad = [], cats = [], recebido = 0, fotos = [], urls = {}, pend = [], alvo = null, fotoAberta = null;
 const st = t => { $("st").textContent = t || ""; };
 
 const opts = (a, all) => (all ? '<option value="">Todas as obras</option>' : "") + a.map(x => `<option>${esc(x)}</option>`).join("");
-const fail = e => { $("err").textContent = e ? "Erro: " + (e.message || e) : ""; };
+const fail = e => { $("err").textContent = e ? "Erro: " + msg(e) : ""; };
 
 async function load() {
   const [o, c, l, k, fo] = await Promise.all([
@@ -270,7 +270,7 @@ async function salvarCaixa(n) {
 $("bRec").onclick = async () => {
   const v = await campoNaPagina($("bRec").closest(".card")?.parentElement || $("bRec"), { rotulo: "Dinheiro recebido / adiantamentos (R$)", valor: recebido, tipo: "number" }); if (v === null) return;
   const n = parseFloat(String(v).replace(",", ".")); if (isNaN(n)) return toast("Digite só o valor, por exemplo 1500,00.");
-  try { await salvarCaixa(n); } catch (x) { toast("Não consegui salvar o valor recebido: " + (x.message || x)); }
+  try { await salvarCaixa(n); } catch (x) { toast("Não consegui salvar o valor recebido: " + msg(x)); }
   load();
 };
 
@@ -345,7 +345,7 @@ $("pBaixar").onclick = async () => {
       doc.setFont("helvetica", "normal"); doc.text(`${dbr(r.data)} | ${r.obra} | ${r.categoria} | ${money(r.valor)}`, M, top + mh + 14);
     }
     doc.save(`prestacao-de-contas-${(ob || "todas").replace(/\s+/g, "-")}.pdf`);
-  } catch (x) { toast("Não consegui gerar o PDF: " + (x.message || x)); }
+  } catch (x) { toast("Não consegui gerar o PDF: " + msg(x)); }
   $("pBaixar").disabled = false; $("pBaixar").textContent = "⬇ Baixar PDF";
 };
 
@@ -373,7 +373,7 @@ $("bZerar").onclick = async () => {
   const conta = async t => ok(await sb.from(t).select("*", {count:"exact", head:true})).count || 0;
   const etapa = async (txt, fn) => { const li = zLinha("⏳ " + txt);
     try { const r = await fn(); li.textContent = "✅ " + txt + (r ? ": " + r : ""); li.style.color = "var(--olive)"; return true; }
-    catch (x) { li.textContent = "❌ " + txt + ": " + (x.message || x); li.style.color = "var(--bad)"; return false; } };
+    catch (x) { li.textContent = "❌ " + txt + ": " + msg(x); li.style.color = "var(--bad)"; return false; } };
   const nL = rows.length;
   await etapa("Apagar fotos", async () => { const arqs = await todosArquivos();
     for (let i = 0; i < arqs.length; i += 100) ok(await sb.storage.from(BUCKET).remove(arqs.slice(i, i + 100)));
@@ -383,7 +383,7 @@ $("bZerar").onclick = async () => {
   // Confere no banco: sem permissão, o banco não apaga e não avisa
   let sobra = null;
   try { sobra = { l: await conta("lancamentos"), f: (await todosArquivos()).length, c: ok(await sb.from("caixa").select("recebido").eq("id", 1)).data.reduce((a, r) => a + (+r.recebido || 0), 0) }; }
-  catch (x) { zLinha("❌ Não consegui conferir no banco: " + (x.message || x), "bad"); }
+  catch (x) { zLinha("❌ Não consegui conferir no banco: " + msg(x), "bad"); }
   await load();
   if (sobra && !sobra.l && !sobra.f && !sobra.c) {
     $("zTit").textContent = "✅ Apagado com sucesso";
@@ -395,7 +395,7 @@ $("bZerar").onclick = async () => {
   $("zOk").disabled = false; $("bZerar").disabled = false;
 };
 
-$("fd").value = new Date().toISOString().slice(0, 10);
+$("fd").value = hojeISO();   // data de hoje no horário do Brasil (depois das 21h não vira o dia seguinte)
 iniciar().catch(e => { $("app").classList.remove("hide"); fail(e); });
 </script>
 </body>
