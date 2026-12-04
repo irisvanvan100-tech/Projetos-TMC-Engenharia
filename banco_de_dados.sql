@@ -716,6 +716,7 @@ drop policy if exists "compras ve andamento" on crono_status;
 create policy "compras ve andamento" on crono_status for select to authenticated using ((select pode_ver_modulo('material')));   -- avisos de compra
 create policy "compras lanca entradas" on movimentos for insert to authenticated with check (tipo = 'E' and (select pode_editar_modulo('material')));
 create policy "material ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('material')));    -- obra da entrega de material
+create policy "prestacao ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('prestacao')));  -- obra do lançamento da Prestação de contas
 create policy "entrega ve vistorias" on vistorias for select to authenticated using ((select pode_ver_modulo('entrega')));    -- nome do cliente, data e PDF
 
 -- Histórico: cada um vê o histórico dos módulos que acessa; registra quem edita
