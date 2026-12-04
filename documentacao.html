@@ -82,7 +82,7 @@ body.view .bt{display:none}
 // Ao dar OK, o alerta mostra o que foi liberado. O Início mostra o atual e o próximo de cada obra.
 let perfil, editor = false, obras = [], linhas = [];
 const mem = memoria('tmc_doc_');
-const st = { obra: new URLSearchParams(location.search).get('obra') || mem.ler('obra'), aberto: null, obs: null, prev: null };   // prev: documento com o campo de previsão aberto   // obs: documento com o campo de observação aberto   // aberto: documento com os botões à mostra (além do atual)
+const st = { obra: new URLSearchParams(location.search).get('obra') || mem.ler('obra'), aberto: null, obs: null, prev: null, forca: null };   // prev: documento com o campo de previsão aberto   // obs: documento com o campo de observação aberto   // aberto: documento com os botões à mostra (além do atual)
 const registrar = texto => sb.from('historico').insert({ modulo: 'documentacao', usuario: perfil.nome, texto }).then(() => {}, () => {});
 const ROTULO = { andamento: '🟠 Em andamento', ok: '✅ OK', na: '➖ Não se aplica' };
 
@@ -133,11 +133,12 @@ async function salvar(doc, status, obs, previsao) {
   if (l) Object.assign(l, r); else linhas.push(r);
 }
 
-function alerta(doc, s, antes) {
+// Sem janelas de confirmação: a mudança é feita na hora e o aviso traz "↩ Desfazer"
+function alerta(doc, s, antes, status) {
   const novos = s.liberados.filter(d => !antes.includes(d));
-  $('alerta').innerHTML = `<h3>✅ OK: ${esc(doc)}</h3>${s.atual ? `${novos.length ? `<p>🔓 <b>Liberado agora, já pode pedir:</b></p><p style="font-size:19px"><b>${novos.map(esc).join('<br>')}</b></p>` : ''}
+  $('alerta').innerHTML = (!status ? `<h3>↩ ${esc(doc)} voltou para pendente</h3>` : `<h3>${status === 'na' ? '➖ Não se aplica' : '✅ OK'}: ${esc(doc)}</h3>`) + `${!status ? '' : s.atual ? `${novos.length ? `<p>🔓 <b>Liberado agora, já pode pedir:</b></p><p style="font-size:19px"><b>${novos.map(esc).join('<br>')}</b></p>` : ''}
     ${s.andamento.length ? `<p>🟠 Em andamento: ${s.andamento.map(esc).join(', ')}</p>` : ''}${!novos.length && s.liberados.length ? `<p>🟢 Pode pedir: ${s.liberados.map(esc).join(', ')}</p>` : ''}` : '<p>🎉 Era o último: toda a documentação desta obra está concluída.</p>'}
-    <button type="button" class="btn" id="fechaAlerta">Entendi</button>`;
+    <div style="display:flex;gap:8px"><button type="button" class="btn" id="fechaAlerta" style="flex:1">Entendi</button><button type="button" class="btn" id="desfazer" style="flex:1;background:#fff;color:var(--oliva);border:1px solid var(--oliva)">↩ Desfazer</button></div>`;
   $('alerta').hidden = false; $('fechaAlerta').focus();
 }
 
@@ -147,7 +148,17 @@ $('docs').addEventListener('keydown', e => {           // Enter salva, Esc cance
   if (e.key === 'Escape') { st.obs = st.prev = null; render(); }
 });
 $('obra').onchange = e => { st.obra = e.target.value; st.obs = st.prev = null; mem.gravar('obra', st.obra); render(); };
-document.addEventListener('click', e => { if (e.target.id === 'fechaAlerta') $('alerta').hidden = true; });
+let ultimo = null;   // { obra, doc, antes } da última mudança, para o ↩ Desfazer
+document.addEventListener('click', async e => {
+  if (e.target.id === 'fechaAlerta') $('alerta').hidden = true;
+  if (e.target.id !== 'desfazer' || !ultimo) return;
+  const { obra, doc, antes } = ultimo; ultimo = null; $('alerta').hidden = true;
+  try {
+    st.obra = obra; await salvar(doc, antes?.status ?? null, antes?.status ? antes.obs : undefined, antes?.previsao ?? null);
+    if (!antes?.status && antes?.obs) await salvar(doc, null, antes.obs);
+    registrar(`${obra} › ${doc}: desfeito (voltou para ${antes?.status ? ROTULO[antes.status].replace(/^\S+ /, '') : 'pendente'})`); render(); toast(`${doc}: desfeito.`);
+  } catch (err) { toast('Não foi possível desfazer: ' + msg(err)); }
+});
 $('docs').addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (e.target.closest('.obsEd') && !b) return;               // digitando a observação
@@ -171,14 +182,14 @@ $('docs').addEventListener('click', async e => {
     const [i, status] = b.dataset.st.split('|'), doc = DOCUMENTOS[+i];
     const s0 = docsSituacao(daObra()), dep = ['ok', 'andamento'].includes(status) ? s0.falta(doc) : [];
     if (dep.length && !perfil.admin) return toast(`Não dá ainda: “${doc}” depende de ${dep.join(', ')}.`);
-    if (dep.length && !confirm(`“${doc}” depende de ${dep.join(', ')}, que ainda não ${dep.length === 1 ? 'está concluído' : 'estão concluídos'}.\n\nMarcar mesmo assim? (só o admin pode)`)) return;
+    if (dep.length && st.forca !== b.dataset.st) { st.forca = b.dataset.st; return toast(`Falta concluir ${dep.join(', ')}. Toque de novo no botão para marcar mesmo assim (admin).`); }
+    st.forca = null;
     if (status === 'andamento') { st.prev = +i; st.obs = null; render(); return $('prevIn').focus(); }   // pede a previsão antes de salvar
-    if (status === 'ok' && !confirm(`Dar OK em “${doc}” na obra ${st.obra}?`)) return;
-    if (!status && !confirm(`Voltar “${doc}” para pendente?`)) return;
+    const antes = daObra().find(x => x.doc === doc); ultimo = { obra: st.obra, doc, antes: antes && { ...antes } };
     await salvar(doc, status || null);
     registrar(`${st.obra} › ${doc}: ${status ? ROTULO[status].replace(/^\S+ /, '') : 'voltou para pendente'}`);
     st.aberto = null; render();
-    if (status === 'ok' || status === 'na') alerta(doc + (status === 'na' ? ' (não se aplica)' : ''), docsSituacao(daObra()), s0.liberados);
+    alerta(doc, docsSituacao(daObra()), s0.liberados, status);
   } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
 });
 
