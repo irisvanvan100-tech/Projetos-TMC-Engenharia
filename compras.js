@@ -3,7 +3,7 @@
 // Carrega ANTES do script do material.html; usa de lá (só na hora de rodar): st.obra, obras, editor, perfil
 // O modelo de 1 bloco e os movimentos são do Estoque; aqui só são lidos.
 // ============================================================
-let modelo, materiais = [], movs = [], perdaPadrao = 5, listas = [], andamento = [];      // modelo: undefined = carregando, null = sem acesso
+let modelo, materiais = [], movs = [], perdaPadrao = 5, listas = [], andamento = [], fora = [];   // fora: comprado fora do sistema (não entra no estoque)      // modelo: undefined = carregando, null = sem acesso
 const memC = memoria('tmc_compras_');
 const cp = { sel: {}, listaId: null, nome: '', comPrecos: memC.ler('comPrecos', '1') === '1', cat: 'TODAS', busca: '', soFalta: false, prev: null, obra: '' };
 const registrarC = texto => sb.from('historico').insert({ modulo: 'material', usuario: perfil.nome, texto }).then(() => {}, () => {});
@@ -19,6 +19,7 @@ async function carregarCompras() {
       sb.from('parametros').select('valor').eq('chave', 'perda_padrao').maybeSingle().then(ok)
     ]);
     andamento = await todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')).catch(() => []);   // para os avisos de compra
+    fora = await todos(() => sb.from('compras_fora').select('*')).catch(() => []);
     if (p) perdaPadrao = +p.valor;
   } catch (e) { modelo = null; }   // sem acesso ao estoque ou banco ainda sem as tabelas
 }
@@ -26,21 +27,23 @@ async function carregarCompras() {
 // ----- cálculo: previsto, comprado, usado, saldo, falta e preço de cada material da obra -----
 const obraCompra = () => obras.find(o => o.nome === st.obra && o.blocos > 0);
 const previsto = (it, blocos) => Math.ceil(it.quantidade * blocos * (1 + (it.perda ?? perdaPadrao) / 100) - 1e-9);
+const mesmaObraC = (a, b) => semAcento(String(a || '').trim().toUpperCase()) === semAcento(String(b || '').trim().toUpperCase());
 function planejamento() {
   const o = obraCompra(); if (!o || !modelo) return [];
-  const ult = {}, mov = {}, cat = {};
+  const ult = {}, mov = {}, cat = {}, fo = {};
+  fora.filter(f => mesmaObraC(f.obra, o.nome)).forEach(f => fo[f.material] = +f.quantidade);
   movs.forEach(m => {
     if (m.tipo === 'E' && +m.preco > 0) ult[m.material] = +m.preco;          // último preço pago (qualquer obra)
-    if (m.obra !== o.nome) return;
+    if (!mesmaObraC(m.obra, o.nome)) return;
     const r = (mov[m.material] ??= { e: 0, s: 0 }); if (m.tipo === 'E') r.e += +m.quantidade; else r.s += +m.quantidade;
   });
   materiais.forEach(m => cat[m.nome] = m.categoria);
   return modeloDaObra(modelo, o, materiais).map(it => {
-    const r = mov[it.material] || { e: 0, s: 0 }, prev = previsto(it, o.blocos);
+    const r = mov[it.material] || { e: 0, s: 0 }, prev = previsto(it, o.blocos), f = fo[it.material] || 0, comp = r.e + f;
     const tam = it.comprimento ? +it.comprimento : null;                     // peça com tamanho: preco_ref é por metro
     const preco = ult[it.material] ?? (it.preco_ref != null ? +it.preco_ref * (tam || 1) : null);   // sempre por peça/unidade
     const precoM = tam && preco != null ? preco / tam : null;
-    return { ...it, cat: cat[it.material] || 'OUTROS', prev, comp: r.e, usado: r.s, saldo: r.e - r.s, falta: Math.max(0, prev - r.e),
+    return { ...it, cat: cat[it.material] || 'OUTROS', prev, comp, fora: f, usado: r.s, saldo: r.e - r.s, falta: Math.max(0, prev - comp),
              preco, tam, precoM, fonte: ult[it.material] != null ? 'último pago' : it.preco_ref != null ? 'planilha' : '' };
   });
 }
@@ -72,14 +75,29 @@ function rC() {
       ${lista.some(x => x.falta > 0 && cp.sel[x.material] == null) ? `<button class="pq editor tudo" id="cTudo" type="button">☑ Selecionar tudo (${lista.filter(x => x.falta > 0 && cp.sel[x.material] == null).length})</button>` : ''}
       ${Object.keys(cp.sel).length ? `<button class="pq editor" id="cZerar" type="button">✕ Zerar seleção (${Object.keys(cp.sel).length})</button>` : ''}</div>
     <div class="cl" id="cLista">${lista.map(linhaCompra).join('') || '<p class="muted">Nenhum material.</p>'}</div></div>
-  ${rListas()}`;
+  ${rPorQue(o, plano)}${rListas()}`;
+}
+// 🔎 por que ainda falta? compras desta obra com nome que não está no modelo + itens do modelo sem nenhuma compra
+function rPorQue(o, plano) {
+  const falta = plano.filter(x => x.falta > 0); if (!falta.length) return '';
+  const noModelo = new Set(plano.map(x => x.material)), outros = {};
+  movs.filter(m => m.tipo === 'E' && mesmaObraC(m.obra, o.nome) && !noModelo.has(m.material)).forEach(m => { const r = (outros[m.material] ??= { q: 0, v: 0 }); r.q += +m.quantidade; r.v += +m.quantidade * (+m.preco || 0); });
+  const lo = Object.entries(outros).sort((a, b) => b[1].v - a[1].v), nada = falta.filter(x => !x.comp), vNada = nada.reduce((a, x) => a + (x.preco != null ? x.falta * x.preco : 0), 0);
+  return `<details class="card porque"><summary><b>🔎 Por que ainda falta comprar?</b> <small class="muted">${falta.length} itens</small></summary>
+    <p class="muted" style="margin:8px 0">A lista só conta como comprado o que foi <b>registrado no sistema com o mesmo nome do modelo</b> (Compras › Entregas, lista marcada como comprada ou entrada no Estoque). Compras feitas antes do sistema não aparecem.</p>
+    <p style="margin:8px 0"><b>${nada.length}</b> itens do modelo <b>não têm nenhuma compra registrada</b>${vNada ? ` (${brl(vNada)})` : ''}. Se eles já foram comprados antes do sistema, use <b>✔ Já comprado</b> em cada item ou o botão abaixo.</p>
+    ${editor ? `<button class="pq" id="cForaTudo" type="button">✔ Marcar tudo o que falta como já comprado (fora do sistema)</button>` : ''}
+    ${lo.length ? `<p style="margin:12px 0 6px"><b>${lo.length}</b> compras desta obra têm um nome que <b>não está no modelo</b> (por isso não contam). Se for o mesmo material com outro nome, acerte o nome em <a href="estoque.html">Estoque</a> (✏️ Renomear) ou no Modelo:</p>
+      <div class="porqueL">${lo.slice(0, 25).map(([m, r]) => `<span>${esc(m)}</span><span>${num(r.q)}</span><span>${r.v ? brl(r.v) : '—'}</span>`).join('')}</div>${lo.length > 25 ? `<p class="muted">… e mais ${lo.length - 25}.</p>` : ''}` : ''}
+  </details>`;
 }
 function linhaCompra(x) {
   const q = cp.sel[x.material], on = q != null;
   return `<div class="ci ${on ? 'on' : ''}">
     <label class="ck"><input type="checkbox" class="editor" data-sel="${esc(x.material)}" ${on ? 'checked' : ''}><span><b>${esc(x.material)}</b><small>${esc(x.cat)} • ${esc(x.unidade)}</small></span></label>
-    <div class="nums"><span>Previsto<b>${num(x.prev)}</b></span><span>Comprado<b>${num(x.comp)}</b></span><span>Usado<b>${num(x.usado)}</b></span><span>Saldo<b>${num(x.saldo)}</b></span><span class="${x.falta ? 'fx' : ''}">Falta<b>${num(x.falta)}</b></span></div>
+    <div class="nums"><span>Previsto<b>${num(x.prev)}</b></span><span>Comprado<b>${num(x.comp)}</b>${x.fora ? `<small class="fora">${num(x.fora)} fora do sistema${editor ? ` <a href="#" data-desfora="${esc(x.material)}">desfazer</a>` : ''}</small>` : ''}</span><span>Usado<b>${num(x.usado)}</b></span><span>Saldo<b>${num(x.saldo)}</b></span><span class="${x.falta ? 'fx' : ''}">Falta<b>${num(x.falta)}</b></span></div>
     <div class="pr">${x.preco == null ? '<small>sem preço</small>' : x.tam ? `${brl(x.precoM)}/m • peça de ${metros(x.tam)} m = ${brl(x.preco)} <small>(${x.fonte})</small>` : `${brl(x.preco)}/${esc(x.unidade)} <small>(${x.fonte})</small>`}
+      ${editor && x.falta > 0 && !on ? `<button class="pq jaComp" type="button" data-fora="${esc(x.material)}" title="Já foi comprado antes do sistema (não entra no estoque)">✔ Já comprado</button>` : ''}
       ${on ? `<span class="qt">Comprar <input data-qtd="${esc(x.material)}" value="${num(q)}" inputmode="decimal" aria-label="Quantidade a comprar"> <b data-tt="${esc(x.material)}">${x.preco != null ? brl(q * x.preco) : ''}</b>${x.tam ? ` <small data-tm="${esc(x.material)}">= ${num(q * x.tam)} m</small>` : ''}</span>` : ''}</div></div>`;
 }
 function rListas() {
@@ -174,6 +192,10 @@ async function guardarLista() {
 async function marcarComprado() {
   const d = cp.prev, itens = d.itens.filter(x => +x.quantidade > 0), fornecedor = UP($('cForn').value.trim()), nome = $('cNome').value.trim() || d.nome;
   if (!itens.length) return toast('A lista não tem itens com quantidade.');
+  // compra repetida: item que já está todo comprado, ou quantidade maior do que o que falta
+  const pl = Object.fromEntries(planejamento().map(x => [x.material, x]));
+  const ja = itens.filter(x => pl[x.material] && pl[x.material].falta <= 0), acima = itens.filter(x => pl[x.material]?.falta > 0 && +x.quantidade > pl[x.material].falta + 1e-9);
+  if ((ja.length || acima.length) && !confirm(`⚠️ Atenção, compra repetida:\n${ja.length ? `\n• Já comprados por completo nesta obra (${ja.length}): ${ja.slice(0, 8).map(x => x.material).join(', ')}${ja.length > 8 ? '…' : ''}` : ''}${acima.length ? `\n• Acima do que falta (${acima.length}): ${acima.slice(0, 8).map(x => `${x.material} (falta ${num(pl[x.material].falta)}, na lista ${num(x.quantidade)})`).join(', ')}${acima.length > 8 ? '…' : ''}` : ''}\n\nComprar assim mesmo?`)) return;
   if (!confirm(`Marcar "${nome}" como COMPRADA?\n\nOs ${itens.length} itens entram como entrada no estoque de ${d.obra}${totalItens(itens) ? `, total ${brl(totalItens(itens))}` : ''}.`)) return;
   const b = $('cComprar'); b.disabled = true;
   let id, marcou = false;
@@ -197,7 +219,33 @@ async function marcarComprado() {
 
 // ----- eventos -----
 const redesenha = () => { const y = scrollY; renderC(); scrollTo(0, y); };
+// comprado fora do sistema: soma o que falta do item (não mexe no estoque)
+async function marcarFora(itens) {
+  const o = obraCompra(); if (!o || !itens.length) return;
+  const linhas = itens.map(x => ({ obra: o.nome, material: x.material, quantidade: (x.fora || 0) + x.falta, criado_por: perfil.nome }));
+  try {
+    ok(await sb.from('compras_fora').upsert(linhas, { onConflict: 'obra,material' }));
+    linhas.forEach(l => { const f = fora.find(y => mesmaObraC(y.obra, l.obra) && y.material === l.material); if (f) f.quantidade = l.quantidade; else fora.push(l); });
+    registrarC(`${o.nome}: ${itens.length} ${itens.length === 1 ? 'item marcado' : 'itens marcados'} como já comprado fora do sistema${itens.length <= 5 ? ' (' + itens.map(x => x.material).join(', ') + ')' : ''}`);
+    redesenha(); toast(itens.length === 1 ? `${itens[0].material}: marcado como já comprado.` : `${itens.length} itens marcados como já comprados.`);
+  } catch (e) { toast('Não foi possível salvar: ' + msg(e) + (/compras_fora/.test(msg(e)) ? ' (rode o banco_de_dados.sql novo)' : '')); }
+}
 $('appC').addEventListener('click', async e => {
+  const fo = e.target.closest('[data-fora],#cForaTudo,[data-desfora]');
+  if (fo) {
+    e.preventDefault(); if (!editor) return;
+    const pl = planejamento();
+    if (fo.dataset.fora) return marcarFora(pl.filter(x => x.material === fo.dataset.fora && x.falta > 0));
+    if (fo.dataset.desfora) {
+      const o = obraCompra(), m = fo.dataset.desfora; if (!confirm(`Desfazer "já comprado fora do sistema" de ${m}?`)) return;
+      try { ok(await sb.from('compras_fora').delete().eq('obra', o.nome).eq('material', m)); fora = fora.filter(y => !(mesmaObraC(y.obra, o.nome) && y.material === m)); registrarC(`${o.nome}: ${m} voltou a faltar (desfeito "já comprado")`); redesenha(); }
+      catch (err) { toast('Não foi possível desfazer: ' + msg(err)); }
+      return;
+    }
+    const l = pl.filter(x => x.falta > 0), v = l.reduce((a, x) => a + (x.preco != null ? x.falta * x.preco : 0), 0);
+    if (!confirm(`Marcar os ${l.length} itens que faltam como JÁ COMPRADOS (fora do sistema)${v ? `, ${brl(v)}` : ''}?\n\nEles saem do "Falta comprar". O estoque não muda. Dá para desfazer em cada item.`)) return;
+    return marcarFora(l);
+  }
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.ccat) { cp.cat = d.ccat; redesenha(); }

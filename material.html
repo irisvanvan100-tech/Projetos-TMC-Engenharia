@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Compras | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204c">
+<link rel="stylesheet" href="estilo.css?v=20261204d">
 <style>
 :root{--olivaesc:#5d6d53;--ok:#3f8f4f;--okbg:#e3f0e1;--apagar:#8a4b0f;--apagarbg:#fbe7cf}
 main{max-width:900px;margin:0 auto;padding-block:12px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
@@ -23,6 +23,9 @@ textarea{min-height:56px;resize:vertical}
 .obrabox{border-left:5px solid var(--oliva)}
 .obrabox select{font-size:17px;font-weight:700}
 .mats .grupoMat{grid-column:1/-1;margin:6px 0 0;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.porque summary{cursor:pointer}.porque .porqueL{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;font-size:13px}.porque .porqueL span:nth-child(3n+2),.porque .porqueL span:nth-child(3n){text-align:right;font-variant-numeric:tabular-nums}
+small.fora{display:block;font-size:11px;color:#8a4b0f}small.fora a{color:#174a8c}
+button.jaComp{margin-left:6px;font-size:12px;padding:3px 8px}
 .mats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media (max-width:480px){.mats{grid-template-columns:repeat(2,1fr)}}
 .mats button{border:1.5px solid var(--borda);background:#fff;border-radius:8px;padding:10px 8px;text-align:left}
@@ -243,11 +246,11 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204c"></script>
-<script src="comum.js?v=20261204c"></script>
-<script src="setores.js?v=20261204c"></script>
-<script src="fisico.js?v=20261204c"></script>
-<script src="compras.js?v=20261204c"></script>
+<script src="config.js?v=20261204d"></script>
+<script src="comum.js?v=20261204d"></script>
+<script src="setores.js?v=20261204d"></script>
+<script src="fisico.js?v=20261204d"></script>
+<script src="compras.js?v=20261204d"></script>
 <script>
 const mem = memoria('tmc_mat_');
 let perfil, editor = false, aoVivo = false, obras = [], precos = [], entregas = [];

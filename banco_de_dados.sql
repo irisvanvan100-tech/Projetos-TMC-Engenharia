@@ -372,6 +372,17 @@ insert into material_precos (material, preco, ordem) select * from (values
 ) v where not exists (select 1 from material_precos)
 on conflict (material) do nothing;
 
+-- Lista de compras: material que JÁ FOI COMPRADO FORA DO SISTEMA (antes de usar o app, ou sem registrar).
+-- Conta como comprado na lista de compras da obra, mas NÃO entra no estoque.
+create table if not exists compras_fora (
+  obra text not null,
+  material text not null,
+  quantidade numeric(12,2) not null check (quantidade > 0),
+  criado_por text,
+  criado_em timestamptz not null default now(),
+  primary key (obra, material)
+);
+
 -- ----------------------------------------------------------------------------
 -- 4b) VISTORIA (termo de vistoria de unidade, com assinaturas e PDF guardado)
 -- ----------------------------------------------------------------------------
@@ -626,7 +637,7 @@ do $$ declare
     "obras": "prestacao", "categorias": "prestacao", "lancamentos": "prestacao", "caixa": "prestacao", "comprovantes": "prestacao",
     "crono_obras": "cronograma", "crono_status": "cronograma", "crono_pesos": "cronograma", "crono_pesos_obra": "cronograma",
     "materiais": "estoque", "movimentos": "estoque", "material_apelidos": "estoque",
-    "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "material",
+    "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "material", "compras_fora": "material",
     "material_precos": "material", "material_entregas": "material",
     "ff_contratos": "fisico", "ff_medicoes": "fisico",
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos",
