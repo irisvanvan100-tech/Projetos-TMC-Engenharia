@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7A8B6F">
+<title>Orçamentos | TMC Engenharia</title>
+<link rel="stylesheet" href="estilo.css?v=20261204b">
+<style>
+:root{--ok:#3f8f4f}
+main{max-width:1280px;margin:0 auto;padding:14px 20px 90px}
+.barraO{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.barraO select{flex:1 1 260px;max-width:420px}
+.barraO button,.bt{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer;color:#2f352b}
+.barraO .pri,.bt.pri{background:var(--oliva);border-color:var(--oliva);color:#fff}
+select,input[type=text],input[type=number],textarea{width:100%;padding:8px 10px;border:1px solid var(--borda);border-radius:8px;background:#fff;font:inherit;box-sizing:border-box}
+.grade{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+@media (max-width:1000px){.grade{grid-template-columns:1fr}}
+.sec{background:#fff;border:1px solid var(--borda);border-radius:12px;margin-bottom:12px}
+.sec>summary{display:flex;align-items:center;gap:10px;padding:13px 16px;cursor:pointer;list-style:none;font-weight:700;font-size:15.5px}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary .nr{width:26px;height:26px;border-radius:50%;background:var(--oliva);color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+.sec>summary .sv{margin-left:auto;font-variant-numeric:tabular-nums;color:#4f564a;font-weight:700}
+.sec>summary::after{content:'▾';color:#999;font-size:12px}.sec:not([open])>summary::after{content:'▸'}
+.corpo{padding:0 16px 16px}
+.lin{display:flex;gap:10px;flex-wrap:wrap}.lin>div{flex:1 1 180px;min-width:0}
+label.f{display:block;font-size:12.5px;font-weight:600;color:#4f564a;margin:10px 0 4px}
+.opc{display:flex;gap:6px;flex-wrap:wrap}
+.opc button{border:1px solid var(--borda);background:#fff;border-radius:20px;padding:7px 13px;font-size:13.5px;cursor:pointer}
+.opc button[aria-pressed="true"]{background:var(--oliva);border-color:var(--oliva);color:#fff;font-weight:600}
+.dica{font-size:12.5px;color:#6b7163;margin:6px 0 0;line-height:1.45}
+.dica.efeito{color:#24622f;background:#eef5ea;border-radius:8px;padding:7px 10px}
+.tb{width:100%;border-collapse:collapse;font-size:13.5px}
+.tb th{text-align:left;font-size:12px;color:#6b7163;font-weight:600;padding:5px 6px;border-bottom:1px solid var(--borda)}
+.tb td{padding:5px 6px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+.tb .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tb input{padding:6px 8px;text-align:right}
+.tb td.nome input{text-align:left}
+.tb .x{border:0;background:none;color:#b3261e;cursor:pointer;font-size:15px}
+.rolT{overflow-x:auto}
+.addL{margin-top:8px;border:1px dashed #b9c2ad;background:#fafbf8;border-radius:8px;padding:7px 12px;cursor:pointer;color:var(--oliva);font-weight:600}
+.chipsS{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chipsS button{border:1px solid var(--borda);background:#f7f5f0;border-radius:20px;padding:4px 10px;font-size:12.5px;cursor:pointer}
+/* resumo */
+.res{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px}
+.cxR{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:16px}
+.total small{display:block;color:#6b7163;font-size:12.5px}
+.total b{display:block;font-size:30px;color:#2f352b;font-variant-numeric:tabular-nums;line-height:1.15}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+.tri div{background:#f7f4ee;border-radius:10px;padding:8px 10px}
+.tri small{display:block;color:#6b7163;font-size:11px}.tri b{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tri div{min-width:0;overflow:hidden}
+.comp{display:flex;flex-direction:column;gap:7px}
+.comp .l{display:grid;grid-template-columns:118px 1fr 70px;gap:8px;align-items:center;font-size:12.5px}
+.comp .n{color:#4f564a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comp .t{height:12px;background:#f0ece3;border-radius:4px;overflow:hidden}.comp .t span{display:block;height:100%;background:var(--ok);border-radius:0 4px 4px 0}
+.comp .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.venda{background:#eef3fb;border:1px solid #c9d9f2;border-radius:12px;padding:14px 16px}
+.venda b.g{display:block;font-size:22px;color:#174a8c;font-variant-numeric:tabular-nums}
+.venda .lin input{max-width:90px}
+.acoesR{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acoesR button{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:10px;font-weight:600;cursor:pointer;font-size:13.5px}
+.acoesR .pri{background:var(--oliva);border-color:var(--oliva);color:#fff}
+.acoesR .larga{grid-column:1/-1}
+.aviso{font-size:12.5px;color:#8a4b0f;background:#fff8e6;border:1px solid #f0c96a;border-radius:8px;padding:8px 10px}
+.salvo{font-size:12px;color:#6b7163;text-align:center}
+/* comparação */
+.cmp{overflow-x:auto;background:#fff;border:1px solid var(--borda);border-radius:12px;padding:6px 10px;margin-bottom:14px}
+.cmp table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:620px}
+.cmp th,.cmp td{padding:7px 8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap}
+.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp tr.on td{background:#f4f7f0;font-weight:600}
+.cmp .menor{color:#24622f;font-weight:700}
+/* faixa do total no celular */
+.faixa{display:none}
+@media (max-width:1000px){.res{position:static}.faixa{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:7;background:#2f352b;color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));justify-content:space-between;align-items:center;font-size:14px}.faixa b{font-size:18px}}
+/* prévia do PDF */
+.folhaO{width:794px;min-height:1123px;background:#fff;color:#1c1c1c;box-shadow:0 2px 14px #0000002a;padding:40px 50px;font:12px/1.45 Arial,Helvetica,sans-serif;color-scheme:light}
+.folhaO .fh{display:flex;gap:18px;align-items:center}.folhaO .fh img{width:120px}
+.folhaO h3{margin:0;font-size:19px}.folhaO h4{margin:18px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#4f5d46}
+.folhaO .fi{display:grid;grid-template-columns:1fr 1fr;gap:3px 24px;margin:14px 0 4px;font-size:12.5px}
+.folhaO table{width:100%;border-collapse:collapse}
+.folhaO th{background:#7a8b6f;color:#fff;text-align:left;padding:6px 8px;font-weight:600}
+.folhaO td{padding:5px 8px;border-bottom:1px solid #e5e5e5}
+.folhaO .n{text-align:right;font-variant-numeric:tabular-nums}
+.folhaO tfoot td{background:#efe8dc;font-weight:700}
+.folhaO .big{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.folhaO .big div{border:1px solid #ddd;border-radius:6px;padding:8px}.folhaO .big small{display:block;color:#666}.folhaO .big b{font-size:15px}
+.folhaO .rod{margin-top:24px;font-size:10px;color:#777;display:flex;justify-content:space-between}
+body.view .soEd{display:none!important}
+</style>
+</head>
+<body>
+<p id="carregando">Carregando…</p>
+<div id="sistema" class="oculto">
+<header class="topo">
+  <img class="marca" src="logo.jpg" alt="TMC Engenharia">
+  <h1>Orçamentos</h1>
+  <span class="quem" id="quem"></span>
+  <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
+  <button id="btnSair" type="button">Sair</button>
+</header>
+<main>
+  <div class="barraO"><select id="selOrc" aria-label="Orçamento"></select>
+    <button type="button" class="pri soEd" id="bNovo">+ Novo orçamento</button>
+    <button type="button" id="bComparar" aria-pressed="false">📊 Comparar orçamentos</button></div>
+  <div id="cmp"></div>
+  <div class="grade"><div id="form"></div><aside class="res" id="res"></aside></div>
+</main>
+<div class="faixa" id="faixa"></div>
+</div>
+<div class="overlay" id="ovO" role="dialog" aria-modal="true" aria-label="Prévia do PDF" hidden>
+  <div class="ovbar"><b id="ovTit">Prévia</b><button class="claro" id="ovBaixar" type="button">⬇ Baixar PDF</button><button class="vidro" id="ovFechar" type="button">Fechar</button></div>
+  <div class="ovbody"><div id="ovCaixa" style="overflow:hidden;max-width:794px;margin:0 auto"><div class="scaler" id="ovEsc"><article class="folhaO" id="ovFolha"></article></div></div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=20261204b"></script>
+<script src="comum.js?v=20261204b"></script>
+<script>
+// ============================================================
+// ORÇAMENTOS: previsão do custo da obra antes de começar.
+// Terreno + documentação + material do modelo de 1 bloco (com o poste) + materiais básicos (areia, tijolo, cimento…;
+// baldrame alto põe tijolo, laje usinada tira cimento e põe concreto) + mão de obra + locações + containers
+// + ferramentas + outros + imprevistos. A conta é refeita a cada número digitado.
+// ============================================================
+let perfil, editor = false, orcs = [], obras = [], modelo = [], materiais = [], perdaPadrao = 5, precosCarr = [], entregas = [], movs = [], locItens = [];
+const mem = memoria('tmc_orc_');
+const st = { id: null, d: null, nome: '', comparar: false, mudou: false };
+const registrar = texto => sb.from('historico').insert({ modulo: 'orcamentos', usuario: perfil.nome, texto }).then(() => {}, () => {});
+const OUTROS_B = [{ m: 'CIMENTO', un: 'saco' }, { m: 'TIJOLO', un: 'milheiro' }, { m: 'TIJOLO BRANCO', un: 'milheiro' }, { m: 'GESSO', un: 'saco' }, { m: 'TELHA', un: 'milheiro' }, { m: 'CERÂMICA', un: 'm²' }, { m: 'TINTA', un: 'lata' }];
+const FERR_SUG = ['Carrinho de mão', 'Pá', 'Enxada', 'Colher de pedreiro', 'Nível', 'Prumo', 'Trena', 'Martelo', 'Furadeira', 'Serra mármore', 'Escada', 'Betoneira (compra)'];
+const OUTROS_SUG = ['Projetos (arquitetura, estrutural)', 'Ligação provisória de água e energia', 'Impostos', 'Seguro da obra', 'Limpeza final'];
+const CATS = [['terreno', 'Terreno'], ['docs', 'Documentação'], ['modelo', 'Material do modelo'], ['basicos', 'Materiais básicos'], ['usinado', 'Concreto usinado'], ['mao', 'Mão de obra'], ['loc', 'Locações'], ['cont', 'Containers'], ['ferr', 'Ferramentas'], ['outros', 'Outros custos'], ['imp', 'Imprevistos']];
+
+// ----- dados -----
+async function carregar() {
+  const [o, ob, mo, mt, pa, pc, en, mv, li] = await Promise.all([
+    todos(() => sb.from('orcamentos').select('*').order('atualizado_em', { ascending: false })),
+    todos(() => sb.from('crono_obras').select('*').order('nome')).catch(() => []),
+    todos(() => sb.from('modelo_bloco').select('*').order('ordem')).catch(() => []),
+    todos(() => sb.from('materiais').select('nome,categoria,unidade,comprimento')).catch(() => []),
+    sb.from('parametros').select('valor').eq('chave', 'perda_padrao').maybeSingle().then(r => r.data?.valor ?? 5, () => 5),
+    todos(() => sb.from('material_precos').select('*').order('ordem')).catch(() => []),
+    todos(() => sb.from('material_entregas').select('obra,material,quantidade,preco,unidade,criado_em').order('criado_em', { ascending: false })).catch(() => []),
+    todos(() => sb.from('movimentos').select('material,tipo,preco').eq('tipo', 'E').order('id')).catch(() => []),
+    todos(() => sb.from('loc_itens').select('*').order('ordem')).catch(() => [])]);
+  [orcs, obras, modelo, materiais, perdaPadrao, precosCarr, entregas, movs, locItens] = [o, ob, mo, mt, +pa, pc, en, mv, li];
+}
+const novoDados = () => ({ blocos: 3, endereco: '', poste: 'lado', baldrame: false, usinada: false, meses: 12, terreno: 0, docs: {}, mao: 25000,
+  basicos: {}, ajustes: { baldrame: 1, cimento: 40, m3: 8, precoM3: 480 }, containers: { n: 1, mensal: 600 }, loc: {}, ferr: [], outros: [], imprevistos: 5, margem: 20 });
+// materiais básicos: carradas (preço da tabela de Compras) + outros fornecedores (último preço pago); os que já estão no modelo ficam fora
+function basicos() {
+  const noModelo = new Set(modelo.map(x => x.material));
+  const ultimo = m => entregas.find(e => e.material === m && (e.unidade || 'carrada') !== 'carrada');
+  return [...precosCarr.map(p => ({ m: p.material, un: 'carrada', p: +p.preco })), ...OUTROS_B.map(o => ({ m: o.m, un: ultimo(o.m)?.unidade || o.un, p: +(ultimo(o.m)?.preco || 0) }))].filter(b => !noModelo.has(b.m));
+}
+
+// ----- a conta -----
+function calcular(d) {
+  const B = Math.max(1, Math.round(+d.blocos || 1)), A = B * 4, M = Math.max(1, +d.meses || 1), aj = d.ajustes || {};
+  const ult = {}; movs.forEach(m => { if (+m.preco > 0) ult[m.material] = +m.preco; });
+  const mod = modeloDaObra(modelo, { poste: d.poste }, materiais).map(it => {
+    const tam = it.comprimento ? +it.comprimento : null, preco = ult[it.material] ?? (it.preco_ref != null ? +it.preco_ref * (tam || 1) : null);
+    const q = Math.ceil(it.quantidade * B * (1 + (it.perda ?? perdaPadrao) / 100) - 1e-9);
+    return { m: it.material, q, preco, v: preco != null ? q * preco : 0, cat: materiais.find(x => x.nome === it.material)?.categoria || 'OUTROS' };
+  });
+  const bas = basicos().map(b => {
+    const x = d.basicos?.[b.m] || {}; let qb = +x.q || 0; const extra = [];
+    if (/^TIJOLO$/.test(b.m) && d.baldrame && +aj.baldrame) { qb += +aj.baldrame; extra.push(`+${num(aj.baldrame)} do baldrame alto`); }
+    if (b.m === 'CIMENTO' && d.usinada && +aj.cimento) { const menos = Math.min(qb, +aj.cimento); qb -= menos; extra.push(`−${num(menos)} da laje usinada`); }
+    const p = x.p != null && x.p !== '' ? +x.p : b.p;
+    return { ...b, qb, q: qb * B, p, v: qb * B * p, extra };
+  });
+  const docs = DOCUMENTOS.reduce((a, k) => a + (+d.docs?.[k] || 0), 0);
+  const loc = locItens.map(i => { const x = d.loc?.[i.nome] || {}, q = +x.q || 0, m = +x.m || M; return { m: i.nome, q, meses: m, mensal: +i.valor_mensal, v: q * +i.valor_mensal * m }; });
+  const cont = (+d.containers?.n || 0) * (+d.containers?.mensal || 0) * M;
+  const ferr = (d.ferr || []).reduce((a, f) => a + (+f.q || 0) * (+f.p || 0), 0), outros = (d.outros || []).reduce((a, f) => a + (+f.v || 0), 0);
+  const v = { terreno: +d.terreno || 0, docs, modelo: mod.reduce((a, x) => a + x.v, 0), basicos: bas.reduce((a, x) => a + x.v, 0),
+    usinado: d.usinada ? B * (+aj.m3 || 0) * (+aj.precoM3 || 0) : 0, mao: A * (+d.mao || 0), loc: loc.reduce((a, x) => a + x.v, 0), cont, ferr, outros };
+  const sub = Object.values(v).reduce((a, x) => a + x, 0); v.imp = sub * (+d.imprevistos || 0) / 100;
+  const total = sub + v.imp, porApto = total / A;
+  return { B, A, M, mod, bas, loc, v, sub, total, porApto, venda: porApto * (1 + (+d.margem || 0) / 100), semPreco: mod.filter(x => x.preco == null).length };
+}
+
+// ----- telas -----
+function renderSel() {
+  $('selOrc').innerHTML = (orcs.length ? '' : '<option value="">Nenhum orçamento ainda</option>') + orcs.map(o => `<option value="${o.id}" ${o.id === st.id ? 'selected' : ''}>${esc(o.nome)}${o.obra_criada ? ' 🏗' : ''}</option>`).join('');
+  if (st.id == null && st.d) $('selOrc').insertAdjacentHTML('afterbegin', `<option selected>${esc(st.nome || 'Novo orçamento')} (não salvo)</option>`);
+}
+const sec = (n, id, titulo, corpo, aberta) => `<details class="sec" data-sec="${id}" ${aberta ? 'open' : ''}><summary><span class="nr">${n}</span>${titulo}<span class="sv" data-sub="${id}"></span></summary><div class="corpo">${corpo}</div></details>`;
+const campo = (k, v, extra = '') => `<input type="text" inputmode="decimal" data-k="${esc(k)}" value="${v == null || v === '' ? '' : esc(num(v))}" ${extra} ${editor ? '' : 'disabled'}>`;
+const opcoes = (k, atual, lista) => `<div class="opc">${lista.map(([v, t]) => `<button type="button" data-opc="${esc(k)}" data-v="${v}" aria-pressed="${String(atual) === String(v)}" ${editor ? '' : 'disabled'}>${t}</button>`).join('')}</div>`;
+function renderForm() {
+  const d = st.d; if (!d) { $('form').innerHTML = `<div class="cxR">Nenhum orçamento. ${editor ? 'Toque em <b>+ Novo orçamento</b>.' : ''}</div>`; $('res').innerHTML = ''; $('faixa').innerHTML = ''; return; }
+  const abre = new Set(JSON.parse(mem.ler('abertas', '["obra"]')));
+  const bas = basicos(), aj = d.ajustes;
+  $('form').innerHTML =
+    sec(1, 'obra', 'A obra', `<div class="lin"><div style="flex:2 1 260px"><label class="f">Nome do orçamento / obra</label><input type="text" id="oNome" value="${esc(st.nome)}" placeholder="Ex.: RESIDENCIAL NOVO — cenário 1" ${editor ? '' : 'disabled'}></div>
+        <div><label class="f">Blocos (4 aptos cada)</label>${campo('blocos', d.blocos)}</div><div><label class="f">Prazo da obra (meses)</label>${campo('meses', d.meses)}</div></div>
+      <label class="f">Endereço</label><input type="text" data-k="endereco" data-txt="1" value="${esc(d.endereco)}" placeholder="Rua, número, bairro, cidade" ${editor ? '' : 'disabled'}>
+      <div class="lin"><div><label class="f">Posição em relação ao poste</label>${opcoes('poste', d.poste, [['lado', 'Do lado do poste'], ['contrario', 'Contrário ao poste']])}</div>
+        <div><label class="f">Baldrame</label>${opcoes('baldrame', d.baldrame, [[false, 'Normal'], [true, 'Alto (mais tijolo)']])}</div>
+        <div><label class="f">Laje</label>${opcoes('usinada', d.usinada, [[false, 'Concreto feito na obra'], [true, 'Concreto usinado']])}</div></div>
+      <p class="dica" id="efeitos"></p>`, abre.has('obra'))
+    + sec(2, 'docs', 'Terreno e documentação', `<div class="lin"><div style="flex:0 1 260px"><label class="f">Valor do terreno (R$)</label>${campo('terreno', d.terreno)}</div></div>
+      <label class="f">Documentação (valor previsto de cada uma)</label><div class="rolT"><table class="tb"><tbody>${DOCUMENTOS.map(k => `<tr><td>${esc(k)}</td><td class="n" style="width:150px">${campo('docs|' + k, d.docs[k])}</td></tr>`).join('')}</tbody></table></div>`, abre.has('docs'))
+    + sec(3, 'modelo', 'Material do modelo de 1 bloco', `<p class="dica">Vem do <b>Estoque › Modelo</b>: cada item × blocos + perda, com o preço da planilha ou o último pago. A posição do poste já entra (poste de 6 m, rack, barra roscada e roldana).</p><div id="modResumo"></div>`, abre.has('modelo'))
+    + sec(4, 'basicos', 'Materiais básicos (areia, brita, cimento, tijolo…)', `<p class="dica">Quantidade <b>por bloco</b>. O preço vem da tabela das carradas e do último pedido em Compras (pode mudar aqui).</p>
+      <div class="lin" style="align-items:flex-end"><div style="flex:1 1 240px"><label class="f">Preencher com o consumo real de uma obra</label><select id="baseObra" ${editor ? '' : 'disabled'}><option value="">Escolha a obra…</option>${[...new Set(entregas.map(e => e.obra))].sort().map(o => `<option>${esc(o)}</option>`).join('')}</select></div><div style="flex:0 0 auto"><button type="button" class="bt soEd" id="bBase">📥 Usar</button></div></div>
+      <div class="rolT" style="margin-top:10px"><table class="tb"><thead><tr><th>Material</th><th class="n">Por bloco</th><th class="n">Preço (R$)</th><th class="n">Total</th></tr></thead><tbody>${bas.map(b => `<tr><td>${esc(b.m)} <small style="color:#6b7163">(${esc(b.un)})</small><div class="dica" data-ex="${esc(b.m)}" style="margin:0"></div></td><td class="n" style="width:110px">${campo('basicos|' + b.m + '|q', d.basicos[b.m]?.q)}</td><td class="n" style="width:120px">${campo('basicos|' + b.m + '|p', d.basicos[b.m]?.p ?? b.p)}</td><td class="n" data-bt="${esc(b.m)}"></td></tr>`).join('')}</tbody></table></div>
+      <label class="f">Ajustes (confira com a sua experiência)</label><div class="lin">
+        <div><label class="f">Baldrame alto: milheiros de tijolo a mais por bloco</label>${campo('ajustes|baldrame', aj.baldrame)}</div>
+        <div><label class="f">Laje usinada: sacos de cimento a menos por bloco</label>${campo('ajustes|cimento', aj.cimento)}</div>
+        <div><label class="f">Concreto usinado: m³ por bloco</label>${campo('ajustes|m3', aj.m3)}</div>
+        <div><label class="f">Concreto usinado: R$ por m³</label>${campo('ajustes|precoM3', aj.precoM3)}</div></div>`, abre.has('basicos'))
+    + sec(5, 'mao', 'Mão de obra (folha de ponto)', `<div class="lin"><div style="flex:0 1 260px"><label class="f">Valor por apartamento (R$)</label>${campo('mao', d.mao)}</div></div><p class="dica" id="maoTxt"></p>`, abre.has('mao'))
+    + sec(6, 'loc', 'Locações e containers', `<div class="lin"><div><label class="f">Quantos containers?</label>${campo('containers|n', d.containers.n)}</div><div><label class="f">Aluguel do container (R$ por mês)</label>${campo('containers|mensal', d.containers.mensal)}</div></div>
+      <p class="dica" id="contTxt"></p>
+      <label class="f">Equipamentos alugados (tabela de Locações)</label><div class="rolT"><table class="tb"><thead><tr><th>Equipamento</th><th class="n">Qtd.</th><th class="n">Meses</th><th class="n">R$/mês (un.)</th><th class="n">Total</th></tr></thead><tbody>${locItens.map(i => `<tr><td>${esc(i.nome)}</td><td class="n" style="width:90px">${campo('loc|' + i.nome + '|q', d.loc[i.nome]?.q)}</td><td class="n" style="width:90px">${campo('loc|' + i.nome + '|m', d.loc[i.nome]?.m, `placeholder="${num(d.meses)}"`)}</td><td class="n">${brl(i.valor_mensal)}</td><td class="n" data-lt="${esc(i.nome)}"></td></tr>`).join('') || '<tr><td colspan="5" class="dica">A tabela de Locações está vazia.</td></tr>'}</tbody></table></div><p class="dica">Meses em branco = o prazo da obra.</p>`, abre.has('loc'))
+    + sec(7, 'ferr', 'Ferramentas', `${linhas('ferr', d.ferr, true)}<div class="chipsS soEd">${FERR_SUG.map(f => `<button type="button" data-sug="ferr" data-n="${esc(f)}">+ ${esc(f)}</button>`).join('')}</div>`, abre.has('ferr'))
+    + sec(8, 'outros', 'Outros custos, imprevistos e venda', `${linhas('outros', d.outros, false)}<div class="chipsS soEd">${OUTROS_SUG.map(f => `<button type="button" data-sug="outros" data-n="${esc(f)}">+ ${esc(f)}</button>`).join('')}</div>
+      <div class="lin" style="margin-top:6px"><div style="flex:0 1 220px"><label class="f">Reserva para imprevistos (%)</label>${campo('imprevistos', d.imprevistos)}</div><div style="flex:0 1 220px"><label class="f">Lucro desejado na venda (%)</label>${campo('margem', d.margem)}</div></div>`, abre.has('outros'));
+  atualiza();
+}
+function linhas(k, l, comQtd) {
+  return `<div class="rolT"><table class="tb"><thead><tr><th>Descrição</th>${comQtd ? '<th class="n">Qtd.</th><th class="n">Valor un. (R$)</th>' : '<th class="n">Valor (R$)</th>'}<th class="n">Total</th><th></th></tr></thead><tbody>${l.map((x, i) => `<tr><td class="nome"><input type="text" data-k="${k}|${i}|nome" data-txt="1" value="${esc(x.nome || '')}" ${editor ? '' : 'disabled'}></td>
+    ${comQtd ? `<td class="n" style="width:80px">${campo(k + '|' + i + '|q', x.q)}</td><td class="n" style="width:120px">${campo(k + '|' + i + '|p', x.p)}</td>` : `<td class="n" style="width:140px">${campo(k + '|' + i + '|v', x.v)}</td>`}
+    <td class="n" data-lt2="${k}|${i}"></td><td style="width:28px">${editor ? `<button type="button" class="x" data-rm="${k}|${i}" aria-label="Tirar">✕</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="5" class="dica">Nada ainda.</td></tr>`}</tbody></table></div>${editor ? `<button type="button" class="addL" data-add="${k}">+ Acrescentar</button>` : ''}`;
+}
+// só os números (sem redesenhar os campos: o cursor não sai do lugar)
+function atualiza() {
+  const d = st.d, c = calcular(d), max = Math.max(...CATS.map(([k]) => c.v[k]), 1);
+  const subs = { obra: `${c.A} aptos • ${c.M} meses`, docs: brl(c.v.terreno + c.v.docs), modelo: brl(c.v.modelo), basicos: brl(c.v.basicos + c.v.usinado), mao: brl(c.v.mao), loc: brl(c.v.loc + c.v.cont), ferr: brl(c.v.ferr), outros: brl(c.v.outros + c.v.imp) };
+  Object.entries(subs).forEach(([k, t]) => { const el = document.querySelector(`[data-sub="${k}"]`); if (el) el.textContent = t; });
+  const ef = []; if (d.poste === 'contrario') ef.push('🔌 contrário ao poste: +1 poste de 6 m, rack, barra roscada e roldana por bloco');
+  if (d.baldrame) ef.push(`🧱 baldrame alto: +${num(d.ajustes.baldrame)} milheiro(s) de tijolo por bloco`);
+  if (d.usinada) ef.push(`🚚 laje usinada: −${num(d.ajustes.cimento)} sacos de cimento e +${num(d.ajustes.m3)} m³ de concreto por bloco (${brl(c.v.usinado)})`);
+  if ($('efeitos')) { $('efeitos').className = ef.length ? 'dica efeito' : 'dica'; $('efeitos').innerHTML = ef.join('<br>') || 'Escolha as opções acima: o orçamento muda na hora.'; }
+  if ($('modResumo')) { const pc = {}; c.mod.forEach(x => pc[x.cat] = (pc[x.cat] || 0) + x.v);
+    $('modResumo').innerHTML = `<table class="tb"><tbody>${Object.entries(pc).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${brl(v)}</td></tr>`).join('')}</tbody></table>${c.semPreco ? `<p class="aviso" style="margin-top:8px">⚠️ ${c.semPreco} itens do modelo ainda sem preço não entram na conta. Preencha em <a href="estoque.html">Estoque › Modelo</a>.</p>` : ''}`; }
+  c.bas.forEach(b => { const t = document.querySelector(`[data-bt="${CSS.escape(b.m)}"]`), e = document.querySelector(`[data-ex="${CSS.escape(b.m)}"]`);
+    if (t) t.textContent = b.v ? brl(b.v) : '—'; if (e) e.textContent = b.extra.length ? `${b.extra.join(' • ')} → ${num(b.qb)} por bloco` : ''; });
+  c.loc.forEach(x => { const t = document.querySelector(`[data-lt="${CSS.escape(x.m)}"]`); if (t) t.textContent = x.v ? brl(x.v) : '—'; });
+  ['ferr', 'outros'].forEach(k => (d[k] || []).forEach((x, i) => { const t = document.querySelector(`[data-lt2="${k}|${i}"]`); if (t) t.textContent = brl(k === 'ferr' ? (+x.q || 0) * (+x.p || 0) : +x.v || 0); }));
+  if ($('maoTxt')) $('maoTxt').textContent = `${brl(d.mao)} × ${c.A} apartamentos = ${brl(c.v.mao)} (${brl(d.mao * 4)} por bloco). Este valor vira o contrato no Físico-Financeiro quando o orçamento virar obra.`;
+  if ($('contTxt')) $('contTxt').textContent = `${num(d.containers.n || 0)} container(s) × ${brl(d.containers.mensal)} × ${c.M} meses = ${brl(c.v.cont)}`;
+  // resumo
+  $('res').innerHTML = `<div class="cxR total"><small>Custo previsto da obra</small><b>${brl(c.total)}</b>
+      <div class="tri"><div><small>Por bloco</small><b>${brl(c.total / c.B)}</b></div><div><small>Por apartamento</small><b>${brl(c.porApto)}</b></div><div><small>Por mês de obra</small><b>${brl(c.total / c.M)}</b></div></div></div>
+    <div class="cxR"><b style="font-size:14px">Para onde vai o dinheiro</b><div class="comp" style="margin-top:10px">${CATS.filter(([k]) => c.v[k] > 0).sort((a, b) => c.v[b[0]] - c.v[a[0]]).map(([k, t]) => `<div class="l" title="${t}: ${brl(c.v[k])} (${(c.v[k] / c.total * 100).toFixed(1).replace('.', ',')}%)"><span class="n">${t}</span><span class="t"><span style="width:${c.v[k] / max * 100}%"></span></span><span class="v">${(c.v[k] / c.total * 100).toFixed(0)}%</span></div>`).join('') || '<p class="dica">Preencha os valores ao lado.</p>'}</div></div>
+    <div class="venda"><small style="color:#4a5b75">Preço de venda sugerido por apartamento (${num(d.margem || 0)}% de lucro)</small><b class="g">${brl(c.venda)}</b><small style="color:#4a5b75">Todos os ${c.A} aptos: ${brl(c.venda * c.A)} • lucro de ${brl((c.venda - c.porApto) * c.A)}</small></div>
+    ${c.semPreco ? `<div class="aviso">⚠️ ${c.semPreco} itens do modelo sem preço não entram no total.</div>` : ''}
+    <div class="acoesR">${editor ? `<button type="button" class="pri larga" id="bSalvar">💾 ${st.id ? 'Salvar alterações' : 'Salvar orçamento'}</button>` : ''}
+      <button type="button" id="bPdf" ${st.id || st.d ? '' : 'disabled'}>📄 PDF</button>${editor ? `<button type="button" id="bDup" ${st.id ? '' : 'disabled'}>⧉ Duplicar (outro cenário)</button>
+      ${st.id ? (orcs.find(o => o.id === st.id)?.obra_criada ? `<button type="button" class="larga" disabled>🏗 Já virou a obra ${esc(orcs.find(o => o.id === st.id).obra_criada)}</button>` : `<button type="button" class="larga" id="bObra">🏗 Começar a obra com este orçamento</button>`) : ''}
+      ${st.id ? '<button type="button" class="larga" id="bExcluir" style="color:#b3261e">🗑 Excluir orçamento</button>' : ''}` : ''}</div>
+    <p class="salvo">${st.mudou ? '● Alterações ainda não salvas' : st.id ? '✓ Salvo' : ''}</p>`;
+  $('faixa').innerHTML = `<span>Custo previsto<br><b>${brl(c.total)}</b></span><span style="text-align:right">Por apto<br><b>${brl(c.porApto)}</b></span>`;
+  if (st.comparar) renderComparar();
+}
+function renderComparar() {
+  const l = orcs.map(o => ({ o, c: calcular({ ...novoDados(), ...o.dados }) })); if (!l.length) { $('cmp').innerHTML = '<div class="cmp dica" style="padding:12px">Salve pelo menos um orçamento para comparar.</div>'; return; }
+  const menor = Math.min(...l.map(x => x.c.porApto));
+  $('cmp').innerHTML = `<div class="cmp"><table><thead><tr><th>Orçamento</th><th>Blocos</th><th>Poste / baldrame / laje</th><th>Prazo</th><th>Total</th><th>Por apto</th><th>Venda sugerida (apto)</th></tr></thead><tbody>${l.map(({ o, c }) => `<tr class="${o.id === st.id ? 'on' : ''}" data-abre="${o.id}" style="cursor:pointer"><td>${esc(o.nome)}</td><td>${c.B}</td><td>${o.dados.poste === 'contrario' ? 'contrário' : 'lado'} / ${o.dados.baldrame ? 'alto' : 'normal'} / ${o.dados.usinada ? 'usinada' : 'na obra'}</td><td>${c.M} m</td><td>${brl(c.total)}</td><td class="${c.porApto === menor && l.length > 1 ? 'menor' : ''}">${brl(c.porApto)}</td><td>${brl(c.venda)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+// ----- edição -----
+// número digitado: "25.000" e "1.250,50" = milhar com ponto; "2,5" ou "2.5" = decimal
+const lerV = v => { v = String(v).trim(); return /^\d{1,3}(\.\d{3})+$/.test(v) ? +v.replace(/\./g, '') : lerNum(v); };
+function setK(path, val) {
+  const p = path.split('|'); let o = st.d;
+  for (let i = 0; i < p.length - 1; i++) { const k = /^\d+$/.test(p[i]) && Array.isArray(o) ? +p[i] : p[i]; o = (o[k] ??= {}); }
+  o[p.at(-1)] = val;
+}
+$('form').addEventListener('input', e => {
+  const t = e.target; if (!st.d) return;
+  if (t.id === 'oNome') { st.nome = t.value; st.mudou = true; return atualiza(); }
+  if (!t.dataset.k) return;
+  setK(t.dataset.k, t.dataset.txt ? t.value : (t.value.trim() === '' ? '' : lerV(t.value)));
+  st.mudou = true; atualiza();
+});
+$('form').addEventListener('toggle', e => { const s = e.target.closest?.('.sec'); if (!s) return; const a = new Set(JSON.parse(mem.ler('abertas', '["obra"]'))); s.open ? a.add(s.dataset.sec) : a.delete(s.dataset.sec); mem.gravar('abertas', JSON.stringify([...a])); }, true);
+$('form').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !st.d || !editor) return;
+  const d = b.dataset;
+  if (d.opc) { st.d[d.opc] = d.v === 'true' ? true : d.v === 'false' ? false : d.v; st.mudou = true; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return atualiza(); }
+  if (d.add) { st.d[d.add].push(d.add === 'ferr' ? { nome: '', q: 1, p: '' } : { nome: '', v: '' }); st.mudou = true; return renderForm(); }
+  if (d.sug) { if (!st.d[d.sug].some(x => x.nome === d.n)) st.d[d.sug].push(d.sug === 'ferr' ? { nome: d.n, q: 1, p: '' } : { nome: d.n, v: '' }); st.mudou = true; return renderForm(); }
+  if (d.rm) { const [k, i] = d.rm.split('|'); st.d[k].splice(+i, 1); st.mudou = true; return renderForm(); }
+  if (b.id === 'bBase') {     // consumo real: tudo o que chegou na obra escolhida ÷ blocos dela
+    const nome = $('baseObra').value, ob = obras.find(o => o.nome === nome); if (!nome) return toast('Escolha a obra.');
+    if (!ob?.blocos) return toast('Essa obra não tem blocos cadastrados.');
+    let n = 0; basicos().forEach(bs => { const q = entregas.filter(x => x.obra === nome && x.material === bs.m).reduce((a, x) => a + +x.quantidade, 0); if (q) { (st.d.basicos[bs.m] ??= {}).q = +(q / ob.blocos).toFixed(2); n++; } });
+    st.mudou = true; renderForm(); toast(n ? `${n} materiais preenchidos com o consumo real de ${nome} (por bloco).` : `Nenhuma entrega de materiais básicos registrada em ${nome}.`);
+  }
+});
+$('res').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'bSalvar') return salvar();
+  if (b.id === 'bPdf') return verPdf();
+  if (b.id === 'bDup') { st.id = null; st.nome = st.nome + ' (cenário 2)'; st.d = JSON.parse(JSON.stringify(st.d)); st.mudou = true; renderSel(); renderForm(); scrollTo(0, 0); return toast('Cópia criada. Mude o que quiser e salve: depois é só comparar.'); }
+  if (b.id === 'bObra') return virarObra();
+  if (b.id === 'bExcluir') { const o = orcs.find(x => x.id === st.id); if (!confirm(`Excluir o orçamento "${o.nome}"?`)) return;
+    try { ok(await sb.from('orcamentos').delete().eq('id', o.id)); orcs = orcs.filter(x => x !== o); registrar(`Orçamento excluído: ${o.nome}`); abrir(orcs[0]?.id ?? null); toast('Orçamento excluído.'); } catch (err) { toast('Não foi possível excluir: ' + msg(err)); } }
+});
+async function salvar() {
+  const nome = st.nome.trim(); if (!nome) { toast('Dê um nome ao orçamento.'); return $('oNome')?.focus(); }
+  const c = calcular(st.d), dados = { nome, dados: st.d, total: Math.round(c.total * 100) / 100, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome };
+  try {
+    if (st.id) { const [r] = ok(await sb.from('orcamentos').update(dados).eq('id', st.id).select()); Object.assign(orcs.find(o => o.id === st.id), r); }
+    else { const r = ok(await sb.from('orcamentos').insert({ ...dados, criado_por: perfil.nome }).select().single()); orcs.unshift(r); st.id = r.id; }
+    registrar(`Orçamento "${nome}": ${brl(c.total)} (${c.A} aptos, ${brl(c.porApto)} por apto)`);
+    st.mudou = false; mem.gravar('id', st.id); renderSel(); atualiza(); toast('Orçamento salvo.');
+  } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
+}
+async function virarObra() {
+  const o = orcs.find(x => x.id === st.id), d = st.d, nome = UP(o.nome.split(' — ')[0].replace(/\s*\(cenário.*\)$/i, '').trim());
+  if (st.mudou) return toast('Salve o orçamento antes.');
+  if (obras.some(x => x.nome === nome)) return toast(`Já existe a obra ${nome} em Obras › Cadastro.`);
+  if (!confirm(`Começar a obra ${nome} com este orçamento?\n\n• ${d.blocos} blocos, ${d.poste === 'contrario' ? 'contrário ao' : 'do lado do'} poste${d.endereco ? '\n• ' + d.endereco : ''}\n• Contrato de mão de obra: ${brl(d.mao)} por apartamento (Físico-Financeiro)`)) return;
+  try {
+    ok(await sb.from('crono_obras').insert({ nome, blocos: Math.round(+d.blocos), endereco: d.endereco || '', poste: d.poste }));
+    await sb.from('ff_contratos').upsert({ obra: nome, valor_unidade: +d.mao || 0 }).then(r => r.error && toast('Obra criada; o contrato do Físico-Financeiro não foi salvo (sem permissão).'));
+    ok(await sb.from('orcamentos').update({ obra_criada: nome }).eq('id', o.id)); o.obra_criada = nome; obras.push({ nome });
+    registrar(`Orçamento "${o.nome}" virou a obra ${nome}`); renderSel(); atualiza(); toast(`Obra ${nome} criada. Ela já aparece em Obras › Andamento.`);
+  } catch (err) { toast('Não foi possível criar a obra: ' + msg(err)); }
+}
+function abrir(id) {
+  const o = orcs.find(x => x.id === +id);
+  if (o) { st.id = o.id; st.nome = o.nome; st.d = { ...novoDados(), ...JSON.parse(JSON.stringify(o.dados)) }; st.d.ajustes = { ...novoDados().ajustes, ...st.d.ajustes }; st.d.containers = { ...novoDados().containers, ...st.d.containers }; }
+  else { st.id = null; st.nome = ''; st.d = null; }
+  st.mudou = false; mem.gravar('id', st.id ?? ''); renderSel(); renderForm();
+}
+$('selOrc').onchange = e => { if (st.mudou && !confirm('Sair sem salvar as alterações deste orçamento?')) { renderSel(); return; } abrir(e.target.value); };
+$('bNovo').onclick = () => { if (st.mudou && !confirm('Sair sem salvar as alterações deste orçamento?')) return;
+  st.id = null; st.nome = ''; st.d = novoDados(); st.mudou = true; mem.gravar('abertas', '["obra"]'); renderSel(); renderForm(); $('oNome').focus(); };
+$('bComparar').onclick = () => { st.comparar = !st.comparar; $('bComparar').setAttribute('aria-pressed', st.comparar); if (st.comparar) renderComparar(); else $('cmp').innerHTML = ''; };
+$('cmp').addEventListener('click', e => { const tr = e.target.closest('[data-abre]'); if (!tr) return; if (st.mudou && !confirm('Sair sem salvar as alterações deste orçamento?')) return; abrir(tr.dataset.abre); scrollTo(0, 0); });
+addEventListener('beforeunload', e => { if (st.mudou && editor) { e.preventDefault(); e.returnValue = ''; } });
+
+// ----- prévia e PDF -----
+function conteudoPdf() {
+  const d = st.d, c = calcular(d), pct = v => c.total ? (v / c.total * 100).toFixed(1).replace('.', ',') + '%' : '—';
+  const docs = DOCUMENTOS.filter(k => +d.docs[k]), loc = c.loc.filter(x => x.v), bas = c.bas.filter(x => x.v);
+  return { c, d, pct, docs, loc, bas };
+}
+function verPdf() {
+  const { c, d, pct, docs, loc, bas } = conteudoPdf();
+  const tab = (cab, linhas, pe) => `<table><thead><tr>${cab.map((h, i) => `<th class="${i ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map((v, i) => `<td class="${i ? 'n' : ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody>${pe ? `<tfoot><tr>${pe.map((v, i) => `<td class="${i ? 'n' : ''}">${v}</td>`).join('')}</tr></tfoot>` : ''}</table>`;
+  $('ovFolha').innerHTML = `<div class="fh"><img src="logo.jpg" alt="TMC Engenharia"><div><h3>ORÇAMENTO PREVISTO DA OBRA</h3><div style="color:#555">${esc(st.nome || 'Novo orçamento')} • ${new Date().toLocaleDateString('pt-BR')}</div></div></div>
+    <div class="fi"><span><b>Blocos:</b> ${c.B} (${c.A} apartamentos)</span><span><b>Prazo previsto:</b> ${c.M} meses</span><span><b>Poste:</b> ${d.poste === 'contrario' ? 'contrário ao poste' : 'do lado do poste'}</span><span><b>Baldrame:</b> ${d.baldrame ? 'alto' : 'normal'} • <b>Laje:</b> ${d.usinada ? 'concreto usinado' : 'concreto feito na obra'}</span>${d.endereco ? `<span style="grid-column:1/-1"><b>Endereço:</b> ${esc(d.endereco)}</span>` : ''}</div>
+    <div class="big"><div><small>Custo previsto</small><b>${brl(c.total)}</b></div><div><small>Por bloco</small><b>${brl(c.total / c.B)}</b></div><div><small>Por apartamento</small><b>${brl(c.porApto)}</b></div><div><small>Venda sugerida (apto, ${num(d.margem)}%)</small><b>${brl(c.venda)}</b></div></div>
+    <h4>Resumo por grupo</h4>${tab(['Grupo', 'Valor', '% do total'], CATS.filter(([k]) => c.v[k]).map(([k, t]) => [t, brl(c.v[k]), pct(c.v[k])]), ['TOTAL', brl(c.total), '100%'])}
+    ${bas.length ? `<h4>Materiais básicos</h4>${tab(['Material', 'Por bloco', 'Total', 'Preço', 'Valor'], bas.map(b => [esc(b.m) + (b.extra.length ? ` <small>(${b.extra.join(', ')})</small>` : ''), num(b.qb) + ' ' + esc(b.un), num(b.q), brl(b.p), brl(b.v)]))}` : ''}
+    ${c.v.modelo ? `<h4>Material do modelo (${c.mod.length} itens)</h4>${tab(['Categoria', 'Valor'], Object.entries(c.mod.reduce((a, x) => (a[x.cat] = (a[x.cat] || 0) + x.v, a), {})).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), brl(v)]))}${c.semPreco ? `<p style="color:#a0281e">${c.semPreco} itens do modelo ainda sem preço não entram.</p>` : ''}` : ''}
+    ${docs.length || d.terreno ? `<h4>Terreno e documentação</h4>${tab(['Item', 'Valor'], [...(+d.terreno ? [['Terreno', brl(d.terreno)]] : []), ...docs.map(k => [esc(k), brl(d.docs[k])])])}` : ''}
+    ${loc.length || c.v.cont ? `<h4>Locações e containers</h4>${tab(['Item', 'Qtd.', 'Meses', 'Valor'], [...(c.v.cont ? [['Container', num(d.containers.n), c.M, brl(c.v.cont)]] : []), ...loc.map(x => [esc(x.m), num(x.q), num(x.meses), brl(x.v)])])}` : ''}
+    ${(d.ferr || []).some(x => +x.q * +x.p) ? `<h4>Ferramentas</h4>${tab(['Ferramenta', 'Qtd.', 'Valor un.', 'Valor'], d.ferr.filter(x => +x.q * +x.p).map(x => [esc(x.nome), num(x.q), brl(x.p), brl(x.q * x.p)]))}` : ''}
+    ${(d.outros || []).some(x => +x.v) ? `<h4>Outros custos</h4>${tab(['Descrição', 'Valor'], d.outros.filter(x => +x.v).map(x => [esc(x.nome), brl(x.v)]))}` : ''}
+    <p style="margin-top:14px">Mão de obra: ${brl(d.mao)} por apartamento (${brl(c.v.mao)}). Imprevistos: ${num(d.imprevistos)}% (${brl(c.v.imp)}).</p>
+    <div class="rod"><span>TMC Engenharia • Orçamento previsto • valores estimados</span><span>${esc(perfil.nome)}</span></div>`;
+  $('ovTit').textContent = 'Orçamento — ' + (st.nome || 'novo');
+  abrirJanela($('ovO')); encaixarFolha($('ovCaixa'), $('ovEsc'), 794, $('ovFolha').offsetHeight);
+}
+$('ovFechar').onclick = () => fecharJanela($('ovO'));
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ovO').hidden) fecharJanela($('ovO')); });
+addEventListener('resize', () => { if (!$('ovO').hidden) encaixarFolha($('ovCaixa'), $('ovEsc'), 794, $('ovFolha').offsetHeight); });
+$('ovBaixar').onclick = async () => {
+  const b = $('ovBaixar'); b.disabled = true; b.textContent = 'Gerando…';
+  try {
+    const { c, d, pct, docs, loc, bas } = conteudoPdf(), jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), M = 14, OL = [122, 139, 111];
+    try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('ORÇAMENTO PREVISTO DA OBRA', 54, 18);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(80); doc.text(`${st.nome || 'Novo orçamento'} • ${new Date().toLocaleDateString('pt-BR')}`, 54, 24); doc.setTextColor(20);
+    doc.text(`Blocos: ${c.B} (${c.A} apartamentos)   •   Prazo: ${c.M} meses`, M, 38);
+    doc.text(`Poste: ${d.poste === 'contrario' ? 'contrário ao poste' : 'do lado do poste'}   •   Baldrame: ${d.baldrame ? 'alto' : 'normal'}   •   Laje: ${d.usinada ? 'concreto usinado' : 'concreto feito na obra'}`, M, 43);
+    if (d.endereco) doc.text('Endereço: ' + d.endereco, M, 48);
+    const R = { halign: 'right' }, base = { margin: { left: M, right: M }, headStyles: { fillColor: OL }, styles: { fontSize: 9, cellPadding: 1.6 }, footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold' } };
+    doc.autoTable({ ...base, startY: 53, head: [['Custo previsto', 'Por bloco', 'Por apartamento', `Venda sugerida (apto, ${num(d.margem)}%)`]], body: [[brl(c.total), brl(c.total / c.B), brl(c.porApto), brl(c.venda)]], styles: { fontSize: 11, cellPadding: 2.4, fontStyle: 'bold' } });
+    const sub = (t, head, body, foot, cs) => { let y = doc.lastAutoTable.finalY + 7; if (y > 260) { doc.addPage(); y = 20; } doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(t, M, y); doc.setFont('helvetica', 'normal');
+      doc.autoTable({ ...base, startY: y + 2, head: [head.map((h, i) => i ? { content: h, styles: R } : h)], body, foot: foot ? [foot.map((v, i) => i ? { content: v, styles: R } : v)] : undefined, columnStyles: cs || Object.fromEntries(head.map((_, i) => [i, i ? R : {}])) }); };
+    sub('Resumo por grupo', ['Grupo', 'Valor', '% do total'], CATS.filter(([k]) => c.v[k]).map(([k, t]) => [t, brl(c.v[k]), pct(c.v[k])]), ['TOTAL', brl(c.total), '100%']);
+    if (bas.length) sub('Materiais básicos', ['Material', 'Por bloco', 'Total', 'Preço', 'Valor'], bas.map(b => [b.m + (b.extra.length ? ` (${b.extra.join(', ')})` : ''), num(b.qb) + ' ' + b.un, num(b.q), brl(b.p), brl(b.v)]));
+    if (c.v.modelo) sub(`Material do modelo (${c.mod.length} itens${c.semPreco ? `; ${c.semPreco} sem preço não entram` : ''})`, ['Categoria', 'Valor'], Object.entries(c.mod.reduce((a, x) => (a[x.cat] = (a[x.cat] || 0) + x.v, a), {})).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, brl(v)]));
+    if (docs.length || +d.terreno) sub('Terreno e documentação', ['Item', 'Valor'], [...(+d.terreno ? [['Terreno', brl(d.terreno)]] : []), ...docs.map(k => [k, brl(d.docs[k])])]);
+    if (loc.length || c.v.cont) sub('Locações e containers', ['Item', 'Qtd.', 'Meses', 'Valor'], [...(c.v.cont ? [['Container', num(d.containers.n), c.M, brl(c.v.cont)]] : []), ...loc.map(x => [x.m, num(x.q), num(x.meses), brl(x.v)])]);
+    if ((d.ferr || []).some(x => +x.q * +x.p)) sub('Ferramentas', ['Ferramenta', 'Qtd.', 'Valor un.', 'Valor'], d.ferr.filter(x => +x.q * +x.p).map(x => [x.nome, num(x.q), brl(x.p), brl(x.q * x.p)]));
+    if ((d.outros || []).some(x => +x.v)) sub('Outros custos', ['Descrição', 'Valor'], d.outros.filter(x => +x.v).map(x => [x.nome, brl(x.v)]));
+    let y = doc.lastAutoTable.finalY + 7; if (y > 275) { doc.addPage(); y = 20; } doc.setFontSize(9); doc.text(`Mão de obra: ${brl(d.mao)} por apartamento (${brl(c.v.mao)}). Imprevistos: ${num(d.imprevistos)}% (${brl(c.v.imp)}). Valores estimados.`, M, y, { maxWidth: 182 });
+    const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • Orçamento previsto • ' + (st.nome || ''), M, 290); doc.text(`Página ${i} de ${n}`, 196, 290, { align: 'right' }); }
+    doc.save(nomeArquivo('orcamento', st.nome || 'novo', hojeISO()));
+  } catch (err) { toast('Não foi possível gerar o PDF: ' + msg(err)); }
+  b.disabled = false; b.textContent = '⬇ Baixar PDF';
+};
+
+(async () => {
+  ({ perfil, editor } = await TMC.iniciarPagina('orcamentos', carregar));
+  const id = +mem.ler('id'); abrir(orcs.some(o => o.id === id) ? id : orcs[0]?.id ?? null);
+  TMC.mostrarPagina();
+})().catch(TMC.falhaAoAbrir);
+</script>
+</body>
+</html>

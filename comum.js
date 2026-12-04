@@ -224,7 +224,7 @@ TMC.MENU = [
     { t: 'Cadastro', p: 'cronograma.html?tela=o', m: 'cronograma' },
     { t: 'Andamento', p: 'obras.html', m: 'cronograma' },
     { t: 'Entregues', p: 'obras.html?ver=entregues', m: 'cronograma' },
-    { t: 'Orçamentos', p: 'construcao.html?p=orcamentos', novo: true }] },
+    { t: 'Orçamentos', p: 'orcamentos.html', m: 'orcamentos' }] },
   { t: 'Compras', ic: '🛒', p: 'material.html', m: 'material' },
   { t: 'Estoque', ic: '📦', sub: [
     { t: 'Materiais', p: 'estoque.html', m: 'estoque' },
