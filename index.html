@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>TMC Engenharia | Sistema</title>
-<link rel="stylesheet" href="estilo.css?v=20261204h">
+<link rel="stylesheet" href="estilo.css?v=20261204i">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a}
 a{color:inherit;text-decoration:none}
@@ -90,9 +90,12 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .esperando{color:#b9b3a6!important}
 /* gráficos do Início */
 :root{--exec:#3f8f4f;--pago:#257de0}
-.graficos{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;padding-block:14px 36px;align-items:start}
-.graficos .g{grid-column:span 3}.graficos .p{grid-column:span 2}
-@media (max-width:1200px){.graficos{grid-template-columns:1fr 1fr}.graficos .g,.graficos .p{grid-column:span 1}}
+.graficos{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;padding-block:14px 36px;align-items:stretch}
+.graficos .pc{display:flex;flex-direction:column}
+.graficos .pc .hb,.graficos .pc .hb2{flex:1;align-content:space-between}
+.graficos .pc .mais{margin-top:auto;padding-top:8px}
+.graficos .pc{grid-column:span var(--sp,2)}
+@media (max-width:1200px){.graficos{grid-template-columns:1fr 1fr}.graficos .pc{grid-column:span 1}.graficos .pc:last-child:nth-child(odd){grid-column:1/-1}}
 .pc{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:16px 18px;min-width:0}
 .pc h2{margin:0 0 2px;font-size:16px}
 .pc .sub2{margin:0 0 12px;font-size:12.5px;color:var(--suave)}
@@ -162,10 +165,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204h"></script>
-<script src="comum.js?v=20261204h"></script>
-<script src="setores.js?v=20261204h"></script>
-<script src="fisico.js?v=20261204h"></script>
+<script src="config.js?v=20261204i"></script>
+<script src="comum.js?v=20261204i"></script>
+<script src="setores.js?v=20261204i"></script>
+<script src="fisico.js?v=20261204i"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -387,7 +390,9 @@ function desenhaGraficos(n, ob) {
   const av = avisosDaObra(ob);
   if (av) cards.push(`<section class="pc p"><h2>⚠️ Hora de comprar</h2><p class="sub2">Setores perto do fim e o que falta comprar para a próxima etapa</p>${av.length
     ? `<ul class="compra">${av.map(a => `<li>${textoAviso(a)}</li>`).join('')}</ul><a class="mais" href="material.html?obra=${encodeURIComponent(ob.nome)}&aba=compras">Abrir a Lista de compras ›</a>` : '<p class="vazio2">Nada para comprar agora nesta obra ✅</p>'}</section>`);
-  $('graficos').innerHTML = cards.join(''); $('graficos').hidden = !cards.length;
+  // os quadros de cada fileira dividem a largura toda (sem sobrar espaço vazio): grandes 1 ou 2 por fileira, pequenos até 3
+  const nG = cards.filter(c => c.includes('class="pc g"')).length, nP = cards.length - nG;
+  $('graficos').innerHTML = cards.map(c => c.replace(/^<section class="pc (g|p)"/, (m, t) => `${m} style="--sp:${t === 'g' ? 6 / Math.min(2, nG) : 6 / Math.min(3, nP)}"`)).join(''); $('graficos').hidden = !cards.length;
 }
 const kpi = (t, v, s = '', alerta = false) => v === '…' && falhou.size && [...falhou].some(m => t.toLowerCase().includes({ cronograma: 'andamento', material: 'material', retrabalhos: 'retrabalho', folha: 'folha' }[m])) ? kpi(t, '—', 'não carregou') : `<div class="kpi ${alerta ? 'alerta' : ''}"><small>${t}</small><b class="num">${v}</b><i>${s}</i></div>`;
 // "Continuar de onde parou": vistoria em andamento guardada neste aparelho
