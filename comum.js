@@ -104,6 +104,17 @@ async function pedirContainers(obra, qtds, itens, quem) {
   ok(await sb.from('loc_pedido_itens').insert(l.map(i => ({ pedido_id: p.id, item: i.nome, quantidade: +qtds[i.nome], valor_mensal: +i.valor_mensal }))));
   return l.reduce((a, i) => a + +qtds[i.nome], 0);
 }
+// Lotes (Cadastro da obra e Orçamento): 1 lote = Unificação "não se aplica"; 2 ou mais = Unificação precisa ser feita (volta para pendente se estava "não se aplica")
+async function unificacao(obra, lotes, quem) {
+  if (!(lotes > 0)) return '';
+  try {
+    const at = ok(await sb.from('docs_obra').select('status').eq('obra', obra).eq('doc', 'Unificação'))[0]?.status;
+    const por = { atualizado_em: new Date().toISOString(), atualizado_por: quem };
+    if (lotes === 1 && !at) { ok(await sb.from('docs_obra').upsert({ obra, doc: 'Unificação', status: 'na', obs: '1 lote: não precisa unificar', ...por }, { onConflict: 'obra,doc' })); return ' Unificação: não se aplica (1 lote).'; }
+    if (lotes > 1 && at === 'na') { ok(await sb.from('docs_obra').update({ status: null, obs: '', ...por }).eq('obra', obra).eq('doc', 'Unificação')); }
+    return lotes > 1 && at !== 'ok' ? ` ${lotes} lotes: a Unificação entra na Documentação.` : '';
+  } catch (e) { return ' (A Documentação não foi atualizada: precisa poder editar a Documentação.)'; }
+}
 // Prazo médio de cada documento (dias), usado para sugerir a previsão ao marcar "Em andamento".
 const DOC_PRAZO = { 'Certidão resumida': 7, 'ITBI': 14, 'Numeração': 21, 'Unificação': 30, 'Escritura': 30, 'Licença ambiental': 45, 'Alvará': 30,
   'Quadro de áreas': 7, 'Manifestos': 14, 'BCI': 30, 'Água e energia': 30, 'Habite-se': 30, 'Certidão de averbação': 15, 'Averbação da construção': 30, 'Engenharia': 15 };

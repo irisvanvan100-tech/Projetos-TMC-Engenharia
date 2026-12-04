@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Cronograma | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204o">
+<link rel="stylesheet" href="estilo.css?v=20261204p">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -57,7 +57,7 @@ td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
 body.view .lt button:not(.on){display:none}
 body.busy{cursor:progress}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204o">
+<link rel="stylesheet" href="tema.css?v=20261204p">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -78,10 +78,10 @@ body.busy{cursor:progress}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204o"></script>
-<script src="comum.js?v=20261204o"></script>
-<script src="setores.js?v=20261204o"></script>
-<script src="fisico.js?v=20261204o"></script>
+<script src="config.js?v=20261204p"></script>
+<script src="comum.js?v=20261204p"></script>
+<script src="setores.js?v=20261204p"></script>
+<script src="fisico.js?v=20261204p"></script>
 <script>
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
@@ -152,7 +152,7 @@ async function salvarObra() {
       obras.push(dados); obras.sort((a, x) => a.nome.localeCompare(x.nome));
       const qtds = {}; document.querySelectorAll('[data-cont]').forEach(i => qtds[i.dataset.cont] = Math.max(0, parseInt(i.value) || 0));
       st.obra = nome; st.bloco = 0; registrar(`Obra cadastrada: ${nome} (${b} blocos, ${b * 4} aptos, ${textoPoste(poste)})`); render();
-      const n = await pedirContainers(nome, qtds, conts, perfil.nome).catch(() => -1), u = await unificacao(nome, lotes);
+      const n = await pedirContainers(nome, qtds, conts, perfil.nome).catch(() => -1), u = await unificacao(nome, lotes, perfil.nome);
       if (n > 0) registrar(`${nome}: pedido de ${n} container(s) em Locações`);
       toast(n < 0 ? 'Obra cadastrada, mas o pedido de container não foi salvo (precisa poder editar Locações).' : `Obra cadastrada${n ? ` e ${n} container(s) pedido(s) em Locações` : ''}.${u}`);
     } else {
@@ -160,20 +160,9 @@ async function salvarObra() {
       if (nome !== o.nome) { status[nome] = status[o.nome]; delete status[o.nome]; if (st.obra === o.nome) st.obra = nome; }
       registrar(`Obra ${o.nome}${nome !== o.nome ? ' renomeada para ' + nome : ''}: ${b} blocos, ${textoPoste(poste)}${endereco ? ', ' + endereco : ''}`);
       Object.assign(o, dados); if (st.obra === nome && st.bloco >= b) st.bloco = 0;
-      st.edita = null; render(); toast('Obra atualizada.' + await unificacao(nome, lotes));
+      st.edita = null; render(); toast('Obra atualizada.' + await unificacao(nome, lotes, perfil.nome));
     }
   } catch (e) { toast('Não foi possível salvar: ' + msg(e)); }
-}
-// Lotes: 1 lote = Unificação "não se aplica"; 2 ou mais = Unificação precisa ser feita (volta para pendente se estava "não se aplica")
-async function unificacao(obra, lotes) {
-  if (!(lotes > 0)) return '';
-  try {
-    const at = ok(await sb.from('docs_obra').select('status').eq('obra', obra).eq('doc', 'Unificação'))[0]?.status;
-    const quem = { atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome };
-    if (lotes === 1 && !at) { ok(await sb.from('docs_obra').upsert({ obra, doc: 'Unificação', status: 'na', obs: '1 lote: não precisa unificar', ...quem }, { onConflict: 'obra,doc' })); return ' Unificação: não se aplica (1 lote).'; }
-    if (lotes > 1 && at === 'na') { ok(await sb.from('docs_obra').update({ status: null, obs: '', ...quem }).eq('obra', obra).eq('doc', 'Unificação')); }
-    return lotes > 1 && at !== 'ok' ? ` ${lotes} lotes: a Unificação entra na Documentação.` : '';
-  } catch (e) { return ' (A Documentação não foi atualizada: precisa poder editar a Documentação.)'; }
 }
 function editObra(i) { st.edita = i; render(); scrollTo(0, 0); $('on').focus(); }
 async function delObra(i, ancora) {

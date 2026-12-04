@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Orçamentos | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261204o">
+<link rel="stylesheet" href="estilo.css?v=20261204p">
 <style>
 :root{--ok:#3f8f4f}
 main{max-width:1280px;margin:0 auto;padding:14px 20px 90px}
@@ -92,7 +92,7 @@ label.f{display:block;font-size:12.5px;font-weight:600;color:#4f564a;margin:10px
 .folhaO .rod{margin-top:24px;font-size:10px;color:#777;display:flex;justify-content:space-between}
 body.view .soEd{display:none!important}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261204o">
+<link rel="stylesheet" href="tema.css?v=20261204p">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -119,8 +119,8 @@ body.view .soEd{display:none!important}
   <div class="ovbody"><div id="ovCaixa" style="overflow:hidden;max-width:794px;margin:0 auto"><div class="scaler" id="ovEsc"><article class="folhaO" id="ovFolha"></article></div></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261204o"></script>
-<script src="comum.js?v=20261204o"></script>
+<script src="config.js?v=20261204p"></script>
+<script src="comum.js?v=20261204p"></script>
 <script>
 // ============================================================
 // ORÇAMENTOS: previsão do custo da obra antes de começar.
@@ -203,6 +203,8 @@ function renderForm() {
     sec(1, 'obra', 'A obra', `<div class="lin"><div style="flex:2 1 260px"><label class="f">Nome do orçamento / obra</label><input type="text" id="oNome" value="${esc(st.nome)}" placeholder="Ex.: RESIDENCIAL NOVO — cenário 1" ${editor ? '' : 'disabled'}></div>
         <div><label class="f">Blocos (4 aptos cada)</label>${campo('blocos', d.blocos)}</div><div><label class="f">Prazo da obra (meses)</label>${campo('meses', d.meses)}</div></div>
       <label class="f">Endereço</label><input type="text" data-k="endereco" data-txt="1" value="${esc(d.endereco)}" placeholder="Rua, número, bairro, cidade" ${editor ? '' : 'disabled'}>
+      <div class="lin"><div><label class="f">Tamanho do lote (m²)</label>${campo('lote_m2', d.lote_m2)}</div><div><label class="f">Quantos lotes a obra ocupa?</label>${campo('lotes', d.lotes, 'inputmode="numeric"')}</div></div>
+      <p class="dica" id="loteTxt"></p>
       <div class="lin"><div><label class="f">Posição em relação ao poste</label>${opcoes('poste', d.poste, [['lado', 'Do lado do poste'], ['contrario', 'Contrário ao poste']])}</div>
         <div><label class="f">Baldrame</label>${opcoes('baldrame', d.baldrame, [[false, 'Normal'], [true, 'Alto (mais tijolo)']])}</div>
         <div><label class="f">Laje</label>${opcoes('usinada', d.usinada, [[false, 'Concreto feito na obra'], [true, 'Concreto usinado']])}</div></div>
@@ -248,6 +250,7 @@ function atualiza() {
   c.loc.forEach(x => { const t = document.querySelector(`[data-lt="${CSS.escape(x.m)}"]`); if (t) t.textContent = x.v ? brl(x.v) : '—'; });
   ['ferr', 'outros'].forEach(k => (d[k] || []).forEach((x, i) => { const t = document.querySelector(`[data-lt2="${k}|${i}"]`); if (t) t.textContent = brl(k === 'ferr' ? (+x.q || 0) * (+x.p || 0) : +x.v || 0); }));
   if ($('maoTxt')) $('maoTxt').textContent = `${brl(d.mao)} × ${c.A} apartamentos = ${brl(c.v.mao)} (${brl(d.mao * 4)} por bloco). Este valor vira o contrato no Físico-Financeiro quando o orçamento virar obra.`;
+  if ($('loteTxt')) $('loteTxt').innerHTML = +d.lotes > 1 ? `📐 ${num(d.lotes)} lotes: precisa da <b>Unificação</b> (entra na Documentação da obra).` : +d.lotes === 1 ? '📐 1 lote: Unificação não se aplica.' : 'Ex.: 1 bloco ocupa 2 lotes. Com 2 lotes ou mais, a obra precisa da Unificação.';
   if ($('contTxt')) $('contTxt').textContent = `${num(d.containers.n || 0)} container(s) × ${brl(d.containers.mensal)} × ${c.M} meses = ${brl(c.v.cont)}`;
   // resumo
   $('res').innerHTML = `<div class="cxR total"><small>Custo previsto da obra</small><b>${brl(c.total)}</b>
@@ -321,16 +324,18 @@ async function salvar() {
 async function virarObra() {
   const o = orcs.find(x => x.id === st.id), d = st.d, nome = UP(o.nome.split(' — ')[0].replace(/\s*\(cenário.*\)$/i, '').trim());
   if (st.mudou) return toast('Salve o orçamento antes.');
+  if (!(+d.lotes > 0)) return toast('Informe quantos lotes a obra ocupa (em "A obra").');
   if (obras.some(x => x.nome === nome)) return toast(`Já existe a obra ${nome} em Obras › Cadastro.`);
   const qtds = {}; locItens.forEach(i => { if (ehContainer(i.nome)) qtds[i.nome] = +d.loc?.[i.nome]?.q || 0; });
   const tc = locItens.filter(i => qtds[i.nome] > 0).map(i => `${num(qtds[i.nome])} ${bonito(i.nome).toLowerCase()}`).join(', ');
-  if (!confirm(`Começar a obra ${nome} com este orçamento?\n\n• ${d.blocos} blocos, ${d.poste === 'contrario' ? 'contrário ao' : 'do lado do'} poste${d.endereco ? '\n• ' + d.endereco : ''}\n• Contrato de mão de obra: ${brl(d.mao)} por apartamento (Físico-Financeiro)${tc ? '\n• Pedido em Locações: ' + tc : ''}`)) return;
+  if (!confirm(`Começar a obra ${nome} com este orçamento?\n\n• ${d.blocos} ${+d.blocos === 1 ? "bloco" : "blocos"}, ${d.poste === 'contrario' ? 'contrário ao' : 'do lado do'} poste${d.endereco ? '\n• ' + d.endereco : ''}\n• ${num(d.lotes)} ${+d.lotes === 1 ? 'lote (Unificação não se aplica)' : 'lotes (precisa de Unificação)'}\n• Contrato de mão de obra: ${brl(d.mao)} por apartamento (Físico-Financeiro)${tc ? '\n• Pedido em Locações: ' + tc : ''}`)) return;
   try {
-    ok(await sb.from('crono_obras').insert({ nome, blocos: Math.round(+d.blocos), endereco: d.endereco || '', poste: d.poste }));
+    ok(await sb.from('crono_obras').insert({ nome, blocos: Math.round(+d.blocos), endereco: d.endereco || '', poste: d.poste, lote_m2: +d.lote_m2 || null, lotes: Math.round(+d.lotes) }));
+    const u = await unificacao(nome, Math.round(+d.lotes), perfil.nome);
     await sb.from('ff_contratos').upsert({ obra: nome, valor_unidade: +d.mao || 0 }).then(r => r.error && toast('Obra criada; o contrato do Físico-Financeiro não foi salvo (sem permissão).'));
     if (tc) await pedirContainers(nome, qtds, locItens, perfil.nome).catch(() => toast('Obra criada; o pedido de container não foi salvo (precisa poder editar Locações).'));
     ok(await sb.from('orcamentos').update({ obra_criada: nome }).eq('id', o.id)); o.obra_criada = nome; obras.push({ nome });
-    registrar(`Orçamento "${o.nome}" virou a obra ${nome}`); renderSel(); atualiza(); toast(`Obra ${nome} criada. Ela já aparece em Obras › Andamento.`);
+    registrar(`Orçamento "${o.nome}" virou a obra ${nome}`); renderSel(); atualiza(); toast(`Obra ${nome} criada. Ela já aparece em Obras › Andamento.${u}`);
   } catch (err) { toast('Não foi possível criar a obra: ' + msg(err)); }
 }
 function abrir(id) {
