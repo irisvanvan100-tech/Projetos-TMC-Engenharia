@@ -137,3 +137,9 @@ html.escuro :is(.folha,.folhaC,.folhaL,.folhaO,.paper){background:#fff!important
 html.escuro .overlay{background:#0e110c}
 html.escuro .anel span,html.escuro .anelO span{background:var(--sup)!important;color:var(--tinta)}
 html.escuro #avisoCopia{background:var(--at-f);color:var(--texto);border-color:var(--linha)}
+
+/* Início no celular: saudação e sino na mesma linha; "Sair" fica no menu ☰ */
+.topo2 .lim{flex-wrap:nowrap!important;align-items:flex-start}
+.topo2 h1{min-width:0!important}
+.topo2 .acoes{flex:none}
+@media (max-width:900px){body.comLat .topo2 .sair{display:none!important}.topo2 h1{font-size:20px!important}.topo2 .lim{gap:10px!important}}
