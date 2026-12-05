@@ -306,6 +306,53 @@ create table if not exists listas_compra (
 alter table listas_compra add column if not exists comprada_em timestamptz;
 alter table listas_compra add column if not exists comprada_por text;
 alter table listas_compra add column if not exists fornecedor text not null default '';
+
+-- ----------------------------------------------------------------------------
+-- 4b-2) FORNECEDORES E COTAÇÕES (menu Obras › Cotações)
+--     A lista de compras vai para 3 a 5 fornecedores (link ou WhatsApp). Cada um responde preço e prazo
+--     por item numa página própria, sem login (cotacao_resposta.html, pelo código secreto do link).
+--     O sistema monta o quadro comparativo; ao fechar, os itens entram no estoque com o preço escolhido.
+-- ----------------------------------------------------------------------------
+create table if not exists fornecedores (
+  id bigint generated always as identity primary key,
+  nome text not null unique,
+  telefone text not null default '',          -- WhatsApp com DDD
+  email text not null default '',
+  contato text not null default '',
+  categorias text not null default '',        -- o que vende (texto livre)
+  obs text not null default '',
+  criado_em timestamptz not null default now()
+);
+create table if not exists cotacoes (
+  id bigint generated always as identity primary key,
+  obra text not null,
+  nome text not null,
+  itens jsonb not null default '[]',          -- [{"material": "CIMENTO", "unidade": "SACO", "quantidade": 50}, ...]
+  lista_id bigint references listas_compra(id) on delete set null,
+  prazo_resposta date,
+  status text not null default 'aberta' check (status in ('aberta', 'fechada', 'cancelada')),
+  escolhas jsonb,                             -- {"CIMENTO": id do fornecedor escolhido, ...}
+  criado_por text,
+  criado_em timestamptz not null default now(),
+  fechada_em timestamptz,
+  fechada_por text
+);
+create index if not exists cotacoes_idx on cotacoes (criado_em desc);
+create table if not exists cotacao_fornecedores (
+  id bigint generated always as identity primary key,
+  cotacao_id bigint not null references cotacoes on delete cascade,
+  fornecedor_id bigint not null references fornecedores on delete restrict,
+  token uuid not null unique default gen_random_uuid(),   -- código secreto do link do fornecedor
+  enviado_em timestamptz,
+  respondido_em timestamptz,
+  respondido_por text,                        -- vazio = o próprio fornecedor pelo link
+  respostas jsonb not null default '{}',      -- {"CIMENTO": {"preco": 38.5, "prazo": 2, "obs": ""}, ...}
+  frete numeric(12,2) not null default 0,
+  pagamento text not null default '',
+  obs text not null default '',
+  unique (cotacao_id, fornecedor_id)
+);
+create index if not exists cotacao_fornecedores_cot_idx on cotacao_fornecedores (cotacao_id);
 create index if not exists listas_compra_idx on listas_compra (criado_em desc);
 
 -- "Apelidos" aprendidos na lista de materiais: o que foi digitado -> material do cadastro
@@ -655,6 +702,7 @@ do $$ declare
     "materiais": "estoque", "movimentos": "estoque", "material_apelidos": "estoque",
     "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "material", "compras_fora": "material",
     "material_precos": "material", "material_entregas": "material",
+    "fornecedores": "material", "cotacoes": "material", "cotacao_fornecedores": "material",
     "ff_contratos": "fisico", "ff_medicoes": "fisico",
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos",
     "docs_obra": "documentacao",
@@ -1216,3 +1264,28 @@ create trigger crono_status_planilha after insert or update or delete on crono_s
 
 -- Avisa o Supabase para recarregar a lista de tabelas (evita o erro "schema cache")
 notify pgrst, 'reload schema';
+
+-- ----------------------------------------------------------------------------
+-- COTAÇÃO: o fornecedor abre e responde pelo link, sem login. Só enxerga a cotação do código dele
+-- e só consegue responder enquanto ela estiver aberta.
+-- ----------------------------------------------------------------------------
+create or replace function cotacao_por_token(p_token uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('fornecedor', f.nome, 'cotacao', c.nome, 'obra', c.obra, 'itens', c.itens, 'status', c.status,
+    'prazo', c.prazo_resposta, 'respostas', cf.respostas, 'frete', cf.frete, 'pagamento', cf.pagamento, 'obs', cf.obs, 'respondido_em', cf.respondido_em)
+  from cotacao_fornecedores cf join cotacoes c on c.id = cf.cotacao_id join fornecedores f on f.id = cf.fornecedor_id
+  where cf.token = p_token
+$$;
+create or replace function responder_cotacao(p_token uuid, p_respostas jsonb, p_frete numeric, p_pagamento text, p_obs text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_respostas is null or jsonb_typeof(p_respostas) <> 'object' or length(p_respostas::text) > 100000 then return false; end if;
+  update cotacao_fornecedores cf set respostas = p_respostas, frete = greatest(coalesce(p_frete, 0), 0),
+    pagamento = left(coalesce(p_pagamento, ''), 200), obs = left(coalesce(p_obs, ''), 1000), respondido_em = now(), respondido_por = null
+  from cotacoes c where cf.token = p_token and c.id = cf.cotacao_id and c.status = 'aberta';
+  return found;
+end $$;
+revoke all on function cotacao_por_token(uuid) from public;
+revoke all on function responder_cotacao(uuid, jsonb, numeric, text, text) from public;
+grant execute on function cotacao_por_token(uuid) to anon, authenticated;
+grant execute on function responder_cotacao(uuid, jsonb, numeric, text, text) to anon, authenticated;

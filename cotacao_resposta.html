@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icone.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5f6f55">
+<meta name="robots" content="noindex">
+<title>Cotação de preços | TMC Engenharia</title>
+<link rel="stylesheet" href="tema.css?v=20261204w">
+<style>
+body{margin:0;background:var(--fundo)}
+.topoR{background:var(--marca);color:#fff;padding:18px 16px 46px}
+.topoR .in{max-width:760px;margin:0 auto}.topoR small{opacity:.85}.topoR h1{color:#fff;margin:4px 0 0;font-size:21px}
+main{max-width:760px;margin:-34px auto 40px;padding:0 12px}
+.cx{background:var(--sup);border:1px solid var(--linha);border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:var(--sombra)}
+.cx h2{margin:0 0 4px;font-size:16px}.cx p{margin:0 0 6px;color:var(--suave)}
+.it{border-top:1px solid var(--linha);padding:12px 0;display:grid;grid-template-columns:1fr 130px 96px;gap:8px;align-items:center}
+.it:first-of-type{border-top:0}.it b{color:var(--tinta)}.it small{display:block;color:var(--suave)}
+.it .tt{grid-column:1/-1;font-size:13px;color:var(--suave);text-align:right}
+@media (max-width:520px){.it{grid-template-columns:1fr 1fr}.it .nm{grid-column:1/-1}}
+label.mini{display:block;font-size:12px;color:var(--suave);margin:0 0 2px}
+input,textarea{width:100%;box-sizing:border-box;padding:11px 10px;border:1px solid var(--linha);border-radius:10px;font:inherit;background:var(--sup);color:var(--tinta)}
+input:focus,textarea:focus{outline:2px solid var(--marca);outline-offset:1px}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:520px){.duas{grid-template-columns:1fr}}
+.tot{display:flex;justify-content:space-between;align-items:center;font-size:15px}.tot b{font-size:22px;color:var(--tinta)}
+.enviar{width:100%;border:0;border-radius:12px;background:var(--marca);color:#fff;font:700 16px/1 var(--fonte);padding:16px;cursor:pointer}
+.enviar:disabled{opacity:.6}
+.fim{text-align:center;padding:30px 16px}.fim .ic{font-size:42px}
+.aviso{background:var(--at-f);color:var(--at);border-radius:10px;padding:10px 12px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="topoR"><div class="in"><small>TMC Engenharia • cotação de preços</small><h1 id="tit">Carregando…</h1></div></div>
+<main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=20261204w"></script>
+<script src="comum.js?v=20261204w"></script>
+<script>
+// Página do FORNECEDOR (sem login): abre pelo link da cotação, coloca preço e prazo de cada item e envia.
+// Só enxerga a cotação do código do link (função cotacao_por_token no banco).
+const token = new URLSearchParams(location.search).get('t');
+let C = null;
+const valor = id => lerNum($(id).value) || 0;
+function total() {
+  let t = 0; C.itens.forEach((i, k) => { const p = lerNum($('p' + k).value) || 0; t += p * i.quantidade; $('tt' + k).textContent = p ? brl(p * i.quantidade) : ''; });
+  $('soma').textContent = brl(t + valor('frete'));
+}
+function tela() {
+  const r = C.respostas || {}, aberta = C.status === 'aberta';
+  $('tit').textContent = C.cotacao;
+  if (!aberta) { $('app').innerHTML = `<div class="cx fim"><div class="ic">🔒</div><h2>Esta cotação foi encerrada</h2><p>Obrigado, ${esc(C.fornecedor)}. A TMC Engenharia já fechou esta compra.</p></div>`; return; }
+  $('app').innerHTML = `<div class="cx"><h2>Olá, ${esc(C.fornecedor)}!</h2><p>Obra <b>${esc(C.obra)}</b> • ${C.itens.length} itens${C.prazo ? ` • responder até <b>${fmtData(C.prazo)}</b>` : ''}.</p>
+      <p>Coloque o <b>preço unitário</b> e o <b>prazo de entrega</b> (em dias) de cada item. Deixe em branco o que você não tiver.</p>
+      ${C.respondido_em ? `<p class="aviso">Você já respondeu em ${fmtData(String(C.respondido_em).slice(0, 10))}. Pode corrigir e enviar de novo.</p>` : ''}</div>
+    <div class="cx">${C.itens.map((i, k) => { const x = r[i.material] || {};
+      return `<div class="it"><div class="nm"><b>${esc(bonito(i.material))}</b><small>${num(i.quantidade)} ${esc(i.unidade || '')}</small></div>
+        <div><label class="mini" for="p${k}">Preço unitário (R$)</label><input id="p${k}" inputmode="decimal" placeholder="0,00" value="${x.preco != null ? String(x.preco).replace('.', ',') : ''}"></div>
+        <div><label class="mini" for="z${k}">Prazo (dias)</label><input id="z${k}" inputmode="numeric" placeholder="ex.: 3" value="${x.prazo ?? ''}"></div><div class="tt" id="tt${k}"></div></div>`; }).join('')}</div>
+    <div class="cx"><div class="duas"><div><label class="mini" for="frete">Frete (R$)</label><input id="frete" inputmode="decimal" placeholder="0,00" value="${+C.frete ? String(C.frete).replace('.', ',') : ''}"></div>
+      <div><label class="mini" for="pag">Forma de pagamento</label><input id="pag" placeholder="Ex.: 30 dias no boleto" value="${esc(C.pagamento || '')}"></div></div>
+      <div style="margin-top:10px"><label class="mini" for="obs">Observação</label><textarea id="obs" rows="2" placeholder="Ex.: preço válido por 7 dias">${esc(C.obs || '')}</textarea></div></div>
+    <div class="cx"><div class="tot"><span>Total (itens + frete)</span><b id="soma">R$ 0,00</b></div></div>
+    <button type="button" class="enviar" id="enviar">Enviar cotação</button>`;
+  $('app').addEventListener('input', total); total();
+  $('enviar').onclick = enviar;
+}
+async function enviar() {
+  const respostas = {};
+  C.itens.forEach((i, k) => { const p = lerNum($('p' + k).value), z = $('z' + k).value.trim(); if (p > 0) respostas[i.material] = { preco: Math.round(p * 100) / 100, prazo: z === '' ? '' : parseInt(z) || 0 }; });
+  if (!Object.keys(respostas).length) return toast('Coloque o preço de pelo menos um item.');
+  const b = $('enviar'); b.disabled = true; b.textContent = 'Enviando…';
+  const { data, error } = await sb.rpc('responder_cotacao', { p_token: token, p_respostas: respostas, p_frete: valor('frete'), p_pagamento: $('pag').value.trim(), p_obs: $('obs').value.trim() });
+  if (error || !data) { b.disabled = false; b.textContent = 'Enviar cotação'; return toast(error ? 'Não foi possível enviar: ' + msg(error) : 'Esta cotação foi encerrada e não recebe mais respostas.'); }
+  $('app').innerHTML = `<div class="cx fim"><div class="ic">✅</div><h2>Cotação enviada!</h2><p>Obrigado, ${esc(C.fornecedor)}. A TMC Engenharia recebeu seus preços (${Object.keys(respostas).length} de ${C.itens.length} itens).</p>
+    <p>Se precisar corrigir, é só abrir este mesmo link de novo enquanto a cotação estiver aberta.</p></div>`;
+}
+(async () => {
+  if (!/^[0-9a-f-]{36}$/i.test(token || '')) throw new Error('Link incompleto. Peça o link de novo para a TMC Engenharia.');
+  const { data, error } = await sb.rpc('cotacao_por_token', { p_token: token });
+  if (error) throw error;
+  if (!data) throw new Error('Cotação não encontrada. Confira se o link está completo.');
+  C = data; tela();
+})().catch(e => { $('tit').textContent = 'Cotação de preços'; $('app').innerHTML = `<div class="cx fim"><div class="ic">⚠️</div><h2>Não foi possível abrir</h2><p>${esc(msg(e))}</p></div>`; });
+</script>
+</body>
+</html>

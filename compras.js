@@ -103,7 +103,7 @@ function linhaCompra(x) {
 function rListas() {
   return `<div class="card"><b>Listas guardadas</b>${cp.listaId ? ` <button class="pq editor" id="cNova">+ Nova lista</button>` : ''}
     <table>${listas.map(l => `<tr><td><b>${esc(l.nome)}</b><div class="muted">${esc(l.obra)} • ${fmtDH(l.criado_em)} • ${l.itens.length} itens${l.com_precos ? ' • ' + brl(l.total) : ''}</div>${l.comprada_em ? `<div class="comprada">✅ Comprada em ${fmtData(l.comprada_em.slice(0, 10))}${l.fornecedor ? ' • ' + esc(l.fornecedor) : ''} • lançada no estoque</div>` : ''}</td>
-      <td class="n"><button class="pq" data-labrir="${l.id}">Abrir</button> <button class="pq" data-lpdf="${l.id}">📄</button> <button class="pq editor" data-ldel="${l.id}" aria-label="Excluir lista">🗑</button></td></tr>`).join('')
+      <td class="n">${!l.comprada_em ? `<a class="pq editor" href="cotacao.html?lista=${l.id}" title="Mandar esta lista para fornecedores cotarem">📨 Cotar</a> ` : ''}<button class="pq" data-labrir="${l.id}">Abrir</button> <button class="pq" data-lpdf="${l.id}">📄</button> <button class="pq editor" data-ldel="${l.id}" aria-label="Excluir lista">🗑</button></td></tr>`).join('')
       || '<tr><td class="muted">Nenhuma lista guardada ainda.</td></tr>'}</table></div>`;
 }
 // barra fixa com o resumo da seleção
