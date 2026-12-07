@@ -363,7 +363,6 @@ TMC.MENU = [
   { t: 'Financeiro', ic: 'financeiro', sub: [{ t: 'Prestação de contas', p: 'prestacao_contas.html', m: 'prestacao' }] },
   { t: 'Vendas', ic: 'vendas', p: 'construcao.html?p=vendas', novo: true },
   { t: 'Locações', ic: 'locacoes', p: 'locacoes.html', m: 'locacoes' },
-  { t: 'Guia de estilo', ic: 'guia', p: 'guia.html', soAdmin: true }
 ];
 TMC.menuLateral = function (perfil) {
   if (!perfil) return;
