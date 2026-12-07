@@ -367,7 +367,7 @@ TMC.MENU = [
   { t: 'Retrabalhos', ic: 'ferramenta', p: 'retrabalhos.html', m: 'retrabalhos' },
   { t: 'Documentação', ic: 'doc', p: 'documentacao.html', m: 'documentacao' },
   { t: 'Financeiro', ic: 'financeiro', sub: [{ t: 'Prestação de contas', p: 'prestacao_contas.html', m: 'prestacao' }] },
-  { t: 'Vendas', ic: 'vendas', p: 'construcao.html?p=vendas', novo: true },
+  { t: 'Vendas', ic: 'vendas', p: 'vendas.html', m: 'vendas' },
   { t: 'Locações', ic: 'locacoes', p: 'locacoes.html', m: 'locacoes' },
 ];
 TMC.menuLateral = function (perfil) {

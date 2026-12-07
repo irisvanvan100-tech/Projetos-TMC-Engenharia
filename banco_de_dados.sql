@@ -228,7 +228,7 @@ create index if not exists historico_idx on historico (modulo, criado_em desc);
 -- o histórico aceita registros de todas as páginas (antes só Cronograma e Estoque: os outros eram recusados)
 alter table historico drop constraint if exists historico_modulo_check;
 alter table historico add constraint historico_modulo_check
-  check (modulo in ('cronograma','estoque','material','documentacao','folha','fisico','retrabalhos','vistoria','entrega','prestacao','locacoes','orcamentos'));
+  check (modulo in ('cronograma','estoque','material','documentacao','folha','fisico','retrabalhos','vistoria','entrega','prestacao','locacoes','orcamentos','vendas'));
 
 -- ----------------------------------------------------------------------------
 -- 4) ESTOQUE (materiais, entradas e saídas, foto da nota fiscal)
@@ -646,6 +646,32 @@ on conflict (nome) do nothing;
 -- 4g) ORÇAMENTOS (previsão do custo da obra antes de começar: terreno, documentação, material, mão de obra,
 --     locações, containers, ferramentas…). Tudo o que foi digitado fica em "dados"; "total" é o valor calculado.
 -- ----------------------------------------------------------------------------
+-- ----------------------------------------------------------------------------
+-- VENDAS (menu Vendas): obra entregue (Obras › Entregues) entra para venda, unidade por unidade.
+-- Preço de tabela, comissão do corretor, sinal/entrada; ao vender: preço de fato, comprador (nome e CPF).
+-- O comprador já aparece na Vistoria (cliente) e na Entrega de chaves (CPF).
+-- ----------------------------------------------------------------------------
+create table if not exists vendas (
+  id bigint generated always as identity primary key,
+  obra text not null references crono_obras(nome) on update cascade on delete cascade,
+  unidade text not null,                      -- "Bloco 1 • Apto 101" (o mesmo nome da Vistoria e da Entrega de chaves)
+  preco_tabela numeric(14,2),
+  comissao_pct numeric(5,2) not null default 0 check (comissao_pct between 0 and 100),
+  corretor text not null default '',
+  tem_sinal boolean not null default false,
+  sinal numeric(14,2) not null default 0,
+  sinal_em date,
+  vendido boolean not null default false,
+  preco_venda numeric(14,2),
+  vendido_em date,
+  comprador text not null default '',
+  cpf text not null default '' check (cpf = '' or cpf ~ '^[0-9]{11}$'),
+  telefone text not null default '',
+  obs text not null default '',
+  atualizado_em timestamptz not null default now(),
+  atualizado_por text,
+  unique (obra, unidade)
+);
 create table if not exists orcamentos (
   id bigint generated always as identity primary key,
   nome text not null,
@@ -671,7 +697,7 @@ create table if not exists perfis (
 );
 -- uma coluna de permissão por módulo (para um módulo novo, basta acrescentar o nome na lista)
 do $$ declare m text; begin
-  foreach m in array array['folha','prestacao','cronograma','estoque','retrabalhos','vistoria','entrega','material','fisico','documentacao','locacoes','orcamentos'] loop
+  foreach m in array array['folha','prestacao','cronograma','estoque','retrabalhos','vistoria','entrega','material','fisico','documentacao','locacoes','orcamentos','vendas'] loop
     execute format('alter table perfis add column if not exists %I text not null default ''nenhum'' check (%I in (''nenhum'',''ver'',''editar''))', m, m);
   end loop;
 end $$;
@@ -723,7 +749,7 @@ do $$ declare
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos",
     "docs_obra": "documentacao",
     "loc_itens": "locacoes", "loc_pedidos": "locacoes", "loc_pedido_itens": "locacoes",
-    "orcamentos": "orcamentos"}';
+    "orcamentos": "orcamentos", "vendas": "vendas"}';
   p record; t text;
 begin
   -- apaga as regras antigas destas tabelas e das fotos/PDFs, e cria de novo
@@ -786,6 +812,9 @@ create policy "compras ve andamento" on crono_status for select to authenticated
 create policy "compras lanca entradas" on movimentos for insert to authenticated with check (tipo = 'E' and (select pode_editar_modulo('material')));
 create policy "material ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('material')));    -- obra da entrega de material
 create policy "prestacao ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('prestacao')));  -- obra do lançamento da Prestação de contas
+create policy "vendas ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('vendas')));          -- obras entregues e blocos
+create policy "vistoria ve vendas" on vendas for select to authenticated using ((select pode_ver_modulo('vistoria')));        -- cliente da unidade
+create policy "entrega ve vendas" on vendas for select to authenticated using ((select pode_ver_modulo('entrega')));          -- CPF do comprador
 create policy "entrega ve vistorias" on vistorias for select to authenticated using ((select pode_ver_modulo('entrega')));    -- nome do cliente, data e PDF
 
 -- Histórico: cada um vê o histórico dos módulos que acessa; registra quem edita
@@ -814,11 +843,11 @@ create policy "entrega le vistorias" on storage.objects for select to authentica
 --    Níveis: 'nenhum' | 'ver' | 'editar'. Ajuste e rode este bloco de novo quando quiser.
 -- ----------------------------------------------------------------------------
 update perfis set nome = 'Irisvan',   folha = 'editar', prestacao = 'editar', cronograma = 'editar', estoque = 'editar',
-                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', locacoes = 'editar', orcamentos = 'editar', admin = true where lower(email) = lower('irisvan.van100@gmail.com');
+                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', locacoes = 'editar', orcamentos = 'editar', vendas = 'editar', admin = true where lower(email) = lower('irisvan.van100@gmail.com');
 update perfis set nome = 'Antônio',   folha = 'ver',    prestacao = 'nenhum'  where lower(email) = lower('antonio@tmc.com');
 update perfis set nome = 'Tatiane',   folha = 'editar', prestacao = 'nenhum'  where lower(email) = lower('tatiane@tmc.com');
 update perfis set nome = 'Tiago',     folha = 'editar', prestacao = 'ver', cronograma = 'editar', estoque = 'editar',
-                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', locacoes = 'editar', orcamentos = 'editar', admin = false where lower(email) = lower('tiago@tmc.com');   -- edita tudo, menos a Prestação de Contas (só vê); admin é só o Irisvan
+                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', locacoes = 'editar', orcamentos = 'editar', vendas = 'editar', admin = false where lower(email) = lower('tiago@tmc.com');   -- edita tudo, menos a Prestação de Contas (só vê); admin é só o Irisvan
 update perfis set nome = 'Dona Clea', folha = 'nenhum', prestacao = 'ver'     where lower(email) = lower('donaclea@tmc.com');
 -- Exemplos para liberar os módulos novos (tire o "--" do começo e ajuste):
 -- update perfis set cronograma = 'ver'                       where lower(email) = lower('antonio@tmc.com');   -- chefe só acompanha

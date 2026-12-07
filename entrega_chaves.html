@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Entrega de Chaves | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261207c">
+<link rel="stylesheet" href="estilo.css?v=20261207d">
 <link rel="stylesheet" href="componentes.css">
 <style>
 .vinc{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:8px;padding:10px 12px;margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
@@ -35,7 +35,7 @@ textarea.livre{text-transform:none;min-height:70px}
 .termo .ass small{font-size:13px}
 #scaleBox{max-width:794px}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261207c">
+<link rel="stylesheet" href="tema.css?v=20261207d">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
@@ -95,8 +95,8 @@ textarea.livre{text-transform:none;min-height:70px}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261207c"></script>
-<script src="comum.js?v=20261207c"></script>
+<script src="config.js?v=20261207d"></script>
+<script src="comum.js?v=20261207d"></script>
 <script>
 const EMPRESA = { nome: 'TMC Engenharia e Serviços Ltda', cnpj: '56.121.081/0001-32' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -105,15 +105,16 @@ const dataLocal = d => { if (!d) return ''; const [a, m, dd] = d.split('-'); ret
 const chave = (o, u) => (String(o).trim() + '|' + String(u).trim()).toLowerCase();
 
 
-let perfil, editor = false, vistorias = [], ultimas = new Map(), registros = [], editando = null;
+let perfil, editor = false, vistorias = [], ultimas = new Map(), registros = [], editando = null, vendidas = [];
 const f = { vistoria: null, cpf: '', end: '', cidade: 'Itaitinga', data: hojeISO() };
 
 // Vistoria mais nova da mesma unidade (se a vistoria for guardada de novo, a entrega acompanha)
 function maisNova(obra, unidade) { return ultimas.get(chave(obra, unidade)) || null; }
 async function carregar() {
-  [vistorias, registros] = await Promise.all([
+  [vistorias, registros, vendidas] = await Promise.all([
     sb.from('vistorias').select('id,criado_em,obra,unidade,cliente,data,pdf').order('criado_em', { ascending: false }).limit(2000).then(ok),
-    sb.from('entregas_chaves').select('*').order('criado_em', { ascending: false }).limit(2000).then(ok)
+    sb.from('entregas_chaves').select('*').order('criado_em', { ascending: false }).limit(2000).then(ok),
+    sb.from('vendas').select('obra,unidade,comprador,cpf').eq('vendido', true).then(ok).catch(() => [])   // CPF do comprador (página Vendas)
   ]);
   ultimas = new Map(); vistorias.forEach(v => { const kk = chave(v.obra, v.unidade); if (!ultimas.has(kk)) ultimas.set(kk, v); });
 }
@@ -134,6 +135,8 @@ function desenhaVinc() {
 function escolhe(v) {
   f.vistoria = v;
   // endereço sugerido: o último usado no mesmo empreendimento
+  const venda = v && vendidas.find(x => chave(x.obra, x.unidade) === chave(v.obra, v.unidade));
+  if (venda?.cpf && !$('cpf').value.trim()) { $('cpf').value = mascaraCpf(venda.cpf); f.cpf = $('cpf').value; toast('CPF preenchido com o do comprador da venda.'); }
   if (v && !$('end').value.trim()) { const r = registros.find(x => x.obra.toLowerCase() === v.obra.toLowerCase()); if (r) { $('end').value = r.endereco; f.end = r.endereco; } }
   desenhaVinc();
 }

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7A8B6F">
+<title>Vendas | TMC Engenharia</title>
+<link rel="stylesheet" href="estilo.css?v=20261207d">
+<style>
+main{max-width:1150px;margin:0 auto;padding:18px 20px 70px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 14px}
+.kp>div{background:var(--sup);border:1px solid var(--linha);border-radius:14px;padding:12px 14px}
+.kp small{display:block;color:var(--suave);font-size:12.5px}.kp b{font-size:20px;color:var(--tinta)}.kp i{display:block;font-style:normal;color:var(--suave);font-size:12.5px}
+.prog{height:6px;border-radius:4px;background:var(--linha);overflow:hidden;margin-top:8px}.prog span{display:block;height:100%;background:var(--ok)}
+.obrasV{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.obrasV button{border:1px solid var(--linha);background:var(--sup);border-radius:12px;padding:8px 12px;cursor:pointer;text-align:left;font:inherit;color:var(--texto)}
+.obrasV button b{display:block;color:var(--tinta)}.obrasV button small{color:var(--suave)}
+.obrasV button[aria-pressed="true"]{border-color:var(--marca);box-shadow:inset 0 0 0 1px var(--marca);background:var(--marca-suave)}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+@media (max-width:920px){.lay{grid-template-columns:1fr}}
+.cx{background:var(--sup);border:1px solid var(--linha);border-radius:16px;padding:16px}
+.cx h2{margin:0 0 2px;font-size:17px}.cx .sub{color:var(--suave);font-size:13px;margin:0 0 12px}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--suave);margin:0 0 12px}.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.predios{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.predio{display:flex;flex-direction:column;align-items:stretch}
+.telhado{height:24px;background:var(--linha);clip-path:polygon(50% 0,100% 100%,0 100%);margin:0 4px -1px}
+.corpo{border:1.5px solid var(--linha);border-radius:0 0 10px 10px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--sup2)}
+.predio h3{margin:8px 0 0;text-align:center;font-size:13px;color:var(--suave);font-weight:600}
+.un{border:1.5px solid var(--linha);background:var(--sup);border-radius:10px;padding:9px 8px;min-height:72px;cursor:pointer;text-align:left;font:inherit;color:var(--texto);display:flex;flex-direction:column;gap:2px;transition:transform .12s,box-shadow .12s}
+.un:hover{transform:translateY(-2px);box-shadow:0 6px 16px #1d221a1f}
+.un b{font-size:14px;color:var(--tinta)}.un small{font-size:12px;color:var(--suave);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.un.sinal{border-color:var(--at);background:var(--at-f)}.un.vendida{border-color:var(--ok);background:var(--ok-f)}
+.un[aria-pressed="true"]{box-shadow:0 0 0 3px var(--marca)}
+.un .tg{font-size:11px;font-weight:700;align-self:flex-start;border-radius:10px;padding:1px 7px;background:var(--linha);color:var(--suave)}
+.un.sinal .tg{background:var(--at);color:#fff}.un.vendida .tg{background:var(--ok);color:#fff}
+.painel{position:sticky;top:14px}
+.painel h2 small{display:block;font-size:13px;font-weight:400;color:var(--suave)}
+.campo{margin:10px 0 0}.campo label{display:block;font-size:13px;font-weight:500;color:var(--tinta);margin:0 0 4px}
+.campo input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--linha);border-radius:10px;background:var(--sup);font:inherit;color:var(--tinta)}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;border:1px solid var(--linha);border-radius:10px;overflow:hidden}.seg button{flex:1;border:0;background:var(--sup);padding:9px;font:600 14px var(--fonte);color:var(--texto);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--marca);color:#fff}
+.conta{background:var(--sup2);border-radius:12px;padding:10px 12px;margin:12px 0 0;font-size:14px}
+.conta div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}.conta div b{color:var(--tinta)}.conta .tot{border-top:1px solid var(--linha);margin-top:4px;padding-top:6px}
+.acoesV{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.bt{border:1px solid var(--linha);background:var(--sup);color:var(--tinta);border-radius:10px;padding:10px 14px;font:600 14px var(--fonte);cursor:pointer;text-decoration:none;display:inline-block}
+.bt.pri{background:var(--marca);border-color:var(--marca);color:#fff}.bt.ok{background:var(--ok);border-color:var(--ok);color:#fff;flex:1}
+.bt.peq{padding:6px 10px;font-size:13px}.bt:disabled{opacity:.5}
+.comprador{border:1.5px solid var(--ok);background:var(--ok-f);border-radius:12px;padding:12px;margin:10px 0 0}
+.comprador b{display:block;font-size:16px;color:var(--tinta)}.comprador small{color:var(--suave)}
+.vazio{color:var(--suave);text-align:center;padding:26px}
+.lote{margin-top:14px;border-top:1px dashed var(--linha);padding-top:12px}
+body.view .soEd{display:none!important}
+</style>
+<link rel="stylesheet" href="tema.css?v=20261207d">
+<script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
+</head>
+<body>
+<p id="carregando">Carregando…</p>
+<div id="sistema" class="oculto">
+<header class="topo">
+  <img class="marca" src="logo.jpg" loading="lazy" alt="TMC Engenharia">
+  <h1>Vendas</h1>
+  <span class="quem" id="quem"></span>
+  <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
+  <button id="btnSair" type="button">Sair</button>
+</header>
+<main><div id="kpis" class="kp"></div><div id="obrasV" class="obrasV"></div><div id="app"></div></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=20261207d"></script>
+<script src="comum.js?v=20261207d"></script>
+<script>
+// Vendas: toda obra entregue (Obras › Entregues) entra para venda. Cada unidade tem preço de tabela, comissão do corretor e
+// sinal/entrada. Em "Vendido" entra o preço de fato e o comprador (nome e CPF), que já aparecem na Vistoria e na Entrega de chaves.
+const APTS = ['101', '102', '201', '202'], ANDARES = [['201', '202'], ['101', '102']];
+let perfil, editor = false, obras = [], vendas = [];
+const mem = memoria('tmc_vend_');
+const st = { obra: mem.ler('obra'), un: null, vender: false };
+const registrar = texto => sb.from('historico').insert({ modulo: 'vendas', usuario: perfil.nome, texto }).then(() => {}, () => {});
+const nomeUn = (b, a) => `Bloco ${b} • Apto ${a}`;
+const daObra = o => vendas.filter(v => v.obra === o);
+const vendaDe = (o, u) => vendas.find(v => v.obra === o && v.unidade === u) || { obra: o, unidade: u, preco_tabela: null, comissao_pct: 0, corretor: '', tem_sinal: false, sinal: 0, vendido: false };
+const unidadesDe = o => { const l = []; for (let b = 1; b <= o.blocos; b++) APTS.forEach(a => l.push(nomeUn(b, a))); return l; };
+const comissao = v => (+(v.vendido ? v.preco_venda : v.preco_tabela) || 0) * (+v.comissao_pct || 0) / 100;
+const dinheiro = x => x ? brl(x) : '—';
+
+async function carregar() {
+  [obras, vendas] = await Promise.all([
+    todos(() => sb.from('crono_obras').select('nome,blocos,endereco,finalizada_em').not('finalizada_em', 'is', null).order('finalizada_em', { ascending: false })),
+    todos(() => sb.from('vendas').select('*'))]);
+}
+
+// ===== NÚMEROS DO TOPO (todas as obras à venda) =====
+function kpis() {
+  const todas = obras.flatMap(o => unidadesDe(o).map(u => vendaDe(o.nome, u))), vend = todas.filter(v => v.vendido), comSinal = todas.filter(v => !v.vendido && v.tem_sinal);
+  const vgv = todas.reduce((a, v) => a + (+(v.vendido ? v.preco_venda : v.preco_tabela) || 0), 0), vendido = vend.reduce((a, v) => a + (+v.preco_venda || 0), 0);
+  const pct = todas.length ? vend.length / todas.length * 100 : 0;
+  $('kpis').innerHTML = `<div><small>Unidades vendidas</small><b>${vend.length} de ${todas.length}</b><div class="prog"><span style="width:${pct}%"></span></div></div>
+    <div><small>À venda</small><b>${todas.length - vend.length}</b><i>${comSinal.length} com sinal</i></div>
+    <div><small>Total vendido</small><b>${brl(vendido)}</b><i>de ${brl(vgv)} (VGV)</i></div>
+    <div><small>Sinais recebidos</small><b>${brl(todas.filter(v => v.tem_sinal).reduce((a, v) => a + (+v.sinal || 0), 0))}</b></div>
+    <div><small>Comissões dos corretores</small><b>${brl(vend.reduce((a, v) => a + comissao(v), 0))}</b><i>nas vendas fechadas</i></div>`;
+}
+// ===== OBRAS (só as entregues) =====
+function botoesObras() {
+  $('obrasV').innerHTML = obras.map(o => { const n = unidadesDe(o).length, v = daObra(o.nome).filter(x => x.vendido).length;
+    return `<button type="button" data-obra="${esc(o.nome)}" aria-pressed="${o.nome === st.obra}"><b>${esc(bonito(o.nome, true))}</b><small>${v} de ${n} vendidas • entregue em ${fmtData(String(o.finalizada_em).slice(0, 10))}</small></button>`; }).join('');
+}
+// ===== MAPA: cada bloco é um prédio; cada unidade, uma janela =====
+function mapa(o) {
+  const un = (b, a) => { const u = nomeUn(b, a), v = vendaDe(o.nome, u), cls = v.vendido ? 'vendida' : v.tem_sinal ? 'sinal' : '';
+    return `<button type="button" class="un ${cls}" data-un="${esc(u)}" aria-pressed="${st.un === u}"><span class="tg">${v.vendido ? 'Vendida' : v.tem_sinal ? 'Com sinal' : 'À venda'}</span><b>Apto ${a}</b>
+      <small>${v.vendido ? esc(v.comprador || 'comprador') : v.preco_tabela ? brl(+v.preco_tabela) : 'sem preço'}</small></button>`; };
+  return `<div class="cx"><h2>${esc(bonito(o.nome, true))}</h2><p class="sub">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} • ${o.blocos * 4} apartamentos${o.endereco ? ' • ' + esc(o.endereco) : ''}. Toque num apartamento.</p>
+    <div class="leg"><span><i style="background:var(--sup);border:1.5px solid var(--linha)"></i>À venda</span><span><i style="background:var(--at)"></i>Com sinal</span><span><i style="background:var(--ok)"></i>Vendida</span></div>
+    <div class="predios">${[...Array(o.blocos)].map((_, i) => `<div class="predio"><div class="telhado"></div><div class="corpo">${ANDARES.flat().map(a => un(i + 1, a)).join('')}</div><h3>Bloco ${i + 1}</h3></div>`).join('')}</div>
+    ${editor ? `<div class="lote soEd"><b style="font-size:14px">Preço para todas as unidades ainda sem preço</b><div class="duas" style="margin-top:6px"><div class="campo" style="margin:0"><input id="lPreco" inputmode="decimal" placeholder="Preço de tabela (R$)"></div><div class="campo" style="margin:0"><input id="lCom" inputmode="decimal" placeholder="Comissão (%)"></div></div>
+      <button type="button" class="bt peq" data-ac="lote" style="margin-top:8px">Aplicar nas unidades sem preço</button></div>` : ''}</div>`;
+}
+// ===== PAINEL DA UNIDADE =====
+function painel(o) {
+  if (!st.un) return `<div class="cx painel vazio">👈 Escolha um apartamento no mapa para colocar o preço, a comissão e o sinal, ou registrar a venda.</div>`;
+  const v = vendaDe(o.nome, st.un), dis = !editor || v.vendido ? 'disabled' : '';
+  const cab = `<h2>${esc(st.un)}<small>${esc(bonito(o.nome, true))}</small></h2>`;
+  if (v.vendido && !st.vender) {
+    const desc = (+v.preco_tabela || 0) - (+v.preco_venda || 0);
+    return `<div class="cx painel">${cab}<div class="comprador"><small>✅ Vendido em ${fmtData(v.vendido_em)} para</small><b>${esc(v.comprador)}</b><small>CPF ${mascaraCpf(v.cpf)}${v.telefone ? ' • ' + esc(v.telefone) : ''}</small></div>
+      <div class="conta"><div><span>Preço de tabela</span><b>${dinheiro(+v.preco_tabela)}</b></div><div><span>Preço de venda</span><b>${brl(+v.preco_venda)}</b></div>
+        ${v.preco_tabela ? `<div><span>${desc >= 0 ? 'Desconto' : 'Acima da tabela'}</span><b>${brl(Math.abs(desc))} (${(Math.abs(desc) / v.preco_tabela * 100).toFixed(1).replace('.', ',')}%)</b></div>` : ''}
+        ${v.tem_sinal ? `<div><span>Sinal / entrada</span><b>${brl(+v.sinal)}</b></div>` : ''}<div class="tot"><span>Saldo a receber</span><b>${brl((+v.preco_venda || 0) - (v.tem_sinal ? +v.sinal : 0))}</b></div>
+        <div><span>Comissão${v.corretor ? ' de ' + esc(v.corretor) : ''} (${num(v.comissao_pct)}%)</span><b>${brl(comissao(v))}</b></div></div>
+      <div class="acoesV"><a class="bt peq" href="vistoria.html?obra=${encodeURIComponent(o.nome)}&unid=${encodeURIComponent(st.un)}">📋 Vistoria desta unidade</a><a class="bt peq" href="entrega_chaves.html">🔑 Entrega de chaves</a>
+        ${editor ? '<button type="button" class="bt peq soEd" data-ac="editarVenda">Editar venda</button><button type="button" class="bt peq soEd" data-ac="desfazer">↩ Desfazer venda</button>' : ''}</div></div>`;
+  }
+  if (st.vender) {          // registrar (ou corrigir) a venda: preço de fato e o comprador
+    return `<div class="cx painel">${cab}<p class="sub">Registrar a venda</p>
+      <div class="campo"><label for="vPreco">Preço de venda (de fato)</label><input id="vPreco" inputmode="decimal" value="${String(v.preco_venda ?? v.preco_tabela ?? '').replace('.', ',')}" placeholder="R$"></div>
+      <div class="campo"><label for="vData">Data da venda</label><input id="vData" type="date" value="${v.vendido_em || hojeISO()}" max="${hojeISO()}"></div>
+      <div class="campo"><label for="vNome">Nome do comprador</label><input id="vNome" value="${esc(v.comprador || '')}" autocapitalize="words" placeholder="Nome completo"></div>
+      <div class="duas"><div class="campo"><label for="vCpf">CPF</label><input id="vCpf" inputmode="numeric" value="${v.cpf ? mascaraCpf(v.cpf) : ''}" placeholder="000.000.000-00"></div>
+        <div class="campo"><label for="vTel">Telefone</label><input id="vTel" inputmode="tel" value="${esc(v.telefone || '')}" placeholder="(85) 9…"></div></div>
+      <div class="conta" id="vConta"></div>
+      <div class="acoesV"><button type="button" class="bt" data-ac="cancelaVenda">Cancelar</button><button type="button" class="bt ok" data-ac="confirmaVenda">✅ Confirmar venda</button></div></div>`;
+  }
+  return `<div class="cx painel">${cab}<p class="sub">Unidade à venda</p>
+    <div class="duas"><div class="campo"><label for="pTab">Preço de tabela</label><input id="pTab" inputmode="decimal" ${dis} value="${v.preco_tabela != null ? String(v.preco_tabela).replace('.', ',') : ''}" placeholder="R$"></div>
+      <div class="campo"><label for="pCom">Comissão do corretor (%)</label><input id="pCom" inputmode="decimal" ${dis} value="${+v.comissao_pct ? String(v.comissao_pct).replace('.', ',') : ''}" placeholder="Ex.: 5"></div></div>
+    <div class="campo"><label for="pCor">Corretor</label><input id="pCor" ${dis} value="${esc(v.corretor || '')}" placeholder="Nome do corretor ou imobiliária"></div>
+    <div class="campo"><label>Teve sinal / entrada?</label><div class="seg"><button type="button" data-sinal="0" aria-pressed="${!v.tem_sinal}" ${dis}>Não</button><button type="button" data-sinal="1" aria-pressed="${!!v.tem_sinal}" ${dis}>Sim</button></div></div>
+    ${v.tem_sinal ? `<div class="duas"><div class="campo"><label for="pSinal">Valor do sinal</label><input id="pSinal" inputmode="decimal" ${dis} value="${+v.sinal ? String(v.sinal).replace('.', ',') : ''}" placeholder="R$"></div>
+      <div class="campo"><label for="pSinalEm">Data do sinal</label><input id="pSinalEm" type="date" ${dis} value="${v.sinal_em || hojeISO()}" max="${hojeISO()}"></div></div>` : ''}
+    <div class="conta" id="pConta"></div>
+    ${editor ? `<div class="acoesV soEd"><button type="button" class="bt pri" data-ac="salvar">Salvar</button><button type="button" class="bt ok" data-ac="vender">✅ Vendido</button></div>` : ''}</div>`;
+}
+// contas ao vivo enquanto digita
+function contas() {
+  const v = vendaDe(st.obra, st.un);
+  if ($('pConta')) { const p = lerNum($('pTab').value) || 0, c = lerNum($('pCom').value) || 0, s = $('pSinal') ? lerNum($('pSinal').value) || 0 : 0;
+    $('pConta').innerHTML = p ? `<div><span>Comissão do corretor</span><b>${brl(p * c / 100)}</b></div>${s ? `<div><span>Sinal / entrada</span><b>${brl(s)}</b></div><div class="tot"><span>Falta receber</span><b>${brl(p - s)}</b></div>` : ''}` : '<div><span>Coloque o preço de tabela para ver a comissão.</span></div>'; }
+  if ($('vConta')) { const p = lerNum($('vPreco').value) || 0, t = +v.preco_tabela || 0, s = v.tem_sinal ? +v.sinal || 0 : 0, d = t - p;
+    $('vConta').innerHTML = `${t && p ? `<div><span>${d >= 0 ? 'Desconto sobre a tabela' : 'Acima da tabela'}</span><b>${brl(Math.abs(d))} (${(Math.abs(d) / t * 100).toFixed(1).replace('.', ',')}%)</b></div>` : ''}
+      ${s ? `<div><span>Sinal já recebido</span><b>${brl(s)}</b></div>` : ''}<div class="tot"><span>Saldo a receber</span><b>${brl(p - s)}</b></div><div><span>Comissão (${num(v.comissao_pct)}%)</span><b>${brl(p * (+v.comissao_pct || 0) / 100)}</b></div>`; }
+}
+function render() {
+  if (!obras.some(o => o.nome === st.obra)) { st.obra = obras[0]?.nome || ''; st.un = null; }
+  kpis(); botoesObras();
+  const o = obras.find(x => x.nome === st.obra);
+  $('app').innerHTML = o ? `<div class="lay">${mapa(o)}${painel(o)}</div>` : `<div class="cx vazio">Nenhuma obra entregue ainda.<br>Quando uma obra for finalizada em <a href="obras.html"><b>Obras › Andamento</b></a> (🏁 Finalizar obra), as unidades dela entram aqui para venda.</div>`;
+  contas();
+}
+// ===== SALVAR =====
+async function grava(dados, texto) {
+  const atual = vendaDe(st.obra, st.un), linha = { obra: st.obra, unidade: st.un, ...dados, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome };
+  const [r] = ok(await sb.from('vendas').upsert(linha, { onConflict: 'obra,unidade' }).select());
+  const i = vendas.findIndex(x => x.obra === st.obra && x.unidade === st.un); if (i >= 0) vendas[i] = { ...vendas[i], ...r }; else vendas.push(r);
+  registrar(`${st.obra} • ${st.un}: ${texto}`); return atual;
+}
+async function salvar() {
+  const p = $('pTab').value.trim() === '' ? null : lerNum($('pTab').value), c = lerNum($('pCom').value) || 0, v = vendaDe(st.obra, st.un);
+  if (p != null && !(p > 0)) return toast('Preço de tabela inválido.');
+  if (c < 0 || c > 100) return toast('A comissão deve ficar entre 0 e 100%.');
+  const sinal = v.tem_sinal ? lerNum($('pSinal').value) || 0 : 0;
+  if (v.tem_sinal && !(sinal > 0)) return toast('Informe o valor do sinal (ou marque "Não").');
+  await grava({ preco_tabela: p, comissao_pct: c, corretor: $('pCor').value.trim(), tem_sinal: !!v.tem_sinal, sinal, sinal_em: v.tem_sinal ? $('pSinalEm').value || hojeISO() : null },
+    `preço ${p ? brl(p) : '—'}, comissão ${num(c)}%${v.tem_sinal ? ', sinal ' + brl(sinal) : ''}`);
+  render(); toast('Unidade salva.');
+}
+async function confirmarVenda() {
+  const p = lerNum($('vPreco').value), nome = $('vNome').value.trim(), cpf = soDig($('vCpf').value), data = $('vData').value;
+  if (!(p > 0)) return toast('Informe o preço de venda.');
+  if (nome.split(/\s+/).length < 2) return toast('Informe o nome completo do comprador.');
+  if (!cpfValido(cpf)) return toast('Informe um CPF válido do comprador.');
+  if (!data) return toast('Informe a data da venda.');
+  const v = vendaDe(st.obra, st.un);
+  if (!await confirmar(`Registrar a venda de ${st.un}?\n\n• Comprador: ${nome} (CPF ${mascaraCpf(cpf)})\n• Preço de venda: ${brl(p)}${v.preco_tabela ? ` (tabela ${brl(+v.preco_tabela)})` : ''}${v.tem_sinal ? `\n• Sinal já recebido: ${brl(+v.sinal)}` : ''}\n\nO comprador já vai aparecer na Vistoria e na Entrega de chaves desta unidade.`, { botao: 'Confirmar venda', tom: 'ok' })) return;
+  await grava({ vendido: true, preco_venda: p, vendido_em: data, comprador: nome.toUpperCase(), cpf, telefone: $('vTel').value.trim() }, `VENDIDO para ${nome.toUpperCase()} por ${brl(p)}`);
+  st.vender = false; render(); toast(`🎉 ${st.un} vendido para ${nome}.`);
+}
+$('obrasV').onclick = e => { const b = e.target.closest('[data-obra]'); if (b) { st.obra = b.dataset.obra; st.un = null; st.vender = false; mem.gravar('obra', st.obra); render(); } };
+$('app').addEventListener('input', e => { if (e.target.id === 'vCpf') e.target.value = mascaraCpf(e.target.value); contas(); });
+$('app').addEventListener('click', async e => {
+  const u = e.target.closest('[data-un]'); if (u) { st.un = u.dataset.un; st.vender = false; render(); if (innerWidth < 920) document.querySelector('.painel')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  const b = e.target.closest('button'); if (!b || !editor) return;
+  const d = b.dataset;
+  try {
+    if (d.sinal) { const v = vendaDe(st.obra, st.un), atual = { preco: $('pTab').value, com: $('pCom').value, cor: $('pCor').value };
+      const i = vendas.indexOf(v); const nv = { ...v, tem_sinal: d.sinal === '1' }; if (i >= 0) vendas[i] = nv; else vendas.push(nv);
+      render(); $('pTab').value = atual.preco; $('pCom').value = atual.com; $('pCor').value = atual.cor; contas(); return; }
+    if (d.ac === 'salvar') { b.disabled = true; await salvar().finally(() => b.disabled = false); return; }
+    if (d.ac === 'vender') { if (!vendaDe(st.obra, st.un).id) await salvar(); st.vender = true; render(); $('vNome').focus(); return; }
+    if (d.ac === 'editarVenda') { st.vender = true; return render(); }
+    if (d.ac === 'cancelaVenda') { st.vender = false; return render(); }
+    if (d.ac === 'confirmaVenda') { b.disabled = true; await confirmarVenda().finally(() => b.disabled = false); return; }
+    if (d.ac === 'desfazer') {
+      const v = vendaDe(st.obra, st.un);
+      if (!await confirmar(`Desfazer a venda de ${st.un} para ${v.comprador}?\n\nA unidade volta a ficar à venda. Preço de tabela, comissão e sinal continuam.`, { botao: 'Desfazer venda', perigo: true })) return;
+      await grava({ vendido: false, preco_venda: null, vendido_em: null, comprador: '', cpf: '', telefone: '' }, `venda desfeita (era ${v.comprador})`); render(); toast('Venda desfeita: a unidade voltou a ficar à venda.'); return;
+    }
+    if (d.ac === 'lote') {
+      const p = lerNum($('lPreco').value), c = lerNum($('lCom').value) || 0, o = obras.find(x => x.nome === st.obra);
+      if (!(p > 0)) return toast('Informe o preço de tabela.');
+      const alvo = unidadesDe(o).filter(u => { const v = vendaDe(o.nome, u); return !v.vendido && !v.preco_tabela; });
+      if (!alvo.length) return toast('Todas as unidades já têm preço.');
+      if (!await confirmar(`Colocar ${brl(p)}${c ? ` e comissão de ${num(c)}%` : ''} em ${alvo.length} ${alvo.length === 1 ? 'unidade' : 'unidades'} sem preço de ${o.nome}?`, { botao: 'Aplicar' })) return;
+      const linhas = alvo.map(u => { const v = vendaDe(o.nome, u); return { obra: o.nome, unidade: u, preco_tabela: p, comissao_pct: c || +v.comissao_pct || 0, corretor: v.corretor || '', tem_sinal: !!v.tem_sinal, sinal: +v.sinal || 0, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome }; });
+      ok(await sb.from('vendas').upsert(linhas, { onConflict: 'obra,unidade' }).select()).forEach(r => { const i = vendas.findIndex(x => x.obra === r.obra && x.unidade === r.unidade); if (i >= 0) vendas[i] = r; else vendas.push(r); });
+      registrar(`${o.nome}: preço ${brl(p)} aplicado em ${alvo.length} unidades`); render(); toast(`Preço aplicado em ${alvo.length} unidades.`);
+    }
+  } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
+});
+(async () => {
+  ({ perfil, editor } = await TMC.iniciarPagina('vendas', carregar));
+  if (!editor) document.body.classList.add('view');
+  render(); TMC.mostrarPagina();
+})().catch(TMC.falhaAoAbrir);
+</script>
+</body>
+</html>

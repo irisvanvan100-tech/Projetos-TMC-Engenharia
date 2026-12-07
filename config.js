@@ -22,7 +22,8 @@ const TMC = {
     prestacao:  { pagina: 'prestacao_contas.html', titulo: 'Prestação de Contas' },
     documentacao: { pagina: 'documentacao.html',   titulo: 'Documentação' },
     locacoes:   { pagina: 'locacoes.html',         titulo: 'Locações' },
-    orcamentos: { pagina: 'orcamentos.html',       titulo: 'Orçamentos' }
+    orcamentos: { pagina: 'orcamentos.html',       titulo: 'Orçamentos' },
+    vendas:     { pagina: 'vendas.html',           titulo: 'Vendas' }
   },
   async sessao() { return (await sb.auth.getSession()).data.session; },
   // Perfil do usuário logado: { nome, folha, prestacao, cronograma, estoque, retrabalhos, vistoria, entrega, material, fisico } com níveis 'nenhum' | 'ver' | 'editar'
