@@ -5,10 +5,11 @@
 <link rel="icon" type="image/png" href="icone.png">
 <link rel="apple-touch-icon" href="icone.png">
 <link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Cronograma | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261207b">
+<link rel="stylesheet" href="estilo.css?v=20261207c">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -57,14 +58,14 @@ td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
 body.view .lt button:not(.on){display:none}
 body.busy{cursor:progress}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261207b">
+<link rel="stylesheet" href="tema.css?v=20261207c">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
 <p id="carregando">Carregando…</p>
 <div id="sistema" class="oculto">
 <header class="topo">
-  <img class="marca" src="logo.jpg" alt="TMC Engenharia">
+  <img class="marca" src="logo.jpg" loading="lazy" alt="TMC Engenharia">
   <h1>Cronograma</h1>
   <span class="quem" id="quem"></span>
   <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
@@ -78,10 +79,10 @@ body.busy{cursor:progress}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261207b"></script>
-<script src="comum.js?v=20261207b"></script>
-<script src="setores.js?v=20261207b"></script>
-<script src="fisico.js?v=20261207b"></script>
+<script src="config.js?v=20261207c"></script>
+<script src="comum.js?v=20261207c"></script>
+<script src="setores.js?v=20261207c"></script>
+<script src="fisico.js?v=20261207c"></script>
 <script>
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');

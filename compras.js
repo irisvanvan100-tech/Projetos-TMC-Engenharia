@@ -3,7 +3,7 @@
 // Carrega ANTES do script do material.html; usa de lá (só na hora de rodar): st.obra, obras, editor, perfil
 // O modelo de 1 bloco e os movimentos são do Estoque; aqui só são lidos.
 // ============================================================
-let modelo, materiais = [], movs = [], perdaPadrao = 5, listas = [], andamento = [], fora = [];   // fora: comprado fora do sistema (não entra no estoque)      // modelo: undefined = carregando, null = sem acesso
+let modelo, materiais = [], movs = [], ULT = {}, perdaPadrao = 5, listas = [], andamento = [], fora = [];   // fora: comprado fora do sistema (não entra no estoque)      // modelo: undefined = carregando, null = sem acesso
 const memC = memoria('tmc_compras_');
 const cp = { sel: {}, listaId: null, nome: '', comPrecos: memC.ler('comPrecos', '1') === '1', cat: 'TODAS', busca: '', soFalta: false, prev: null, obra: '' };
 const registrarC = texto => sb.from('historico').insert({ modulo: 'material', usuario: perfil.nome, texto }).then(() => {}, () => {});
@@ -11,13 +11,16 @@ const registrarC = texto => sb.from('historico').insert({ modulo: 'material', us
 async function carregarCompras() {
   try {
     let p;
-    [modelo, listas, materiais, movs, p] = await Promise.all([
+    let up;
+    [modelo, listas, materiais, movs, p, up] = await Promise.all([
       todos(() => sb.from('modelo_bloco').select('*').order('ordem')),
       todos(() => sb.from('listas_compra').select('*').order('criado_em', { ascending: false })),
       todos(() => sb.from('materiais').select('nome,categoria,unidade,comprimento')),
-      todos(() => sb.from('movimentos').select('obra,material,tipo,quantidade,preco').order('id')),
-      sb.from('parametros').select('valor').eq('chave', 'perda_padrao').maybeSingle().then(ok)
+      movsResumo(),                                                  // estoque já somado pelo banco
+      sb.from('parametros').select('valor').eq('chave', 'perda_padrao').maybeSingle().then(ok),
+      ultimosPrecos()
     ]);
+    ULT = {}; up.forEach(x => ULT[x.material] = +x.preco);
     andamento = await todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')).catch(() => []);   // para os avisos de compra
     fora = await todos(() => sb.from('compras_fora').select('*')).catch(() => []);
     if (p) perdaPadrao = +p.valor;
@@ -30,10 +33,9 @@ const previsto = (it, blocos) => Math.ceil(it.quantidade * blocos * (1 + (it.per
 const mesmaObraC = (a, b) => semAcento(String(a || '').trim().toUpperCase()) === semAcento(String(b || '').trim().toUpperCase());
 function planejamento() {
   const o = obraCompra(); if (!o || !modelo) return [];
-  const ult = {}, mov = {}, cat = {}, fo = {};
+  const ult = { ...ULT }, mov = {}, cat = {}, fo = {};
   fora.filter(f => mesmaObraC(f.obra, o.nome)).forEach(f => fo[f.material] = +f.quantidade);
   movs.forEach(m => {
-    if (m.tipo === 'E' && +m.preco > 0) ult[m.material] = +m.preco;          // último preço pago (qualquer obra)
     if (!mesmaObraC(m.obra, o.nome)) return;
     const r = (mov[m.material] ??= { e: 0, s: 0 }); if (m.tipo === 'E') r.e += +m.quantidade; else r.s += +m.quantidade;
   });
@@ -205,7 +207,7 @@ async function marcarComprado() {
     ok(await sb.from('listas_compra').update({ comprada_em: agora, comprada_por: perfil.nome, fornecedor }).eq('id', id)); marcou = true;
     const novos = ok(await sb.from('movimentos').insert(itens.map(x => ({ tipo: 'E', material: x.material, quantidade: +x.quantidade, preco: x.preco ?? 0,
       fornecedor, nota: '', obra: d.obra, usuario: perfil.nome }))).select());
-    movs.push(...novos);
+    movs.push(...novos); novos.forEach(m => { if (+m.preco > 0) ULT[m.material] = +m.preco; });
     Object.assign(listas.find(l => l.id === id), { comprada_em: agora, comprada_por: perfil.nome, fornecedor });
     registrarC(`Lista comprada: ${nome} (${d.obra}, ${itens.length} itens${fornecedor ? ', ' + fornecedor : ''}) — lançada no estoque`);
     cp.sel = {}; cp.listaId = null; cp.nome = '';

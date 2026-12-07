@@ -101,6 +101,8 @@ create table if not exists funcionarios (
 -- cada linha da quinzena aponta para o cadastro (linhas antigas ficam sem, até completar o CPF)
 alter table funcionarios_quinzena add column if not exists funcionario_id uuid references funcionarios(id) on delete set null;
 create index if not exists funcionarios_quinzena_func_idx on funcionarios_quinzena (funcionario_id);
+create index if not exists funcionarios_quinzena_q_idx on funcionarios_quinzena (quinzena_id);
+create index if not exists quinzenas_obra_idx on quinzenas (obra, data_inicio);
 -- função 'outro' (Outros funcionários: diária diferente de servente e pedreiro) também nos bancos já criados
 alter table funcionarios_quinzena drop constraint if exists funcionarios_quinzena_funcao_check;
 alter table funcionarios_quinzena add constraint funcionarios_quinzena_funcao_check check (funcao in ('servente','pedreiro','outro'));
@@ -274,6 +276,19 @@ do $$ begin
   end if;
 end $$;
 create index if not exists movimentos_mat_idx on movimentos (material);
+create index if not exists movimentos_obra_idx on movimentos (obra, material);
+-- LEVE E RÁPIDO: o banco soma os movimentos e manda só o resumo (1 linha por obra + material + tipo),
+-- em vez de o celular baixar todos os movimentos. preco = valor médio (soma de quantidade × preço ÷ quantidade).
+-- security_invoker: a view respeita as mesmas permissões (RLS) da tabela movimentos.
+create or replace view movimentos_resumo with (security_invoker = true) as
+  select obra, material, tipo, sum(quantidade) as quantidade,
+         case when sum(quantidade) > 0 then round(sum(quantidade * coalesce(preco, 0)) / sum(quantidade), 4) else 0 end as preco,
+         sum(case when preco > 0 then quantidade else 0 end) as qtd_preco      -- quantidade que entrou com preço (custo médio)
+  from movimentos group by obra, material, tipo;
+-- último preço pago de cada material (qualquer obra): base da lista de compras e do orçamento
+create or replace view material_ultimo_preco with (security_invoker = true) as
+  select distinct on (material) material, preco from movimentos where tipo = 'E' and preco > 0 order by material, id desc;
+grant select on movimentos_resumo, material_ultimo_preco to authenticated;
 
 -- Modelo de 1 bloco (4 apartamentos): quanto de cada material um bloco gasta.
 -- Previsto da obra = quantidade × blocos da obra × (1 + perda%), arredondado para cima.
@@ -620,6 +635,7 @@ create table if not exists loc_pedido_itens (
   devolvido_em date
 );
 create index if not exists loc_pedido_itens_ped_idx on loc_pedido_itens (pedido_id);
+create index if not exists loc_pedidos_obra_idx on loc_pedidos (obra);
 -- tabela do Galpão da Construção (valores mensais por unidade); só entra o que ainda não existe
 insert into loc_itens (nome, valor_mensal, ordem) values
   ('ANDAIME 1,00 M', 9, 1), ('ANDAIME 1,50 M', 9, 2), ('PLATAFORMA 1,00 M', 9, 3), ('PLATAFORMA 1,50 M', 9, 4),

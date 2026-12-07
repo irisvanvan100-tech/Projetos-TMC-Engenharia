@@ -147,6 +147,12 @@ const ERROS = [[/failed to fetch|networkerror|load failed|network request failed
 const msg = e => { const t = (e && (e.message || (typeof e === 'string' ? e : ''))) || 'erro inesperado.'; return (ERROS.find(([r]) => r.test(t)) || [, t])[1]; };
 // Busca todas as linhas. O Supabase devolve no máximo 1000 por vez: se a 1ª página vier cheia,
 // as próximas são buscadas 4 de cada vez, ao mesmo tempo (em vez de uma depois da outra).
+// LEVE: o banco já manda o estoque somado (1 linha por obra + material + tipo) e o último preço de cada material.
+// Se o banco ainda não tem essas views (falta rodar o banco_de_dados.sql), usa a tabela inteira como antes.
+const movsResumo = () => todos(() => sb.from('movimentos_resumo').select('obra,material,tipo,quantidade,preco'))
+  .catch(() => todos(() => sb.from('movimentos').select('obra,material,tipo,quantidade,preco')));
+const ultimosPrecos = () => todos(() => sb.from('material_ultimo_preco').select('material,preco'))
+  .catch(() => todos(() => sb.from('movimentos').select('material,preco').eq('tipo', 'E').gt('preco', 0).order('id')));
 async function todos(consulta) {
   const pagina = i => consulta().range(i, i + 999).then(ok);
   let r = await pagina(0);

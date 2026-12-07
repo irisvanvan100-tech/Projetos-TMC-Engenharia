@@ -5,10 +5,11 @@
 <link rel="icon" type="image/png" href="icone.png">
 <link rel="apple-touch-icon" href="icone.png">
 <link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Estoque | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261207b">
+<link rel="stylesheet" href="estilo.css?v=20261207c">
 <style>
 :root{--olivaesc:#5d6d53}
 .abas{display:flex;gap:6px;padding:10px 12px 0;max-width:900px;margin:auto}
@@ -88,14 +89,14 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 .modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:20}
 .modal img{max-width:95%;max-height:90%;border-radius:6px}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261207b">
+<link rel="stylesheet" href="tema.css?v=20261207c">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
 <p id="carregando">Carregando…</p>
 <div id="sistema" class="oculto">
 <header class="topo">
-  <img class="marca" src="logo.jpg" alt="TMC Engenharia">
+  <img class="marca" src="logo.jpg" loading="lazy" alt="TMC Engenharia">
   <h1>Estoque</h1>
   <span class="quem" id="quem"></span>
   <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
@@ -124,21 +125,24 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261207b"></script>
-<script src="comum.js?v=20261207b"></script>
-<script src="estoque_modelo.js?v=20261207b"></script>
+<script src="config.js?v=20261207c"></script>
+<script src="comum.js?v=20261207c"></script>
+<script src="estoque_modelo.js?v=20261207c"></script>
 <script>
 
-let perfil, editor = false, aoVivo = false, materiais = [], movs = [], obras = [], resumo = {}, apelidos = {};
+// res = estoque somado pelo banco (1 linha por obra + material + tipo); movs = só os últimos lançamentos (aba Movimentos)
+let perfil, editor = false, aoVivo = false, materiais = [], movs = [], res = [], obras = [], resumo = {}, apelidos = {};
 const mem = memoria('tmc_est_');
 const st = { tela: 's', cat: 'TODAS', busca: '', obraFiltro: mem.ler('obra'), modo: mem.ler('modo') || 'um', conf: [] };
 
 // ===== DADOS =====
 async function carregar() {
   let ap;
-  [materiais, movs, obras, ap] = await Promise.all([
+  [materiais, res, movs, obras, ap] = await Promise.all([
     todos(() => sb.from('materiais').select('*').order('categoria').order('nome')),
-    todos(() => sb.from('movimentos').select('*').order('id')),
+    todos(() => sb.from('movimentos_resumo').select('obra,material,tipo,quantidade,preco,qtd_preco'))
+      .catch(() => todos(() => sb.from('movimentos').select('obra,material,tipo,quantidade,preco'))),   // banco sem a view: tabela inteira
+    sb.from('movimentos').select('*').order('id', { ascending: false }).limit(300).then(ok).then(l => l.reverse()),
     todos(() => sb.from('crono_obras').select('nome,blocos,finalizada_em').order('nome')),
     todos(() => sb.from('material_apelidos').select('texto,material')).catch(() => []),   // tabela ainda não criada: segue sem aprendizado
     carregarModelo()
@@ -154,22 +158,23 @@ function prepara() {
   calcula();
 }
 // Cópia no aparelho: a página abre na hora com ela e se atualiza com o banco em seguida
-const guardar = () => ({ materiais, movs, obras, apelidos, modelo, perdaPadrao });
-const restaurar = d => { ({ materiais, movs, obras, apelidos, modelo, perdaPadrao } = d); prepara(); };
+const guardar = () => ({ materiais, movs, res, obras, apelidos, modelo, perdaPadrao });
+const restaurar = d => { ({ materiais, movs, obras, apelidos, modelo, perdaPadrao } = d); res = d.res || d.movs; prepara(); };
 // Saldo de um material numa obra
-const saldoObra = (material, obra) => movs.filter(m => m.material === material && m.obra === obra).reduce((a, m) => a + (m.tipo === 'E' ? +m.quantidade : -m.quantidade), 0);
+const comPreco = m => m.qtd_preco != null ? +m.qtd_preco : +m.preco > 0 ? +m.quantidade : 0;   // linha somada ou lançamento
+const saldoObra = (material, obra) => res.filter(m => m.material === material && m.obra === obra).reduce((a, m) => a + (m.tipo === 'E' ? +m.quantidade : -m.quantidade), 0);
 // Saldo, último preço e preço médio de cada material (opcionalmente só de uma obra)
 // Custo médio de cada material: média ponderada de TODAS as entradas com preço (qualquer obra)
 let custo = {};
 const medio = nome => { const c = custo[nome]; return c && c.q ? c.v / c.q : null; };
 function calcula() {
   resumo = {}; custo = {};
-  movs.forEach(m => { if (m.tipo === 'E' && +m.preco > 0) { const c = (custo[m.material] ??= { q: 0, v: 0 }); c.q += +m.quantidade; c.v += m.quantidade * m.preco; } });
-  movs.forEach(m => {
+  res.forEach(m => { if (m.tipo === 'E' && comPreco(m)) { const c = (custo[m.material] ??= { q: 0, v: 0 }); c.q += comPreco(m); c.v += m.quantidade * m.preco; } });
+  res.forEach(m => {
     if (st.obraFiltro && m.obra !== st.obraFiltro) return;
     const r = (resumo[m.material] ??= { saldo: 0, ent: 0, valor: 0, ult: null });
     const q = +m.quantidade;
-    if (m.tipo === 'E') { r.saldo += q; if (+m.preco > 0) { r.ent += q; r.valor += q * m.preco; r.ult = +m.preco; } }
+    if (m.tipo === 'E') { r.saldo += q; r.ent += comPreco(m); r.valor += q * (+m.preco || 0); }
     else r.saldo -= q;
   });
   Object.entries(resumo).forEach(([nome, r]) => { const p = medio(nome); r.medio = p; r.emEstoque = r.saldo > 0 && p != null ? r.saldo * p : 0; });
@@ -268,7 +273,7 @@ async function gravarMovimentos(itens, botao, rotulo) {
     if (arq) { foto = new Date().toISOString().slice(0, 7) + '/' + Date.now() + '.jpg'; ok(await sb.storage.from('notas').upload(foto, await comprime(arq), { contentType: 'image/jpeg' })); }
     const fornecedor = ent ? $('mfo').value.trim() : '', nota = ent ? $('mnf').value.trim() : '';
     const novos = itens.map(c => ({ tipo, material: c.mat, quantidade: c.q, obra, usuario: perfil.nome, foto, preco: ent ? (lerNum(c.preco) || 0) : 0, fornecedor, nota }));
-    movs.push(...ok(await sb.from('movimentos').insert(novos).select()));
+    const gravados = ok(await sb.from('movimentos').insert(novos).select()); movs.push(...gravados); res.push(...gravados);
     mem.gravar('obraLanc', obra); calcula();
     return { tipo, obra, nota };
   } catch (e) {
@@ -388,14 +393,13 @@ async function renomearMat(nome, ancora) {
     const r = ok(await sb.from('materiais').update({ nome: novo }).eq('nome', nome).select());
     if (!r.length) return toast('O banco não deixou renomear (só o administrador).');
     mat.nome = novo;                       // lançamentos e modelo acompanham no banco
-    movs.forEach(m => { if (m.material === nome) m.material = novo; });
+    [...movs, ...res].forEach(m => { if (m.material === nome) m.material = novo; });
     (modelo || []).forEach(x => { if (x.material === nome) x.material = novo; });
     registrar(`Material renomeado: ${nome} → ${novo}`); calcula(); render(); toast(`Renomeado para ${novo}.`);
   } catch (e) { toast('Não foi possível renomear: ' + msg(e)); }
 }
 async function apagarMat(nome) {
-  const n = movs.filter(m => m.material === nome).length;
-  if (n) return toast(`${nome} tem ${n} ${n === 1 ? 'lançamento' : 'lançamentos'} e não pode ser apagado. Se o nome está errado, use ✏️ Renomear.`);
+  if (res.some(m => m.material === nome)) return toast(`${nome} tem lançamentos no estoque e não pode ser apagado. Se o nome está errado, use ✏️ Renomear.`);
   const noModelo = (modelo || []).some(x => x.material === nome);
   if (!await confirmar(`Apagar o material "${nome}"?${noModelo ? '\n\nEle também sai do modelo de 1 bloco.' : ''}`)) return;
   try {
@@ -415,7 +419,7 @@ async function delMov(id) {
   try {
     ok(await sb.from('movimentos').delete().eq('id', id));
     if (m.foto && !movs.some(x => x.id !== id && x.foto === m.foto)) sb.storage.from('notas').remove([m.foto]); // foto pode ser de vários itens da mesma nota
-    movs = movs.filter(x => x.id !== id); calcula();
+    movs = movs.filter(x => x.id !== id); res.push({ ...m, quantidade: -m.quantidade, qtd_preco: -comPreco(m) }); calcula();   // tira do total
     registrar(`Excluiu ${m.tipo === 'E' ? 'entrada' : 'saída'}: ${num(m.quantidade)} × ${m.material}${m.obra ? ' (' + m.obra + ')' : ''}, lançada em ${fmtDH(m.criado_em)} por ${m.usuario || '?'}`);
     render();
   } catch (e) { toast('Não foi possível excluir: ' + msg(e)); }

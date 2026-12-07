@@ -5,9 +5,10 @@
 <link rel="icon" type="image/png" href="icone.png">
 <link rel="apple-touch-icon" href="icone.png">
 <link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Folha de Ponto</title>
-<link rel="stylesheet" href="estilo.css?v=20261207b">
+<link rel="stylesheet" href="estilo.css?v=20261207c">
 <style>
 :root{--ok:#cfe0c3;--meio:#f3e2a9;--falta:#efc2b8;--dom:#ebe4d3}
 button{cursor:pointer;border:1px solid var(--oliva);background:var(--oliva);color:#fff;border-radius:6px;padding:8px 14px}
@@ -119,14 +120,14 @@ button.pq{padding:6px 10px;font-size:13px}
 .achou{background:#e3f0e1;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:13px}
 .nomes{display:flex;gap:10px}.nomes>div{flex:1}
 </style>
-<link rel="stylesheet" href="tema.css?v=20261207b">
+<link rel="stylesheet" href="tema.css?v=20261207c">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
 <p id="carregando">Carregando…</p>
 <div id="sistema" class="oculto">
 <header class="topo">
-  <img class="marca" src="logo.jpg" alt="TMC Engenharia">
+  <img class="marca" src="logo.jpg" loading="lazy" alt="TMC Engenharia">
   <h1>Folha de Ponto</h1>
   <span class="quem" id="quem"></span>
   <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
@@ -180,9 +181,9 @@ button.pq{padding:6px 10px;font-size:13px}
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261207b"></script>
-<script src="comum.js?v=20261207b"></script>
-<script src="terceirizados.js?v=20261207b"></script>
+<script src="config.js?v=20261207c"></script>
+<script src="comum.js?v=20261207c"></script>
+<script src="terceirizados.js?v=20261207c"></script>
 <script>
 // Camada de dados (Supabase). A tela só conversa com o banco por este objeto.
 const DB = {

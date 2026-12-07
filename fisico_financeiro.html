@@ -5,10 +5,11 @@
 <link rel="icon" type="image/png" href="icone.png">
 <link rel="apple-touch-icon" href="icone.png">
 <link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7A8B6F">
 <title>Físico-Financeiro | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261207b">
+<link rel="stylesheet" href="estilo.css?v=20261207c">
 <style>
 :root{--olivaesc:#4f5d46;--olivaclaro:#e8ede3;--suave:#6b7163;--alerta:#a3392a;--alertaclaro:#f8e1de;--ok:#3f7d3a;--okclaro:#e3f0e1;--ouro:#9a7442;--ourobarra:#c9a16f}
 .num{font-variant-numeric:tabular-nums}
@@ -62,14 +63,14 @@ td.r,th.r{text-align:right;white-space:nowrap}
   .tab-etapas td{border:0;padding:0}.tab-etapas td.par{grid-column:span 2}.tab-etapas td.oculta{display:none}
 }
 </style>
-<link rel="stylesheet" href="tema.css?v=20261207b">
+<link rel="stylesheet" href="tema.css?v=20261207c">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
 </head>
 <body>
 <p id="carregando">Carregando…</p>
 <div id="sistema" class="oculto">
 <header class="topo">
-  <img class="marca" src="logo.jpg" alt="TMC Engenharia">
+  <img class="marca" src="logo.jpg" loading="lazy" alt="TMC Engenharia">
   <h1>Físico-Financeiro</h1>
   <span class="quem" id="quem"></span>
   <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
@@ -87,10 +88,10 @@ td.r,th.r{text-align:right;white-space:nowrap}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261207b"></script>
-<script src="comum.js?v=20261207b"></script>
-<script src="setores.js?v=20261207b"></script>
-<script src="fisico.js?v=20261207b"></script>
+<script src="config.js?v=20261207c"></script>
+<script src="comum.js?v=20261207c"></script>
+<script src="setores.js?v=20261207c"></script>
+<script src="fisico.js?v=20261207c"></script>
 <script>
 let perfil, editor = false, obras = [], pesosCrono = [], contratos = [], medicoes = [], linhas = [];
 const mem = memoria('tmc_ff_');
