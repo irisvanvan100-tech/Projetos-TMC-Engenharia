@@ -142,7 +142,8 @@ const ERROS = [[/failed to fetch|networkerror|load failed|network request failed
   [/jwt expired|invalid jwt|refresh token/i, 'sua sessão expirou. Saia e entre de novo.'],
   [/row-level security|permission denied/i, 'seu usuário não tem permissão para isso.'],
   [/duplicate key|already exists/i, 'esse registro já existe.'],
-  [/foreign key/i, 'esse item está ligado a outro cadastro do sistema.']];
+  [/foreign key/i, 'esse item está ligado a outro cadastro do sistema.'],
+  [/does not exist|schema cache|could not find the (table|function)/i, 'falta atualizar o banco de dados: rode o banco_de_dados.sql no SQL Editor do Supabase e atualize a página.']];
 const msg = e => { const t = (e && (e.message || (typeof e === 'string' ? e : ''))) || 'erro inesperado.'; return (ERROS.find(([r]) => r.test(t)) || [, t])[1]; };
 // Busca todas as linhas. O Supabase devolve no máximo 1000 por vez: se a 1ª página vier cheia,
 // as próximas são buscadas 4 de cada vez, ao mesmo tempo (em vez de uma depois da outra).
