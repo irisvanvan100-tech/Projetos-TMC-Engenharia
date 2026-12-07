@@ -186,7 +186,7 @@ function cardPedido(p) {
     ${l.map(x => { const c = custo(x, p.cobranca);
       return `<tr><td>${esc(x.item)}</td><td class="n">${num(x.quantidade)}</td><td class="n">${brl(x.quantidade * x.valor_mensal)}</td>
         <td>${x.chegou_em ? dataBR(x.chegou_em) + (futuro(x.chegou_em) ? ' <small style="color:#8a4b0f">(prevista)</small>' : '') : editor && !p.pago_em ? `<button type="button" class="ok soEd" data-chegou="${x.id}">✅ Chegou</button>` : '—'}</td>
-        <td>${x.devolvido_em ? dataBR(x.devolvido_em) + (futuro(x.devolvido_em) ? ' <small style="color:#8a4b0f">(marcada)</small>' : '') : x.chegou_em && !futuro(x.chegou_em) && editor && !p.pago_em ? `<button type="button" class="soEd" data-devolve="${x.id}">↩ Devolver</button>` : '—'}</td>
+        <td>${x.devolvido_em ? dataBR(x.devolvido_em) + (futuro(x.devolvido_em) ? ' <small style="color:#8a4b0f">(marcada)</small>' : '') + (editor && !p.pago_em ? ` <button type="button" class="soEd" data-desdev="${x.id}" title="Desfazer a devolução deste equipamento" aria-label="Desfazer devolução" style="padding:1px 7px">↩</button>` : '') : x.chegou_em && !futuro(x.chegou_em) && editor && !p.pago_em ? `<button type="button" class="soEd" data-devolve="${x.id}">↩ Devolver</button>` : '—'}</td>
         <td class="n">${c ? c.dias : '—'}</td><td class="n">${c ? brl(c.valor) + (x.devolvido_em ? (futuro(x.devolvido_em) ? '<br><small style="color:#6b7163">até a devolução</small>' : '') : '<br><small style="color:#6b7163">até hoje</small>') : '—'}</td></tr>`; }).join('')}</tbody></table></div>
     <div class="resP"><span>Valor mensal do pedido: <b>${brl(mensal(l))}</b></span>${l.some(x => x.chegou_em) ? `<span>${k === 'uso' && l.some(x => !x.devolvido_em) ? 'Até hoje' : 'Total'}: <b>${brl(tot)}</b></span>` : ''}<span style="color:#6b7163">Cobrança: ${COBR[p.cobranca]}</span>
       ${p.pago_em ? `<span>💰 Pago em ${dataBR(p.pago_em)}${p.pago_por ? ' por ' + esc(p.pago_por) : ''}</span>` : ''}</div>
@@ -195,7 +195,9 @@ function cardPedido(p) {
         ${l.some(x => x.chegou_em && !futuro(x.chegou_em) && !x.devolvido_em) ? `<button type="button" class="soEd" data-tudodevolve="${p.id}">↩ Devolver tudo</button>` : ''}` : ''}
       ${algumDev ? `<button type="button" class="${k === 'devolvido' ? 'pri' : ''}" data-pdfdev="${p.id}">📄 PDF da devolução (valor a pagar)</button>` : ''}
       ${editor && k === 'devolvido' ? `<button type="button" class="soEd" data-pago="${p.id}">💰 Marcar como pago</button>` : ''}
-      ${editor && k === 'solicitado' ? `<button type="button" class="perigo soEd" data-exclui="${p.id}">🗑 Excluir pedido</button>` : ''}</div></section>`;
+      ${editor && !p.pago_em && l.some(x => x.devolvido_em) ? `<button type="button" class="soEd" data-desdevped="${p.id}">↩ Desfazer devolução</button>` : ''}
+      ${perfil?.admin && p.pago_em ? `<button type="button" class="soEd" data-despago="${p.id}">↩ Desfazer pagamento</button>` : ''}
+      ${editor && (k === 'solicitado' || perfil?.admin) ? `<button type="button" class="perigo soEd" data-exclui="${p.id}">🗑 Excluir pedido</button>` : ''}</div></section>`;
 }
 function rPrecos() {
   return `<section class="cx"><h2>⚙️ Tabela de preços (valor mensal por unidade)</h2>
@@ -254,8 +256,22 @@ $('app').addEventListener('click', async e => {
       registrar(`Locação nº ${p.id} (${p.obra}) paga: ${brl(totalCusto(p))}`); render(); toast('Pagamento registrado.'); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
     return;
   }
+  if (d.desdev || d.desdevped) {          // devolução marcada por engano: volta a contar como "na obra"
+    const ids = d.desdev ? [+d.desdev] : doPedido(ped(d.desdevped)).filter(x => x.devolvido_em).map(x => x.id), p = ped(linhas.find(x => x.id === ids[0]).pedido_id);
+    if (!await confirmar(`Desfazer a devolução de ${ids.length === 1 ? linhas.find(x => x.id === ids[0]).item : ids.length + ' equipamentos'} (pedido nº ${p.id})?\n\nVolta a contar como "na obra" e o valor segue até hoje.`, { botao: 'Desfazer devolução' })) return;
+    try { ok(await sb.from('loc_pedido_itens').update({ devolvido_em: null }).in('id', ids)); linhas.filter(x => ids.includes(x.id)).forEach(x => x.devolvido_em = null);
+      registrar(`Locação nº ${p.id} (${p.obra}): devolução desfeita (${ids.length} ${ids.length === 1 ? 'item' : 'itens'})`); render(); toast('Devolução desfeita.'); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
+    return;
+  }
+  if (d.despago) {
+    const p = ped(d.despago); if (!await confirmar(`Desfazer o pagamento do pedido nº ${p.id} (${p.obra})?`, { botao: 'Desfazer pagamento' })) return;
+    try { ok(await sb.from('loc_pedidos').update({ pago_em: null, pago_por: null }).eq('id', p.id)); Object.assign(p, { pago_em: null, pago_por: null });
+      registrar(`Locação nº ${p.id} (${p.obra}): pagamento desfeito`); render(); toast('Pagamento desfeito.'); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
+    return;
+  }
   if (d.exclui) {
-    const p = ped(d.exclui); if (!await confirmar(`Excluir o pedido nº ${p.id} (${p.obra})? Ele ainda não chegou na obra.`)) return;
+    const p = ped(d.exclui), usado = doPedido(p).some(x => x.chegou_em);
+    if (!await confirmar(`Excluir o pedido nº ${p.id} (${p.obra})?${usado ? '\n\nEle já chegou na obra: o histórico e o valor dele somem do sistema. Isso não pode ser desfeito.' : ' Ele ainda não chegou na obra.'}`)) return;
     try { ok(await sb.from('loc_pedidos').delete().eq('id', p.id)); pedidos = pedidos.filter(x => x !== p); linhas = linhas.filter(x => x.pedido_id !== p.id);
       registrar(`Pedido de locação nº ${p.id} (${p.obra}) excluído`); render(); toast('Pedido excluído.'); } catch (err) { toast('Não foi possível excluir: ' + msg(err)); }
     return;
