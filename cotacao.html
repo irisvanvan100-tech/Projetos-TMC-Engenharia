@@ -138,7 +138,7 @@ function telaNova() {
 function quadro(c, v) {
   const resp = v.filter(x => x.respondido_em);
   if (!resp.length) return '<div class="cx vazio">O quadro comparativo aparece quando o primeiro fornecedor responder.</div>';
-  const esc0 = c.escolhas || st.esc[c.id] || (st.esc[c.id] = maisBarato(c, resp)), fechada = c.status !== 'aberta';
+  const esc0 = c.escolhas || st.esc[c.id] || (st.esc[c.id] = recomendado(c, resp)), fechada = c.status !== 'aberta';
   const tot = Object.fromEntries(resp.map(x => [x.id, c.itens.reduce((a, i) => a + (precoDe(x, i.material) ?? 0) * i.quantidade, 0) + +x.frete]));
   const linhas = c.itens.map(i => { const ps = resp.map(x => precoDe(x, i.material)).filter(p => p != null), menor = ps.length ? Math.min(...ps) : null;
     return `<tr><td>${esc(bonito(i.material))}<br><small style="color:var(--suave)">${num(i.quantidade)} ${esc(i.unidade || '')}</small></td>${resp.map(x => { const p = precoDe(x, i.material), r = x.respostas?.[i.material] || {};
@@ -147,17 +147,31 @@ function quadro(c, v) {
   const escolhido = Object.entries(esc0).reduce((a, [m, f]) => { const x = resp.find(y => y.fornecedor_id === +f), i = c.itens.find(y => y.material === m); if (x && i) a[f] = (a[f] || 0) + precoDe(x, m) * i.quantidade; return a; }, {});
   const totEsc = Object.entries(escolhido).reduce((a, [f, v2]) => a + v2 + +(resp.find(x => x.fornecedor_id === +f)?.frete || 0), 0);
   const melhorUm = resp.filter(x => c.itens.every(i => precoDe(x, i.material) != null)).sort((a, b) => tot[a.id] - tot[b.id])[0];
-  return `<div class="cx"><h2>Quadro comparativo</h2><p class="sub">${fechada ? 'Compra fechada com os preços marcados.' : 'Toque num preço para escolher o fornecedor daquele item. Verde = menor preço do item.'}</p>
+  // melhor proposta: o mais barato de cada item (dividindo, somando os fretes) × tudo num fornecedor só
+  const mb = maisBarato(c, resp), usados = [...new Set(Object.values(mb))], totDiv = Object.entries(mb).reduce((a, [m, f]) => a + precoDe(resp.find(x => x.fornecedor_id === f), m) * c.itens.find(i => i.material === m).quantidade, 0) + usados.reduce((a, f) => a + +resp.find(x => x.fornecedor_id === f).frete, 0);
+  const completos = resp.filter(x => c.itens.every(i => precoDe(x, i.material) != null)).sort((a, b) => tot[a.id] - tot[b.id]);
+  const umSo = completos[0] && (usados.length > 1 ? tot[completos[0].id] <= totDiv + 0.005 : true);
+  const melhor = !resp.length ? '' : umSo && completos[0]
+    ? `🏆 <b>Melhor proposta: ${esc(fornDe(completos[0].fornecedor_id).nome)}</b>, ${brl(tot[completos[0].id])} com frete${completos[1] ? `, ${brl(tot[completos[1].id] - tot[completos[0].id])} mais barata que ${esc(fornDe(completos[1].fornecedor_id).nome)}` : ''}.`
+    : `🏆 <b>Melhor: dividir entre ${usados.map(f => esc(fornDe(f).nome)).join(' e ')}</b>, ${brl(totDiv)} com frete${completos[0] ? `, ${brl(tot[completos[0].id] - totDiv)} a menos que comprar tudo com ${esc(fornDe(completos[0].fornecedor_id).nome)}` : ''}.`;
+  return `<div class="cx"><h2>Quadro comparativo</h2>${resp.length > 1 || completos.length ? `<p style="background:var(--ok-f);border-radius:10px;padding:10px 12px;margin:6px 0 10px">${melhor}</p>` : ''}<p class="sub">${fechada ? 'Compra fechada com os preços marcados.' : 'Toque num preço para escolher o fornecedor daquele item. Verde = menor preço do item.'}</p>
     <div class="rolagem"><table class="cmp"><thead><tr><th>Material</th>${resp.map(x => `<th>${esc(fornDe(x.fornecedor_id).nome)}${!fechada && editor ? `<br><button type="button" class="bt peq" data-tudo="${x.fornecedor_id}">Tudo com ele</button>` : ''}</th>`).join('')}</tr></thead>
     <tbody>${linhas}</tbody><tfoot><tr><td>Frete</td>${resp.map(x => `<td>${brl(+x.frete)}</td>`).join('')}</tr>
     <tr><td>Total (itens + frete)</td>${resp.map(x => `<td>${brl(tot[x.id])}${c.itens.some(i => precoDe(x, i.material) == null) ? '<br><small style="font-weight:400;color:var(--suave)">faltou item</small>' : ''}</td>`).join('')}</tr>
     <tr><td>Pagamento</td>${resp.map(x => `<td style="font-weight:400">${esc(x.pagamento || '—')}</td>`).join('')}</tr></tfoot></table></div>
     <div class="resumoC"><div><small>Total escolhido (itens + frete)</small><b>${brl(totEsc)}</b></div>
       ${melhorUm ? `<div><small>Tudo num fornecedor só (mais barato)</small><b>${brl(tot[melhorUm.id])}</b><small>${esc(fornDe(melhorUm.fornecedor_id).nome)}</small></div>` : ''}
-      <div><small>Compra dividida entre</small><b>${Object.keys(escolhido).length} ${Object.keys(escolhido).length === 1 ? 'fornecedor' : 'fornecedores'}</b></div></div>
+      <div><small>Fornecedores na compra</small><b>${Object.keys(escolhido).length === 1 ? esc(fornDe(+Object.keys(escolhido)[0]).nome) : Object.keys(escolhido).length + ' fornecedores'}</b></div></div>
     ${!fechada && melhorUm && tot[melhorUm.id] < totEsc - 0.005 ? `<p class="dica" style="color:var(--at)">💡 Comprar tudo com <b>${esc(fornDe(melhorUm.fornecedor_id).nome)}</b> sai <b>${brl(totEsc - tot[melhorUm.id])}</b> mais barato por causa do frete. Toque em "Tudo com ele" na coluna dele.</p>` : ''}
     ${!fechada && editor ? `<div class="lin" style="justify-content:flex-end"><div style="flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bt" data-ac="barato">Escolher o mais barato de cada item</button><button type="button" class="bt ok" data-ac="fechar">✅ Fechar a compra</button></div></div>` : ''}
     ${fechada ? `<div class="convites" style="margin-top:10px">${Object.keys(escolhido).map(f => { const fo = fornDe(+f); return `<div class="conv"><div class="nm"><b>Pedido para ${esc(fo.nome)}</b><small>${brl(escolhido[f])} em itens</small></div>${fo.telefone ? `<div class="acs"><a class="bt wa peq" target="_blank" rel="noopener" href="https://wa.me/${zap(fo.telefone)}?text=${encodeURIComponent(textoPedido(c, +f))}">Enviar pedido no WhatsApp</a></div>` : ''}</div>`; }).join('')}</div>` : ''}</div>`;
+}
+// escolha sugerida: tudo num fornecedor só quando, com o frete, sai mais barato que dividir; senão, o mais barato de cada item
+function recomendado(c, resp) {
+  const tot = x => c.itens.reduce((a, i) => a + (precoDe(x, i.material) ?? 0) * i.quantidade, 0) + +x.frete, mb = maisBarato(c, resp), us = [...new Set(Object.values(mb))];
+  const div = Object.entries(mb).reduce((a, [m, f]) => a + precoDe(resp.find(x => x.fornecedor_id === f), m) * c.itens.find(i => i.material === m).quantidade, 0) + us.reduce((a, f) => a + +resp.find(x => x.fornecedor_id === f).frete, 0);
+  const um = resp.filter(x => c.itens.every(i => precoDe(x, i.material) != null)).sort((a, b) => tot(a) - tot(b))[0];
+  return um && (us.length <= 1 || tot(um) <= div + 0.005) ? Object.fromEntries(c.itens.map(i => [i.material, um.fornecedor_id])) : mb;
 }
 function maisBarato(c, resp) {
   const e = {}; c.itens.forEach(i => { let m = null; resp.forEach(x => { const p = precoDe(x, i.material); if (p != null && (m == null || p < m.p)) m = { p, f: x.fornecedor_id }; }); if (m) e[i.material] = m.f; }); return e;
@@ -181,15 +195,16 @@ function convite(c, x) {
   const situ = x.respondido_em ? `✅ Respondeu em ${dataBR(x.respondido_em)}${x.respondido_por ? ' (lançado por ' + esc(x.respondido_por) + ')' : ''}` : x.enviado_em ? `📨 Enviado em ${dataBR(x.enviado_em)} • aguardando` : '⏳ Ainda não enviado';
   return `<div class="conv"><div class="nm"><b>${esc(f.nome)}</b><small>${situ}${f.telefone ? ' • ' + esc(f.telefone) : ''}</small></div>
     ${aberta && editor ? `<div class="acs">${f.telefone ? `<a class="bt wa peq" target="_blank" rel="noopener" data-env="${x.id}" href="https://wa.me/${zap(f.telefone)}?text=${encodeURIComponent(msgZ)}">WhatsApp</a>` : ''}
-      <button type="button" class="bt peq" data-copia="${x.id}">Copiar link</button><button type="button" class="bt peq" data-lanca="${x.id}">${x.respondido_em ? 'Corrigir resposta' : 'Lançar resposta'}</button>
+      <button type="button" class="bt peq" data-copia="${x.id}">Copiar link</button><label class="bt peq" title="O sistema lê os preços do PDF e você confere">📄 Ler PDF do orçamento<input type="file" accept="application/pdf,.pdf" data-pdf="${x.id}" hidden></label><button type="button" class="bt peq" data-lanca="${x.id}">${x.respondido_em ? 'Corrigir resposta' : 'Lançar resposta'}</button>
       ${!x.respondido_em ? `<button type="button" class="bt peq" data-tira="${x.id}" title="Tirar da cotação">✕</button>` : ''}</div>` : ''}
     ${st.resp === x.id ? formResposta(c, x) : ''}</div>`;
 }
 // resposta recebida por telefone/papel: o engenheiro lança no lugar do fornecedor
 function formResposta(c, x) {
-  return `<div class="resp" style="flex:1 1 100%"><table>${c.itens.map((i, k) => { const r = x.respostas?.[i.material] || {};
-    return `<tr><td>${esc(bonito(i.material))}<br><small style="color:var(--suave)">${num(i.quantidade)} ${esc(i.unidade || '')}</small></td><td style="width:130px"><input inputmode="decimal" placeholder="R$ unitário" data-rp="${k}" value="${r.preco != null ? String(r.preco).replace('.', ',') : ''}"></td><td style="width:100px"><input inputmode="numeric" placeholder="Prazo (dias)" data-rz="${k}" value="${r.prazo ?? ''}"></td></tr>`; }).join('')}</table>
-    <div class="lin" style="margin-top:8px"><div><label>Frete (R$)</label><input id="rFrete" inputmode="decimal" value="${+x.frete ? String(x.frete).replace('.', ',') : ''}"></div><div><label>Pagamento</label><input id="rPag" value="${esc(x.pagamento || '')}" placeholder="Ex.: 30 dias no boleto"></div></div>
+  const L = st.pdf?.id === x.id ? st.pdf : null, ROT = { alta: ['ok', '✓ lido'], media: ['at', '? confira'], baixa: ['mal', '✗ não achei'] };
+  return `<div class="resp" style="flex:1 1 100%">${L ? `<p class="dica" style="margin:0 0 8px">📄 <b>${esc(L.arquivo)}</b>: ${L.achou} de ${c.itens.length} itens encontrados no PDF. <b>Confira os amarelos e vermelhos</b> antes de salvar.</p>` : ''}<table>${c.itens.map((i, k) => { const r = L ? L.itens[k] : x.respostas?.[i.material] || {}, cf = L ? ROT[r.conf] : null;
+    return `<tr><td>${esc(bonito(i.material))}<br><small style="color:var(--suave)">${num(i.quantidade)} ${esc(i.unidade || '')}</small>${cf ? `<br><span class="st" style="background:var(--${cf[0]}-f);color:var(--${cf[0]})">${cf[1]}</span>${r.linha ? `<br><small style="color:var(--suave)">“${esc(r.linha.slice(0, 90))}”</small>` : ''}` : ''}</td><td style="width:130px"><input inputmode="decimal" placeholder="R$ unitário" data-rp="${k}" value="${r.preco != null ? String(r.preco).replace('.', ',') : ''}"></td><td style="width:100px"><input inputmode="numeric" placeholder="Prazo (dias)" data-rz="${k}" value="${r.prazo ?? ''}"></td></tr>`; }).join('')}</table>
+    <div class="lin" style="margin-top:8px"><div><label>Frete (R$)</label><input id="rFrete" inputmode="decimal" value="${(L ? L.frete : +x.frete) ? String(L ? L.frete : x.frete).replace('.', ',') : ''}"></div><div><label>Pagamento</label><input id="rPag" value="${esc((L ? L.pagamento : x.pagamento) || '')}" placeholder="Ex.: 30 dias no boleto"></div></div>
     <div class="lin" style="margin-top:8px;justify-content:flex-end"><div style="flex:0 0 auto;display:flex;gap:8px"><button type="button" class="bt" data-ac="fechaResp">Cancelar</button><button type="button" class="bt pri" data-salvaResp="${x.id}">Salvar resposta</button></div></div></div>`;
 }
 function telaForn() {
@@ -203,6 +218,53 @@ function telaForn() {
     return `<div class="fl"><div><b>${esc(f.nome)}</b>${f.contato ? `<br><small>${esc(f.contato)}</small>` : ''}</div><div class="esc2"><small>${esc(f.telefone || 'sem WhatsApp')}</small></div><div class="esc2"><small>${esc(f.categorias || '')}</small></div>
       <div class="esc2"><small>${n.length ? `${r} de ${n.length} cotações respondidas` : 'nenhuma cotação ainda'}</small></div>
       <div>${editor ? `<button type="button" class="bt peq" data-editf="${f.id}">Editar</button>` : ''}</div></div>`; }).join('') : '<p class="vazio">Nenhum fornecedor cadastrado.</p>'}</div>`;
+}
+
+// ================= LEITURA DO PDF DO ORÇAMENTO (grátis: o próprio navegador lê o texto do PDF) =================
+// Funciona com PDF gerado pelo sistema do fornecedor. PDF escaneado/foto não tem texto: aí os preços são digitados.
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+async function linhasDoPdf(arq) {
+  await carregarScript(PDFJS + 'pdf.min.js'); const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+  const pdf = await lib.getDocument({ data: await arq.arrayBuffer() }).promise, linhas = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, 15); n++) {
+    const its = (await (await pdf.getPage(n)).getTextContent()).items.filter(t => t.str.trim()).map(t => ({ x: t.transform[4], y: t.transform[5], s: t.str }));
+    its.sort((a, b) => b.y - a.y || a.x - b.x);
+    let grupo = [], y0 = null;   // mesma altura (±3) = mesma linha da tabela
+    const fecha = () => { if (grupo.length) linhas.push(grupo.sort((a, b) => a.x - b.x).map(t => t.s).join(' ').replace(/\s+/g, ' ').trim()); grupo = []; };
+    its.forEach(t => { if (y0 != null && Math.abs(t.y - y0) > 3) fecha(); if (!grupo.length) y0 = t.y; grupo.push(t); }); fecha();
+  }
+  if (linhas.join('').replace(/\s/g, '').length < 30) throw new Error('Este PDF é uma imagem (escaneado ou foto) e não tem texto para ler. Digite os preços em "Lançar resposta".');
+  return linhas;
+}
+const normT = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9,.\/ ]/g, ' ').replace(/\s+/g, ' ').trim();
+const dinheiro = l => [...l.matchAll(/(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})(?!\d)/g)].map(m => +m[1].replace(/\./g, '').replace(',', '.'));
+const numerosL = l => [...l.matchAll(/(?<![\d,.])(\d+(?:,\d+)?)(?![\d,])/g)].map(m => +m[1].replace(',', '.'));
+// pontuação: quanto das palavras do material aparece na linha (CIMENTO ~ CIMENTO CP II 50KG; TIJOLO ~ TIJOLOS)
+function nota(material, linha) {
+  const pal = normT(material).split(' ').filter(w => w.length > 1), ws = normT(linha).split(' ');
+  const tem = w => ws.some(x => x === w || (w.length >= 4 && (x.startsWith(w) || w.startsWith(x) && x.length >= 4)));
+  return pal.length ? pal.filter(tem).length / pal.length : 0;
+}
+function lerOrcamento(linhas, itens) {
+  const usadas = new Set(), r = { itens: [], achou: 0, frete: 0, pagamento: '' };
+  itens.forEach(i => {
+    let m = null;
+    linhas.forEach((l, k) => { if (usadas.has(k) || !dinheiro(l).length) return; const n = nota(i.material, l); if (n >= 0.6 && (!m || n > m.n)) m = { n, k, l }; });
+    if (!m) return r.itens.push({ conf: 'baixa' });
+    usadas.add(m.k);
+    const ds = dinheiro(m.l), qs = [i.quantidade, ...numerosL(m.l)];
+    // preço unitário: o valor que × quantidade dá outro valor da linha (o total)
+    let unit = null, conf = 'media';
+    for (const q of qs) for (const u of ds) if (q > 0 && ds.some(t => t !== u && Math.abs(u * q - t) <= Math.max(0.05, t * 0.005))) { unit ??= u; if (q === i.quantidade) conf = 'alta'; }
+    if (unit == null) unit = ds.length > 1 ? Math.min(...ds) : ds[0];
+    const pz = m.l.match(/(\d+)\s*DIAS?\b/i);
+    r.itens.push({ preco: unit, prazo: pz ? +pz[1] : '', conf, linha: m.l }); r.achou++;
+  });
+  const pzG = linhas.find(l => /PRAZO|ENTREGA/i.test(l) && /\d+\s*DIAS?/i.test(l))?.match(/(\d+)\s*DIAS?/i);
+  if (pzG) r.itens.forEach(x => { if (x.preco != null && x.prazo === '') x.prazo = +pzG[1]; });
+  const fr = linhas.find(l => /FRETE/i.test(l)); if (fr) r.frete = dinheiro(fr).pop() || 0;
+  const pg = linhas.find(l => /PAGAMENTO|CONDI[CÇ][AÃ]O/i.test(l)); if (pg) r.pagamento = pg.replace(/^.*?(PAGAMENTO|CONDI[CÇ][AÃ]O(ES|ÕES)?)\s*(DE\s*PAGAMENTO)?\s*:?\s*/i, '').slice(0, 120);
+  return r;
 }
 
 // ================= AÇÕES =================
@@ -221,9 +283,9 @@ async function salvarResposta(id) {
   c.itens.forEach((i, k) => { const p = lerNum(document.querySelector(`[data-rp="${k}"]`).value), z = document.querySelector(`[data-rz="${k}"]`).value.trim();
     if (p > 0) respostas[i.material] = { preco: Math.round(p * 100) / 100, prazo: z === '' ? '' : parseInt(z) || 0 }; });
   if (!Object.keys(respostas).length) return toast('Coloque o preço de pelo menos um item.');
-  const dados = { respostas, frete: lerNum($('rFrete').value) || 0, pagamento: $('rPag').value.trim(), respondido_em: new Date().toISOString(), respondido_por: perfil.nome };
+  const dados = { respostas, frete: lerNum($('rFrete').value) || 0, pagamento: $('rPag').value.trim(), respondido_em: new Date().toISOString(), respondido_por: perfil.nome + (st.pdf?.id === id ? ' • PDF' : '') };
   ok(await sb.from('cotacao_fornecedores').update(dados).eq('id', id)); Object.assign(x, dados); delete st.esc[c.id];
-  registrar(`Cotação ${c.nome}: resposta de ${fornDe(x.fornecedor_id).nome} lançada`); st.resp = null; render(); toast('Resposta salva.');
+  registrar(`Cotação ${c.nome}: resposta de ${fornDe(x.fornecedor_id).nome} lançada${st.pdf?.id === id ? ' (lida do PDF ' + st.pdf.arquivo + ')' : ''}`); st.resp = null; st.pdf = null; render(); toast('Resposta salva.');
 }
 async function fecharCompra() {
   const c = cotAtual(), resp = convDe(c.id).filter(x => x.respondido_em), e = st.esc[c.id] || maisBarato(c, resp);
@@ -257,6 +319,14 @@ async function salvarForn() {
 
 document.querySelector('.abasC').onclick = e => { const b = e.target.closest('[data-aba]'); if (b) { st.aba = b.dataset.aba; st.editF = null; render(); } };
 $('app').addEventListener('change', async e => {
+  if (e.target.dataset.pdf && e.target.files[0]) {
+    const id = +e.target.dataset.pdf, arq = e.target.files[0], c = cotAtual(); toast('Lendo o PDF…', 'ok');
+    try { st.pdf = { id, arquivo: arq.name, ...lerOrcamento(await linhasDoPdf(arq), c.itens) }; st.resp = id; render();
+      document.querySelector('.resp')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast(st.pdf.achou ? `${st.pdf.achou} de ${c.itens.length} itens lidos do PDF. Confira e salve.` : 'Não achei os itens da cotação neste PDF. Digite os preços.', st.pdf.achou ? 'ok' : 'erro'); }
+    catch (err) { toast(msg(err), 'erro'); }
+    e.target.value = ''; return;
+  }
   if (e.target.id === 'nLista') { st.lista = +e.target.value; render(); }
   if (e.target.id === 'addForn' && e.target.value) {
     try { convs.push(...ok(await sb.from('cotacao_fornecedores').insert({ cotacao_id: st.id, fornecedor_id: +e.target.value }).select())); render(); toast('Fornecedor convidado. Envie o link para ele.'); }
@@ -271,7 +341,7 @@ $('app').addEventListener('click', async e => {
     if (d.ac === 'nova') { st.nova = true; return render(); }
     if (d.ac === 'volta') { st.nova = false; st.id = null; st.resp = null; history.replaceState(null, '', location.pathname); return render(); }
     if (d.ac === 'criar') { b.disabled = true; await criar().finally(() => b.disabled = false); return; }
-    if (d.ac === 'fechaResp') { st.resp = null; return render(); }
+    if (d.ac === 'fechaResp') { st.resp = null; st.pdf = null; return render(); }
     if (d.ac === 'salvaF') { b.disabled = true; await salvarForn().finally(() => b.disabled = false); return; }
     if (d.ac === 'limpaF') { st.editF = null; return render(); }
     if (d.editf) { st.editF = +d.editf; render(); return scrollTo(0, 0); }
@@ -283,7 +353,7 @@ $('app').addEventListener('click', async e => {
     }
     if (d.esc) { const [m, f] = d.esc.split('|'), c = cotAtual(); (st.esc[c.id] ??= maisBarato(c, convDe(c.id).filter(x => x.respondido_em)))[m] = +f; return render(); }
     if (d.tudo) { const c = cotAtual(), x = convDe(c.id).find(v => v.fornecedor_id === +d.tudo); st.esc[c.id] = Object.fromEntries(c.itens.filter(i => precoDe(x, i.material) != null).map(i => [i.material, +d.tudo])); return render(); }
-    if (d.lanca) { st.resp = st.resp === +d.lanca ? null : +d.lanca; return render(); }
+    if (d.lanca) { st.resp = st.resp === +d.lanca ? null : +d.lanca; st.pdf = null; return render(); }
     if (d.salvaresp) { b.disabled = true; await salvarResposta(+d.salvaresp).finally(() => b.disabled = false); return; }
     if (d.copia || d.env) {
       const x = convs.find(v => v.id === +(d.copia || d.env));
