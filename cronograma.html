@@ -36,6 +36,35 @@ select,input{padding:10px;border-radius:10px;border:1px solid var(--borda);width
 .cD{background:#3f8f4f!important}
 .big{font-size:28px;font-weight:800;color:var(--olivaesc)}
 .chips{display:flex;gap:6px;overflow:auto;padding-bottom:4px}
+/* ===== VISÃO PLANILHA: itens nas linhas, apartamentos nas colunas, 1 toque por célula ===== */
+body.planilha main{max-width:none}
+.plTopo{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.plTopo select{flex:1 1 260px;max-width:420px}
+.plLeg{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--suave)}.plLeg i{width:22px;height:18px;border-radius:5px;display:inline-grid;place-items:center;font-style:normal;font-weight:700;font-size:11px}
+.plOpc{display:flex;gap:8px;align-items:center;font-size:13.5px}
+.plWrap{overflow:auto;max-height:calc(100vh - 210px);border:1px solid var(--borda);border-radius:12px;background:#fff}
+table.pl{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%}
+table.pl th,table.pl td{padding:0;border-bottom:1px solid #f0ece3;text-align:center}
+table.pl thead th{position:sticky;top:0;background:#fbfaf7!important;z-index:4;font-weight:600;color:var(--suave);padding:0 2px;height:30px;box-sizing:border-box;white-space:nowrap}
+table.pl thead tr:nth-child(2) th{top:30px}
+table.pl thead th.nm{z-index:5}
+table.pl .nm{position:sticky;left:0;background:#fff!important;z-index:2;text-align:left;padding:6px 10px;min-width:200px;max-width:240px;border-right:1px solid var(--borda)}
+table.pl thead .nm{z-index:3;background:#fbfaf7}
+table.pl th.bl{border-left:2px solid var(--borda);color:var(--tinta)}
+table.pl td.c0{border-left:2px solid var(--borda)}
+table.pl tr.set td{background:#f7f5f0}table.pl tr.set .nm{background:#f7f5f0!important;font-weight:700;color:var(--tinta);cursor:pointer}
+table.pl tr.it .nm{cursor:pointer;font-size:12.5px}table.pl tr.it .nm:hover{color:var(--marca)}
+.cel{width:38px;height:30px;margin:3px;border-radius:7px;border:0;font:700 12px var(--fonte);cursor:pointer;display:grid;place-items:center;transition:transform .08s}
+.cel:active{transform:scale(.92)}.cel:disabled{cursor:default}
+/* mesmas cores dos botões A/B/C/D da tela Por apartamento */
+.n0{background:#efebe3;color:#b5ae9f}.nA{background:#f2c94c;color:#fff}.nB{background:#e8a33d;color:#fff}.nC{background:#9bbf7a;color:#fff}.nD{background:#3f8f4f;color:#fff}
+.pct{width:38px;height:24px;margin:3px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700}
+.escolhe{position:fixed;z-index:50;background:#fff;border:1px solid var(--borda);border-radius:12px;box-shadow:0 10px 30px #1d221a33;padding:8px;display:flex;flex-direction:column;gap:6px}
+.escolhe .lin{display:flex;gap:5px}.escolhe small{color:var(--suave);font-size:12px;max-width:230px}
+.escolhe button{width:38px;height:36px}
+@media (max-width:600px){table.pl .nm{min-width:112px;max-width:132px;font-size:12px;padding:5px 7px}table.pl tr.it .nm{font-size:11.5px}
+  .cel,.pct{width:31px;margin:2px}.cel{height:30px}.plLeg{flex-wrap:wrap}.plWrap{max-height:calc(100vh - 150px)}}
+html.escuro .plWrap{background:var(--sup)}html.escuro table.pl .nm{background:var(--sup)!important}html.escuro table.pl thead th,html.escuro table.pl thead .nm,html.escuro table.pl tr.set .nm{background:var(--sup2)!important}html.escuro table.pl tr.set td{background:var(--sup2)}
 .chips button{white-space:nowrap;border:1px solid var(--oliva);background:#fff;color:var(--oliva);border-radius:20px;padding:7px 12px;cursor:pointer}
 .chips button.on{background:var(--oliva);color:#fff}
 table{width:100%;border-collapse:collapse;font-size:13px}
@@ -72,7 +101,8 @@ body.busy{cursor:progress}
   <button id="btnSair" type="button">Sair</button>
 </header>
   <div class="abas" id="abasCrono">
-    <button data-tela="c" class="on">📏 Medição</button>
+    <button data-tela="p">🧮 Planilha</button>
+    <button data-tela="c" class="on">📏 Por apartamento</button>
     <button data-tela="h">🕘 Histórico</button>
   </div>
   <main id="app"></main>
@@ -87,7 +117,7 @@ body.busy{cursor:progress}
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
 let perfil, editor = false, aoVivo = false, obras = [], status = {}, psObra = [], hist = [];   // psObra: pesos de cada obra (vêm do contrato no Físico-Financeiro)
-const st = { tela: new URLSearchParams(location.search).get('tela') === 'o' ? 'o' : 'c', obra: null, bloco: 0, apt: -1, aberta: -1, edita: null };   // ?tela=o: menu Obras › Cadastro
+const st = { soFalta: false, plAbertos: new Set(), tela: new URLSearchParams(location.search).get('tela') === 'o' ? 'o' : (mem.ler('telaCrono') || 'p'), obra: null, bloco: 0, apt: -1, aberta: -1, edita: null };   // ?tela=o: menu Obras › Cadastro
 
 // ===== DADOS =====
 let conts = [];   // tipos de container da tabela de Locações (só no Cadastro)
@@ -205,6 +235,78 @@ function rC() {
   const temContrato = psObra.some(x => x.obra === o.nome);
   return h + `<div class="card muted">⚖️ Os pesos dos setores vêm do <b>contrato desta obra no Físico-Financeiro</b> (⚙️ Contrato e pesos). Mudou lá, muda aqui na hora.${temContrato ? '' : ' Esta obra ainda usa os pesos padrão do contrato.'}</div>`;
 }
+// ===== VISÃO PLANILHA =====
+const PROX = { '': 'A', A: 'B', B: 'C', C: 'D', D: '' };
+const corPct = p => p >= 99.95 ? 'nD' : p >= 75 ? 'nC' : p >= 50 ? 'nB' : p > 0 ? 'nA' : 'n0';
+function rP() {
+  const ativas = ativasO();
+  if (!ativas.length) return `<div class="card">Nenhuma obra em andamento.</div>`;
+  const o = ob(), m = mapa(o.nome), B = o.blocos, todas = todasCols(o);
+  const cab1 = [...Array(B).keys()].map(b => `<th colspan="4" class="bl">Bloco ${b + 1} • ${pO(m, [b * 4, b * 4 + 1, b * 4 + 2, b * 4 + 3]).toFixed(0)}%</th>`).join('');
+  const cab2 = todas.map(c => `<th class="${c % 4 === 0 ? 'bl' : ''}">${APTS[c % 4]}</th>`).join('');
+  let corpo = '';
+  SETORES.forEach((s, si) => {
+    const p = pS(m, si, todas); if (st.soFalta && p >= 99.95) return;
+    const aberto = st.plAbertos.has(si);
+    corpo += `<tr class="set"><td class="nm" data-plset="${si}">${aberto ? '▾' : '▸'} ${esc(bonito(s.nome))} <span style="font-weight:400;color:var(--suave)">${p.toFixed(0)}%</span></td>${todas.map(c => { const q = pS(m, si, [c]); return `<td class="${c % 4 === 0 ? 'c0' : ''}"><div class="pct ${corPct(q)}">${q ? q.toFixed(0) : ''}</div></td>`; }).join('')}</tr>`;
+    if (!aberto) return;
+    s.itens.forEach((n, ii) => {
+      if (st.soFalta && todas.every(c => m[si + '|' + ii + '|' + c] === 'D')) return;
+      corpo += `<tr class="it"><td class="nm" data-plitem="${si}|${ii}" title="Toque para marcar este item em vários apartamentos">${esc(bonito(n))}</td>${todas.map(c => { const L = m[si + '|' + ii + '|' + c] || '';
+        return `<td class="${c % 4 === 0 ? 'c0' : ''}"><button type="button" class="cel n${L || 0}" data-cel="${si}|${ii}|${c}" ${editor ? '' : 'disabled'} aria-label="${esc(n)} bloco ${Math.floor(c / 4) + 1} apto ${APTS[c % 4]}: ${L || 'não começou'}">${L || '·'}</button></td>`; }).join('')}</tr>`;
+    });
+  });
+  return `<div class="card"><div class="plTopo"><select id="selObra" aria-label="Obra">${ativas.map(x => `<option value="${esc(x.nome)}" ${x.nome === o.nome ? 'selected' : ''}>${esc(x.nome)} (${x.blocos} blocos)</option>`).join('')}</select>
+      <div class="big" style="font-size:22px">${pO(m, todas).toFixed(1)}%</div></div>
+    <div class="plTopo" style="margin-top:8px"><div class="plLeg"><i class="n0">·</i>não começou <i class="nA">A</i>25% <i class="nB">B</i>50% <i class="nC">C</i>75% <i class="nD">D</i>100%</div>
+      <div class="plOpc"><button type="button" class="pq" data-plfalta="1" aria-pressed="${st.soFalta}" style="${st.soFalta ? 'background:var(--marca);color:#fff;border-color:var(--marca)' : ''}">${st.soFalta ? '✓ ' : ''}Só o que falta</button>
+        <button type="button" class="pq" data-plabre="todos">Abrir tudo</button><button type="button" class="pq" data-plabre="nenhum">Fechar tudo</button></div></div>
+    ${editor ? '<p class="muted" style="margin:8px 0 0">Toque num quadradinho para avançar (· → A → B → C → D). Segure (ou clique com o botão direito) para escolher. Toque no nome do item para marcar vários apartamentos de uma vez.</p>' : ''}</div>
+  <div class="plWrap"><table class="pl"><thead><tr><th class="nm" rowspan="2">Setor / item</th>${cab1}</tr><tr>${cab2}</tr></thead><tbody>${corpo}</tbody></table></div>`;
+}
+// grava uma ou mais células já na tela (sem esperar o banco); se o banco recusar, volta como estava
+async function marcaCelulas(si, ii, cs, L) {
+  if (!editor || !cs.length) return;
+  const o = st.obra, m = (status[o] ??= {}), antes = cs.map(c => m[si + '|' + ii + '|' + c]);
+  cs.forEach(c => { if (L) m[si + '|' + ii + '|' + c] = L; else delete m[si + '|' + ii + '|' + c]; });
+  redesenhaPl();
+  try {
+    if (L) ok(await sb.from('crono_status').upsert(cs.map(apto => ({ obra: o, setor: si, item: ii, apto, nivel: L, atualizado_por: perfil.nome, atualizado_em: new Date().toISOString() }))));
+    else ok(await sb.from('crono_status').delete().eq('obra', o).eq('setor', si).eq('item', ii).in('apto', cs));
+    const onde = cs.length === 1 ? `Bloco ${Math.floor(cs[0] / 4) + 1} • Apto ${APTS[cs[0] % 4]}` : `${cs.length} aptos`;
+    registrar(`${o} • ${onde} • ${SETORES[si].itens[ii]}: ${L ? L + ' (' + VAL[L] + '%)' : 'zerado'}`);
+  } catch (e) { cs.forEach((c, k) => { if (antes[k]) m[si + '|' + ii + '|' + c] = antes[k]; else delete m[si + '|' + ii + '|' + c]; }); redesenhaPl(); toast('Não foi possível salvar: ' + msg(e)); }
+}
+const redesenhaPl = () => { const w = document.querySelector('.plWrap'), x = w?.scrollLeft, y = w?.scrollTop; render(); const n = document.querySelector('.plWrap'); if (n) { n.scrollLeft = x; n.scrollTop = y; } };
+// menu para escolher o nível (segurar a célula) ou marcar o item em vários apartamentos (tocar no nome)
+function escolhe(ev, titulo, opcoes) {
+  document.querySelector('.escolhe')?.remove();
+  const d = document.createElement('div'); d.className = 'escolhe';
+  d.innerHTML = `<small>${titulo}</small>` + opcoes.map((o, k) => `${o.rot ? `<small style="margin-top:4px"><b>${o.rot}</b></small>` : ''}<div class="lin">${['', 'A', 'B', 'C', 'D'].map(L => `<button type="button" class="cel n${L || 0}" data-k="${k}" data-l="${L}">${L || '–'}</button>`).join('')}</div>`).join('');
+  document.body.appendChild(d);
+  const r = d.getBoundingClientRect(); d.style.left = Math.max(8, Math.min(ev.clientX, innerWidth - r.width - 8)) + 'px'; d.style.top = Math.max(8, Math.min(ev.clientY + 8, innerHeight - r.height - 8)) + 'px';
+  const fecha = e2 => { if (!d.contains(e2.target)) { d.remove(); document.removeEventListener('pointerdown', fecha, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', fecha, true));
+  d.onclick = e2 => { const b = e2.target.closest('[data-k]'); if (!b) return; d.remove(); document.removeEventListener('pointerdown', fecha, true); opcoes[+b.dataset.k].fn(b.dataset.l); };
+}
+let segura = null;
+$('app').addEventListener('pointerdown', e => { const c = e.target.closest('[data-cel]'); if (!c || !editor) return;
+  segura = setTimeout(() => { segura = 'feito'; const [si, ii, col] = c.dataset.cel.split('|').map(Number);
+    escolhe(e, `${esc(bonito(SETORES[si].itens[ii]))} • Bloco ${Math.floor(col / 4) + 1} • Apto ${APTS[col % 4]}`, [{ fn: L => marcaCelulas(si, ii, [col], L) }]); }, 450); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(t => $('app').addEventListener(t, () => { if (segura && segura !== 'feito') clearTimeout(segura); }));
+$('app').addEventListener('contextmenu', e => { const c = e.target.closest('[data-cel]'); if (!c || !editor) return; e.preventDefault(); clearTimeout(segura); segura = 'feito';
+  const [si, ii, col] = c.dataset.cel.split('|').map(Number); escolhe(e, `${esc(bonito(SETORES[si].itens[ii]))} • Bloco ${Math.floor(col / 4) + 1} • Apto ${APTS[col % 4]}`, [{ fn: L => marcaCelulas(si, ii, [col], L) }]); });
+$('app').addEventListener('click', e => {
+  const c = e.target.closest('[data-cel]');
+  if (c) { if (segura === 'feito') { segura = null; return; } const [si, ii, col] = c.dataset.cel.split('|').map(Number); return marcaCelulas(si, ii, [col], PROX[mapa(st.obra)[si + '|' + ii + '|' + col] || '']); }
+  const s = e.target.closest('[data-plset]'); if (s) { const si = +s.dataset.plset; st.plAbertos.has(si) ? st.plAbertos.delete(si) : st.plAbertos.add(si); return redesenhaPl(); }
+  if (e.target.closest('[data-plfalta]')) { st.soFalta = !st.soFalta; return redesenhaPl(); }
+  const a = e.target.closest('[data-plabre]'); if (a) { st.plAbertos = new Set(a.dataset.plabre === 'todos' ? SETORES.map((_, i) => i) : []); return redesenhaPl(); }
+  const it = e.target.closest('[data-plitem]'); if (it && editor) { const [si, ii] = it.dataset.plitem.split('|').map(Number), o = ob();
+    escolhe(e, `<b>${esc(bonito(SETORES[si].itens[ii]))}</b> — marcar de uma vez:`, [{ rot: 'Todos os apartamentos', fn: L => marcaCelulas(si, ii, todasCols(o), L) },
+      ...[...Array(o.blocos).keys()].map(b => ({ rot: `Só o Bloco ${b + 1}`, fn: L => marcaCelulas(si, ii, [b * 4, b * 4 + 1, b * 4 + 2, b * 4 + 3], L) }))]); }
+});
+
 function rO() {
   const e = st.edita != null ? obras[st.edita] : null;
   return `<div class="card editor"><b>${e ? '✏️ Editar ' + esc(e.nome) : 'Nova obra'}</b>
@@ -262,13 +364,15 @@ function rHLista() {
 function render() {
   if (st.obra) mem.gravar('obra', st.obra);
   if (aoVivo) copia.gravarDepois('cronograma', perfil, guardar);     // mantém a cópia com as últimas marcações
-  $('app').innerHTML = st.tela === 'c' ? rC() : st.tela === 'o' ? rO() : rH();
+  document.body.classList.toggle('planilha', st.tela === 'p');
+  document.querySelectorAll('#abasCrono button').forEach(b => b.classList.toggle('on', b.dataset.tela === st.tela));
+  $('app').innerHTML = st.tela === 'p' ? rP() : st.tela === 'c' ? rC() : st.tela === 'o' ? rO() : rH();
 }
 // Obras › Cadastro (menu lateral) = esta página com ?tela=o: só o cadastro de obras, sem as abas do Cronograma
 const CADASTRO = st.tela === 'o';
 if (CADASTRO) { document.title = 'Cadastro de obras | TMC Engenharia'; document.querySelector('header.topo h1').textContent = 'Cadastro de obras'; $('abasCrono').hidden = true; }
 async function go(t) {
-  st.tela = t; document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.tela === t));
+  st.tela = t; if (t === 'p' || t === 'c') mem.gravar('telaCrono', t); document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.tela === t));
   if (t === 'h') { H.carregou = ''; await carregarHist(); }
   render();
 }
