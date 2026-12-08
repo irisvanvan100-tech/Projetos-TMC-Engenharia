@@ -266,12 +266,17 @@ const LEITURAS = {
   locacoes: async () => { const [p, l] = await Promise.all([todos(() => sb.from('loc_pedidos').select('id,obra')), todos(() => sb.from('loc_pedido_itens').select('pedido_id,quantidade,valor_mensal,chegou_em,devolvido_em').not('chegou_em', 'is', null))]), h = hojeISO();
     return l.filter(x => x.chegou_em <= h && (!x.devolvido_em || x.devolvido_em > h)).map(x => ({ obra: p.find(y => y.id === x.pedido_id)?.obra, mensal: x.quantidade * x.valor_mensal })); },
   entrega: () => todos(() => sb.from('entregas_chaves').select('obra,data_entrega').order('data_entrega', { ascending: false })),
+  // última quinzena de CADA obra (o quadro mostra a da obra escolhida)
   async folha() {
-    const q = ok(await sb.from('quinzenas').select('*').order('data_inicio', { ascending: false }).limit(1).maybeSingle()); if (!q) return null;
-    const f = ok(await sb.from('funcionarios_quinzena').select('id,valor_diaria').eq('quinzena_id', q.id));
-    const pts = f.length ? ok(await sb.from('pontos').select('funcionario_id,valor').in('funcionario_id', f.map(x => x.id))) : [];
-    const diaria = Object.fromEntries(f.map(x => [x.id, +x.valor_diaria]));
-    return { q, func: f.length, total: pts.reduce((a, p) => a + p.valor * diaria[p.funcionario_id], 0) };
+    const qs = [], vistas = new Set();
+    (await todos(() => sb.from('quinzenas').select('id,obra,data_inicio,data_fim').order('data_inicio', { ascending: false })))
+      .sort((a, b) => String(b.data_inicio).localeCompare(String(a.data_inicio))).forEach(q => { const k = String(q.obra).trim().toUpperCase(); if (!vistas.has(k)) { vistas.add(k); qs.push(q); } });
+    if (!qs.length) return [];
+    const f = await todos(() => sb.from('funcionarios_quinzena').select('id,quinzena_id,valor_diaria').in('quinzena_id', qs.map(q => q.id)));
+    const pts = f.length ? await todos(() => sb.from('pontos').select('funcionario_id,valor').in('funcionario_id', f.map(x => x.id))) : [];
+    const fq = Object.fromEntries(f.map(x => [x.id, x]));
+    return qs.map(q => ({ q, func: f.filter(x => x.quinzena_id === q.id).length,
+      total: pts.reduce((a, p) => a + (fq[p.funcionario_id]?.quinzena_id === q.id ? p.valor * fq[p.funcionario_id].valor_diaria : 0), 0) }));
   },
   async prestacao() {
     const [c, l] = await Promise.all([sb.from('caixa').select('recebido').eq('id', 1).limit(1).then(r => +(r.data?.[0]?.recebido || 0)), todos(() => sb.from('lancamentos').select('valor,comprovante'))]);
@@ -303,7 +308,7 @@ function numeros() {
   }
   if (D.vistoria) { const l = D.vistoria.filter(x => mesma(x.obra, o)); r.vistoria = { n: l.length, nc: l.reduce((a, x) => a + (x.total_nc || 0), 0) }; }
   if (D.entrega) { const l = D.entrega.filter(x => mesma(x.obra, o)); r.entrega = { n: l.length, ult: l[0]?.data_entrega }; }
-  if (D.folha !== undefined) r.folha = D.folha;
+  if (D.folha !== undefined) r.folha = Array.isArray(D.folha) ? D.folha.find(x => mesma(x.q.obra, o)) || null : null;
   if (D.prestacao) r.prestacao = D.prestacao;
   const f = ffDe(o); if (f !== undefined) r.fisico = f;
   return r;
@@ -367,7 +372,7 @@ function desenha() {
   if (pode('retrabalhos') && o) k.push(n.retrabalhos ? kpi('Pendências de retrabalho', n.retrabalhos.n, `${n.retrabalhos.inc} a completar`, n.retrabalhos.n > 0) : kpi('Pendências de retrabalho', '…'));
   if (pode('folha') && o && D.terc) { const l = D.terc.filter(x => mesma(x.obra, o.nome)), v = l.reduce((a, x) => a + (+x.valor || 0), 0); k.push(kpi('Terceirizados a pagar', reais(v), `${l.length} ${l.length === 1 ? 'serviço concluído' : 'serviços concluídos'}`, v > 0)); }
   if (pode('locacoes') && o && D.locacoes) { const l = D.locacoes.filter(x => mesma(x.obra, o.nome)); k.push(kpi('Locações na obra', reais(l.reduce((a, x) => a + x.mensal, 0)) + '/mês', l.length ? `${l.length} ${l.length === 1 ? 'equipamento alugado' : 'equipamentos alugados'}` : 'nada alugado agora')); }
-  if (pode('folha')) k.push(n.folha === undefined ? kpi('Folha da quinzena', '…') : n.folha ? kpi('Folha da quinzena', reais(n.folha.total), `${n.folha.func} funcionários • ${esc(n.folha.q.obra)}`) : kpi('Folha da quinzena', '—', 'nenhuma quinzena'));
+  if (pode('folha')) k.push(n.folha === undefined ? kpi('Folha da quinzena', '…') : n.folha ? kpi('Folha da quinzena', reais(n.folha.total), `${n.folha.func} ${n.folha.func === 1 ? 'funcionário' : 'funcionários'} • ${fmtData(n.folha.q.data_inicio).slice(0, 5)} a ${fmtData(n.folha.q.data_fim).slice(0, 5)}`) : kpi('Folha da quinzena', reais(0), 'nenhuma quinzena nesta obra'));
   // Início por pessoa: o administrador vê dinheiro primeiro; os outros, a obra primeiro
   const ORDEM = P?.admin ? ['Dinheiro pago', 'Material a pagar', 'Terceirizados a pagar', 'Locações na obra', 'Folha da quinzena', 'Andamento da obra', 'Documentação', 'Pendências de retrabalho']
     : ['Andamento da obra', 'Documentação', 'Pendências de retrabalho', 'Material a pagar', 'Locações na obra', 'Terceirizados a pagar', 'Folha da quinzena', 'Dinheiro pago'];
