@@ -166,7 +166,7 @@ function rNovo() {
         <div class="qtdL"><button type="button" data-menos="${esc(i.nome)}" aria-label="Menos">−</button><input type="number" min="0" step="1" inputmode="numeric" data-q="${esc(i.nome)}" value="${q || ''}" placeholder="0" aria-label="Quantidade de ${esc(i.nome)}"><button type="button" data-mais="${esc(i.nome)}" aria-label="Mais">+</button></div>
         <div class="tot">${q ? brl(q * i.valor_mensal) + '/mês' : ''}</div></div>`; }).join('')}</div>
     <label class="f" for="nObs">Observação (opcional)</label><textarea id="nObs" placeholder="Ex.: entregar no bloco 2, falar com o Pedro"></textarea>
-    <div class="somaP"><span>${sel.length} ${sel.length === 1 ? 'item' : 'itens'} • <b id="nTot">${brl(tot)}</b> por mês</span><button class="btnL" id="nSalvar" type="button" ${sel.length && st.obra ? '' : 'disabled'}>💾 Salvar pedido e ver o PDF</button></div></section>`;
+    <div class="somaP"><span>${sel.length} ${sel.length === 1 ? 'item' : 'itens'} • <b id="nTot">${brl(tot)}</b> por mês</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btnL" id="nSalvarPdf" type="button" style="background:var(--sup);color:var(--marca);border:1px solid var(--marca)" ${sel.length && st.obra ? '' : 'disabled'}>📄 Salvar e ver o PDF</button><button class="btnL" id="nSalvar" type="button" ${sel.length && st.obra ? '' : 'disabled'}>💾 Salvar pedido</button></span></div></section>`;
 }
 function rAcomp() {
   const obrasP = [...new Set(pedidos.map(p => p.obra))].sort();
@@ -210,17 +210,17 @@ function rPrecos() {
 }
 
 // ===== AÇÕES =====
-async function salvarPedido() {
+async function salvarPedido(comPdf) {
   const sel = itens.filter(i => st.qtd[i.nome] > 0), fornecedor = UP($('nForn').value.trim() || 'GALPÃO DA CONSTRUÇÃO');
   if (!st.obra || !sel.length) return;
-  const b = $('nSalvar'); b.disabled = true;
+  const b = $(comPdf ? 'nSalvarPdf' : 'nSalvar'); b.disabled = true;
   try {
     const p = ok(await sb.from('loc_pedidos').insert({ obra: st.obra, fornecedor, cobranca: $('nCobr').value, obs: $('nObs').value.trim(), criado_por: perfil.nome }).select().single());
     const l = ok(await sb.from('loc_pedido_itens').insert(sel.map(i => ({ pedido_id: p.id, item: i.nome, quantidade: st.qtd[i.nome], valor_mensal: +i.valor_mensal }))).select());
     pedidos.unshift(p); linhas.push(...l); mem.gravar('forn', fornecedor);
     registrar(`Pedido de locação nº ${p.id} em ${p.obra} (${fornecedor}): ${l.map(x => num(x.quantidade) + ' ' + x.item).join(', ')}`);
     st.qtd = {}; st.aba = 'acomp'; st.filtro = 'abertos'; mem.gravar('aba', 'acomp'); render();
-    toast(`Pedido nº ${p.id} salvo.`); verPedido(p);
+    toast(`Pedido nº ${p.id} salvo.${comPdf ? '' : ' O PDF fica no botão 📄 PDF do pedido.'}`); if (comPdf) verPedido(p);
   } catch (e) { toast('Não foi possível salvar o pedido: ' + msg(e)); b.disabled = false; }
 }
 // marca chegada ou devolução (de uma linha ou de várias) com a data escolhida
@@ -243,7 +243,7 @@ $('app').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset, ped = id => pedidos.find(p => p.id == id), card = b.closest('.ped');
   if (d.menos || d.mais) { const n = d.menos || d.mais; st.qtd[n] = Math.max(0, (st.qtd[n] || 0) + (d.mais ? 1 : -1)); return redesenha(); }
-  if (b.id === 'nSalvar') return salvarPedido();
+  if (b.id === 'nSalvar' || b.id === 'nSalvarPdf') return salvarPedido(b.id === 'nSalvarPdf');
   if (d.filtro) { st.filtro = d.filtro; return render(); }
   if (d.chegou) return marcar([+d.chegou], 'chegou_em', b.closest('tr'));
   if (d.devolve) return marcar([+d.devolve], 'devolvido_em', b.closest('tr'));
