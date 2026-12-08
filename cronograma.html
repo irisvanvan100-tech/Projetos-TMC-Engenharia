@@ -59,6 +59,16 @@ table.pl tr.it .nm{cursor:pointer;font-size:12.5px}table.pl tr.it .nm:hover{colo
 /* mesmas cores dos botões A/B/C/D da tela Por apartamento */
 .n0{background:#efebe3;color:#b5ae9f}.nA{background:#f2c94c;color:#fff}.nB{background:#e8a33d;color:#fff}.nC{background:#9bbf7a;color:#fff}.nD{background:#3f8f4f;color:#fff}
 .pct{width:38px;height:24px;margin:3px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700}
+/* TELA CHEIA: some o topo, o menu e as abas; a planilha ocupa a tela toda */
+body.plCheia .lat,body.plCheia .latFundo,body.plCheia .menuBtn,body.plCheia header.topo,body.plCheia #abasCrono,body.plCheia .plLeg,body.plCheia .plAjuda,body.plCheia .plGeral{display:none!important}
+body.plCheia.comLat{padding-left:0!important}body.plCheia main{padding:6px!important}
+body.plCheia main{height:100dvh;box-sizing:border-box;display:flex;flex-direction:column}
+body.plCheia #app{flex:1;min-height:0;display:flex;flex-direction:column}
+body.plCheia .card:has(.plTopo){padding:6px 8px;margin-bottom:6px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+body.plCheia .plTopo{flex:0 1 auto;margin:0!important;flex-wrap:nowrap;max-width:100%;gap:8px}body.plCheia .plTopo select{padding:6px 8px;font-size:14px;max-width:240px;flex:1 1 140px}
+body.plCheia .plOpc{overflow-x:auto;flex-wrap:nowrap;gap:6px;max-width:100%}
+body.plCheia .plTopo .big{font-size:18px!important}body.plCheia .pq{padding:5px 9px;font-size:13px;white-space:nowrap}
+body.plCheia .plWrap{flex:1;min-height:0;max-height:none}
 .plAjuda{margin:8px 0 0}.plAjuda summary{cursor:pointer;color:var(--marca);font-weight:600;font-size:13.5px;list-style:none}.plAjuda summary::-webkit-details-marker{display:none}
 .escolhe{position:fixed;z-index:50;background:#fff;border:1px solid var(--borda);border-radius:12px;box-shadow:0 10px 30px #1d221a33;padding:8px;display:flex;flex-direction:column;gap:6px}
 .escolhe .lin{display:flex;gap:5px}.escolhe small{color:var(--suave);font-size:12px;max-width:230px}
@@ -118,7 +128,7 @@ body.busy{cursor:progress}
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
 let perfil, editor = false, aoVivo = false, obras = [], status = {}, psObra = [], hist = [];   // psObra: pesos de cada obra (vêm do contrato no Físico-Financeiro)
-const st = { ajuda: innerWidth > 700, soFalta: false, plAbertos: new Set(), tela: new URLSearchParams(location.search).get('tela') === 'o' ? 'o' : (mem.ler('telaCrono') || 'p'), obra: null, bloco: 0, apt: -1, aberta: -1, edita: null };   // ?tela=o: menu Obras › Cadastro
+const st = { cheia: false, ajuda: innerWidth > 700, soFalta: false, plAbertos: new Set(), tela: new URLSearchParams(location.search).get('tela') === 'o' ? 'o' : (mem.ler('telaCrono') || 'p'), obra: null, bloco: 0, apt: -1, aberta: -1, edita: null };   // ?tela=o: menu Obras › Cadastro
 
 // ===== DADOS =====
 let conts = [];   // tipos de container da tabela de Locações (só no Cadastro)
@@ -261,10 +271,17 @@ function rP() {
       <div class="big" style="font-size:22px">${pO(m, todas).toFixed(1)}%</div></div>
     <div class="plTopo" style="margin-top:8px"><div class="plLeg"><i class="n0">·</i>não começou <i class="nA">A</i>25% <i class="nB">B</i>50% <i class="nC">C</i>75% <i class="nD">D</i>100%</div>
       <div class="plOpc"><button type="button" class="pq" data-plfalta="1" aria-pressed="${st.soFalta}" style="${st.soFalta ? 'background:var(--marca);color:#fff;border-color:var(--marca)' : ''}">${st.soFalta ? '✓ ' : ''}Só o que falta</button>
-        <button type="button" class="pq" data-plabre="todos">Abrir tudo</button><button type="button" class="pq" data-plabre="nenhum">Fechar tudo</button></div></div>
+        <button type="button" class="pq" data-plcheia="1" style="${st.cheia ? 'background:var(--marca);color:#fff;border-color:var(--marca)' : ''}">${st.cheia ? '✕ Sair' : '⛶ Tela cheia'}</button><button type="button" class="pq" data-plabre="todos">Abrir tudo</button><button type="button" class="pq" data-plabre="nenhum">Fechar tudo</button></div></div>
     ${editor ? `<details class="plAjuda" ${st.ajuda ? 'open' : ''}><summary>ⓘ Como usar</summary><p class="muted" style="margin:6px 0 0">Toque num quadradinho para avançar (· → A → B → C → D). Segure (ou clique com o botão direito) para escolher. Toque no nome do item para marcar vários apartamentos de uma vez.</p></details>` : ''}</div>
   <div class="plWrap"><table class="pl"><thead><tr><th class="nm" rowspan="2">Setor / item</th>${cab1}</tr><tr>${cab2}</tr></thead><tbody>${corpo}</tbody></table></div>`;
 }
+// tela cheia: a planilha ocupa a tela toda (no celular, também esconde a barra do navegador quando ele deixa)
+function telaCheia(sim) {
+  st.cheia = sim; document.body.classList.toggle('plCheia', sim);
+  try { if (sim && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else if (!sim && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); } catch (e) {}
+  redesenhaPl();
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && st.cheia) telaCheia(false); });
 // grava uma ou mais células já na tela (sem esperar o banco); se o banco recusar, volta como estava
 async function marcaCelulas(si, ii, cs, L) {
   if (!editor || !cs.length) return;
@@ -303,6 +320,7 @@ $('app').addEventListener('click', e => {
   if (c) { if (segura === 'feito') { segura = null; return; } const [si, ii, col] = c.dataset.cel.split('|').map(Number); return marcaCelulas(si, ii, [col], PROX[mapa(st.obra)[si + '|' + ii + '|' + col] || '']); }
   const s = e.target.closest('[data-plset]'); if (s) { const si = +s.dataset.plset; st.plAbertos.has(si) ? st.plAbertos.delete(si) : st.plAbertos.add(si); return redesenhaPl(); }
   if (e.target.closest('[data-plfalta]')) { st.soFalta = !st.soFalta; return redesenhaPl(); }
+  if (e.target.closest('[data-plcheia]')) return telaCheia(!st.cheia);
   const a = e.target.closest('[data-plabre]'); if (a) { st.plAbertos = new Set(a.dataset.plabre === 'todos' ? SETORES.map((_, i) => i) : []); return redesenhaPl(); }
   const it = e.target.closest('[data-plitem]'); if (it && editor) { const [si, ii] = it.dataset.plitem.split('|').map(Number), o = ob();
     escolhe(e, `<b>${esc(bonito(SETORES[si].itens[ii]))}</b> — marcar de uma vez:`, [{ rot: 'Todos os apartamentos', fn: L => marcaCelulas(si, ii, todasCols(o), L) },
@@ -374,6 +392,7 @@ function render() {
 const CADASTRO = st.tela === 'o';
 if (CADASTRO) { document.title = 'Cadastro de obras | TMC Engenharia'; document.querySelector('header.topo h1').textContent = 'Cadastro de obras'; $('abasCrono').hidden = true; }
 async function go(t) {
+  if (st.cheia && t !== 'p') telaCheia(false);
   st.tela = t; if (t === 'p' || t === 'c') mem.gravar('telaCrono', t); document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.tela === t));
   if (t === 'h') { H.carregou = ''; await carregarHist(); }
   render();
