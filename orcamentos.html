@@ -125,18 +125,17 @@ body.view .soEd{display:none!important}
 <script>
 // ============================================================
 // ORÇAMENTOS: previsão do custo da obra antes de começar.
-// Terreno + documentação + material do modelo de 1 bloco (com o poste) + materiais básicos (areia, tijolo, cimento…;
-// baldrame alto põe tijolo, laje usinada tira cimento e põe concreto) + mão de obra + locações + containers
+// Terreno + documentação + material do modelo de 1 bloco (com o poste, já com areia, cimento, tijolo…) + concreto usinado
+// (quando a laje é usinada) + mão de obra + locações + containers
 // + ferramentas + outros + imprevistos. A conta é refeita a cada número digitado.
 // ============================================================
 let perfil, editor = false, orcs = [], obras = [], modelo = [], materiais = [], perdaPadrao = 5, precosCarr = [], entregas = [], movs = [], locItens = [];
 const mem = memoria('tmc_orc_');
 const st = { id: null, d: null, nome: '', comparar: false, mudou: false };
 const registrar = texto => sb.from('historico').insert({ modulo: 'orcamentos', usuario: perfil.nome, texto }).then(() => {}, () => {});
-const OUTROS_B = [{ m: 'CIMENTO', un: 'saco' }, { m: 'TIJOLO', un: 'milheiro' }, { m: 'TIJOLO BRANCO', un: 'milheiro' }, { m: 'GESSO', un: 'saco' }, { m: 'TELHA', un: 'milheiro' }, { m: 'CERÂMICA', un: 'm²' }, { m: 'TINTA', un: 'lata' }];
 const FERR_SUG = ['Carrinho de mão', 'Pá', 'Enxada', 'Colher de pedreiro', 'Nível', 'Prumo', 'Trena', 'Martelo', 'Furadeira', 'Serra mármore', 'Escada', 'Betoneira (compra)'];
 const OUTROS_SUG = ['Projetos (arquitetura, estrutural)', 'Ligação provisória de água e energia', 'Impostos', 'Seguro da obra', 'Limpeza final'];
-const CATS = [['terreno', 'Terreno'], ['docs', 'Documentação'], ['modelo', 'Material do modelo'], ['basicos', 'Materiais básicos'], ['usinado', 'Concreto usinado'], ['mao', 'Mão de obra'], ['loc', 'Locações'], ['cont', 'Containers'], ['ferr', 'Ferramentas'], ['outros', 'Outros custos'], ['imp', 'Imprevistos']];
+const CATS = [['terreno', 'Terreno'], ['docs', 'Documentação'], ['modelo', 'Material do modelo'], ['usinado', 'Concreto usinado'], ['mao', 'Mão de obra'], ['loc', 'Locações'], ['cont', 'Containers'], ['ferr', 'Ferramentas'], ['outros', 'Outros custos'], ['imp', 'Imprevistos']];
 
 // ----- dados -----
 async function carregar() {
@@ -152,14 +151,9 @@ async function carregar() {
     todos(() => sb.from('loc_itens').select('*').order('ordem')).catch(() => [])]);
   [orcs, obras, modelo, materiais, perdaPadrao, precosCarr, entregas, movs, locItens] = [o, ob, mo, mt, +pa, pc, en, mv, li];
 }
-const novoDados = () => ({ blocos: 3, endereco: '', poste: 'lado', baldrame: false, usinada: false, meses: 12, terreno: 0, docs: {}, mao: 25000,
-  basicos: {}, ajustes: { baldrame: 1, cimento: 40, m3: 8, precoM3: 480 }, containers: { n: 0, mensal: 600 }, loc: {}, ferr: [], outros: [], imprevistos: 5, margem: 20 });
+const novoDados = () => ({ blocos: 3, endereco: '', poste: 'lado', usinada: false, meses: 12, terreno: 0, docs: {}, mao: 25000,
+  ajustes: { m3: 8, precoM3: 480 }, containers: { n: 0, mensal: 600 }, loc: {}, ferr: [], outros: [], imprevistos: 5, margem: 20 });
 // materiais básicos: carradas (preço da tabela de Compras) + outros fornecedores (último preço pago); os que já estão no modelo ficam fora
-function basicos() {
-  const noModelo = new Set(modelo.map(x => x.material));
-  const ultimo = m => entregas.find(e => e.material === m && (e.unidade || 'carrada') !== 'carrada');
-  return [...precosCarr.map(p => ({ m: p.material, un: 'carrada', p: +p.preco })), ...OUTROS_B.map(o => ({ m: o.m, un: ultimo(o.m)?.unidade || o.un, p: +(ultimo(o.m)?.preco || 0) }))].filter(b => !noModelo.has(b.m));
-}
 
 // ----- a conta -----
 function calcular(d) {
@@ -170,22 +164,16 @@ function calcular(d) {
     const q = Math.ceil(it.quantidade * B * (1 + (it.perda ?? perdaPadrao) / 100) - 1e-9);
     return { m: it.material, q, preco, v: preco != null ? q * preco : 0, cat: materiais.find(x => x.nome === it.material)?.categoria || 'OUTROS' };
   });
-  const bas = basicos().map(b => {
-    const x = d.basicos?.[b.m] || {}; let qb = +x.q || 0; const extra = [];
-    if (/^TIJOLO$/.test(b.m) && d.baldrame && +aj.baldrame) { qb += +aj.baldrame; extra.push(`+${num(aj.baldrame)} do baldrame alto`); }
-    if (b.m === 'CIMENTO' && d.usinada && +aj.cimento) { const menos = Math.min(qb, +aj.cimento); qb -= menos; extra.push(`−${num(menos)} da laje usinada`); }
-    const p = x.p != null && x.p !== '' ? +x.p : b.p;
-    return { ...b, qb, q: qb * B, p, v: qb * B * p, extra };
-  });
+
   const docs = DOCUMENTOS.reduce((a, k) => a + (+d.docs?.[k] || 0), 0);
   const loc = locItens.map(i => { const x = d.loc?.[i.nome] || {}, q = +x.q || 0, m = +x.m || M; return { m: i.nome, q, meses: m, mensal: +i.valor_mensal, v: q * +i.valor_mensal * m }; });
   const cont = (+d.containers?.n || 0) * (+d.containers?.mensal || 0) * M;
   const ferr = (d.ferr || []).reduce((a, f) => a + (+f.q || 0) * (+f.p || 0), 0), outros = (d.outros || []).reduce((a, f) => a + (+f.v || 0), 0);
-  const v = { terreno: +d.terreno || 0, docs, modelo: mod.reduce((a, x) => a + x.v, 0), basicos: bas.reduce((a, x) => a + x.v, 0),
+  const v = { terreno: +d.terreno || 0, docs, modelo: mod.reduce((a, x) => a + x.v, 0),
     usinado: d.usinada ? B * (+aj.m3 || 0) * (+aj.precoM3 || 0) : 0, mao: A * (+d.mao || 0), loc: loc.reduce((a, x) => a + x.v, 0), cont, ferr, outros };
   const sub = Object.values(v).reduce((a, x) => a + x, 0); v.imp = sub * (+d.imprevistos || 0) / 100;
   const total = sub + v.imp, porApto = total / A;
-  return { B, A, M, mod, bas, loc, v, sub, total, porApto, venda: porApto * (1 + (+d.margem || 0) / 100), semPreco: mod.filter(x => x.preco == null).length };
+  return { B, A, M, mod, loc, v, sub, total, porApto, venda: porApto * (1 + (+d.margem || 0) / 100), semPreco: mod.filter(x => x.preco == null).length };
 }
 
 // ----- telas -----
@@ -199,7 +187,7 @@ const opcoes = (k, atual, lista) => `<div class="opc">${lista.map(([v, t]) => `<
 function renderForm() {
   const d = st.d; if (!d) { $('form').innerHTML = `<div class="cxR">Nenhum orçamento. ${editor ? 'Toque em <b>+ Novo orçamento</b>.' : ''}</div>`; $('res').innerHTML = ''; $('faixa').innerHTML = ''; return; }
   const abre = new Set(JSON.parse(mem.ler('abertas', '["obra"]')));
-  const bas = basicos(), aj = d.ajustes;
+  const aj = d.ajustes;
   $('form').innerHTML =
     sec(1, 'obra', 'A obra', `<div class="lin"><div style="flex:2 1 260px"><label class="f">Nome do orçamento / obra</label><input type="text" id="oNome" value="${esc(st.nome)}" placeholder="Ex.: RESIDENCIAL NOVO — cenário 1" ${editor ? '' : 'disabled'}></div>
         <div><label class="f">Blocos (4 aptos cada)</label>${campo('blocos', d.blocos)}</div><div><label class="f">Prazo da obra (meses)</label>${campo('meses', d.meses)}</div></div>
@@ -207,26 +195,19 @@ function renderForm() {
       <div class="lin"><div><label class="f">Tamanho do lote (m²)</label>${campo('lote_m2', d.lote_m2)}</div><div><label class="f">Quantos lotes a obra ocupa?</label>${campo('lotes', d.lotes, 'inputmode="numeric"')}</div></div>
       <p class="dica" id="loteTxt"></p>
       <div class="lin"><div><label class="f">Posição em relação ao poste</label>${opcoes('poste', d.poste, [['lado', 'Do lado do poste'], ['contrario', 'Contrário ao poste']])}</div>
-        <div><label class="f">Baldrame</label>${opcoes('baldrame', d.baldrame, [[false, 'Normal'], [true, 'Alto (mais tijolo)']])}</div>
         <div><label class="f">Laje</label>${opcoes('usinada', d.usinada, [[false, 'Concreto feito na obra'], [true, 'Concreto usinado']])}</div></div>
+      <div class="lin" id="usinadaCampos" ${d.usinada ? '' : 'hidden'}><div><label class="f">Concreto usinado: m³ por bloco</label>${campo('ajustes|m3', aj.m3)}</div>
+        <div><label class="f">Concreto usinado: R$ por m³</label>${campo('ajustes|precoM3', aj.precoM3)}</div></div>
       <p class="dica" id="efeitos"></p>`, abre.has('obra'))
     + sec(2, 'docs', 'Terreno e documentação', `<div class="lin"><div style="flex:0 1 260px"><label class="f">Valor do terreno (R$)</label>${campo('terreno', d.terreno)}</div></div>
       <label class="f">Documentação (valor previsto de cada uma)</label><div class="rolT"><table class="tb"><tbody>${DOCUMENTOS.map(k => `<tr><td>${esc(k)}</td><td class="n" style="width:150px">${campo('docs|' + k, d.docs[k])}</td></tr>`).join('')}</tbody></table></div>`, abre.has('docs'))
     + sec(3, 'modelo', 'Material do modelo de 1 bloco', `<p class="dica">Vem do <b>Estoque › Modelo</b>: cada item × blocos + perda, com o preço da planilha ou o último pago. A posição do poste já entra (poste de 6 m, rack, barra roscada e roldana).</p><div id="modResumo"></div>`, abre.has('modelo'))
-    + sec(4, 'basicos', 'Materiais básicos (areia, brita, cimento, tijolo…)', `<p class="dica">Quantidade <b>por bloco</b>. O preço vem da tabela das carradas e do último pedido em Compras (pode mudar aqui).</p>
-      <div class="lin" style="align-items:flex-end"><div style="flex:1 1 240px"><label class="f">Preencher com o consumo real de uma obra</label><select id="baseObra" ${editor ? '' : 'disabled'}><option value="">Escolha a obra…</option>${[...new Set(entregas.map(e => e.obra))].sort().map(o => `<option>${esc(o)}</option>`).join('')}</select></div><div style="flex:0 0 auto"><button type="button" class="bt soEd" id="bBase">📥 Usar</button></div></div>
-      <div class="rolT" style="margin-top:10px"><table class="tb"><thead><tr><th>Material</th><th class="n">Por bloco</th><th class="n">Preço (R$)</th><th class="n">Total</th></tr></thead><tbody>${bas.map(b => `<tr><td>${esc(b.m)} <small style="color:#6b7163">(${esc(b.un)})</small><div class="dica" data-ex="${esc(b.m)}" style="margin:0"></div></td><td class="n" style="width:110px">${campo('basicos|' + b.m + '|q', d.basicos[b.m]?.q)}</td><td class="n" style="width:120px">${campo('basicos|' + b.m + '|p', d.basicos[b.m]?.p ?? b.p)}</td><td class="n" data-bt="${esc(b.m)}"></td></tr>`).join('')}</tbody></table></div>
-      <label class="f">Ajustes (confira com a sua experiência)</label><div class="lin">
-        <div><label class="f">Baldrame alto: milheiros de tijolo a mais por bloco</label>${campo('ajustes|baldrame', aj.baldrame)}</div>
-        <div><label class="f">Laje usinada: sacos de cimento a menos por bloco</label>${campo('ajustes|cimento', aj.cimento)}</div>
-        <div><label class="f">Concreto usinado: m³ por bloco</label>${campo('ajustes|m3', aj.m3)}</div>
-        <div><label class="f">Concreto usinado: R$ por m³</label>${campo('ajustes|precoM3', aj.precoM3)}</div></div>`, abre.has('basicos'))
-    + sec(5, 'mao', 'Mão de obra (folha de ponto)', `<div class="lin"><div style="flex:0 1 260px"><label class="f">Valor por apartamento (R$)</label>${campo('mao', d.mao)}</div></div><p class="dica" id="maoTxt"></p>`, abre.has('mao'))
-    + sec(6, 'loc', 'Locações e containers', `${+d.containers.n || !locItens.some(i => ehContainer(i.nome)) ? `<div class="lin"><div><label class="f">Quantos containers?</label>${campo('containers|n', d.containers.n)}</div><div><label class="f">Aluguel do container (R$ por mês)</label>${campo('containers|mensal', d.containers.mensal)}</div></div>
+    + sec(4, 'mao', 'Mão de obra (folha de ponto)', `<div class="lin"><div style="flex:0 1 260px"><label class="f">Valor por apartamento (R$)</label>${campo('mao', d.mao)}</div></div><p class="dica" id="maoTxt"></p>`, abre.has('mao'))
+    + sec(5, 'loc', 'Locações e containers', `${+d.containers.n || !locItens.some(i => ehContainer(i.nome)) ? `<div class="lin"><div><label class="f">Quantos containers?</label>${campo('containers|n', d.containers.n)}</div><div><label class="f">Aluguel do container (R$ por mês)</label>${campo('containers|mensal', d.containers.mensal)}</div></div>
       <p class="dica" id="contTxt"></p>` : '<p class="dica">Os containers (escritório, normal…) estão na tabela abaixo, cada um com o seu preço. Ao começar a obra, eles viram um pedido em Locações.</p>'}
       <label class="f">Equipamentos alugados (tabela de Locações)</label><div class="rolT"><table class="tb"><thead><tr><th>Equipamento</th><th class="n">Qtd.</th><th class="n">Meses</th><th class="n">R$/mês (un.)</th><th class="n">Total</th></tr></thead><tbody>${locItens.map(i => `<tr><td>${esc(i.nome)}</td><td class="n" style="width:90px">${campo('loc|' + i.nome + '|q', d.loc[i.nome]?.q)}</td><td class="n" style="width:90px">${campo('loc|' + i.nome + '|m', d.loc[i.nome]?.m, `placeholder="${num(d.meses)}"`)}</td><td class="n">${brl(i.valor_mensal)}</td><td class="n" data-lt="${esc(i.nome)}"></td></tr>`).join('') || '<tr><td colspan="5" class="dica">A tabela de Locações está vazia.</td></tr>'}</tbody></table></div><p class="dica">Meses em branco = o prazo da obra.</p>`, abre.has('loc'))
-    + sec(7, 'ferr', 'Ferramentas', `${linhas('ferr', d.ferr, true)}<div class="chipsS soEd">${FERR_SUG.map(f => `<button type="button" data-sug="ferr" data-n="${esc(f)}">+ ${esc(f)}</button>`).join('')}</div>`, abre.has('ferr'))
-    + sec(8, 'outros', 'Outros custos, imprevistos e venda', `${linhas('outros', d.outros, false)}<div class="chipsS soEd">${OUTROS_SUG.map(f => `<button type="button" data-sug="outros" data-n="${esc(f)}">+ ${esc(f)}</button>`).join('')}</div>
+    + sec(6, 'ferr', 'Ferramentas', `${linhas('ferr', d.ferr, true)}<div class="chipsS soEd">${FERR_SUG.map(f => `<button type="button" data-sug="ferr" data-n="${esc(f)}">+ ${esc(f)}</button>`).join('')}</div>`, abre.has('ferr'))
+    + sec(7, 'outros', 'Outros custos, imprevistos e venda', `${linhas('outros', d.outros, false)}<div class="chipsS soEd">${OUTROS_SUG.map(f => `<button type="button" data-sug="outros" data-n="${esc(f)}">+ ${esc(f)}</button>`).join('')}</div>
       <div class="lin" style="margin-top:6px"><div style="flex:0 1 220px"><label class="f">Reserva para imprevistos (%)</label>${campo('imprevistos', d.imprevistos)}</div><div style="flex:0 1 220px"><label class="f">Lucro desejado na venda (%)</label>${campo('margem', d.margem)}</div></div>`, abre.has('outros'));
   atualiza();
 }
@@ -238,16 +219,14 @@ function linhas(k, l, comQtd) {
 // só os números (sem redesenhar os campos: o cursor não sai do lugar)
 function atualiza() {
   const d = st.d, c = calcular(d), max = Math.max(...CATS.map(([k]) => c.v[k]), 1);
-  const subs = { obra: `${c.A} aptos • ${c.M} meses`, docs: brl(c.v.terreno + c.v.docs), modelo: brl(c.v.modelo), basicos: brl(c.v.basicos + c.v.usinado), mao: brl(c.v.mao), loc: brl(c.v.loc + c.v.cont), ferr: brl(c.v.ferr), outros: brl(c.v.outros + c.v.imp) };
+  const subs = { obra: `${c.A} aptos • ${c.M} meses`, docs: brl(c.v.terreno + c.v.docs), modelo: brl(c.v.modelo), mao: brl(c.v.mao), loc: brl(c.v.loc + c.v.cont), ferr: brl(c.v.ferr), outros: brl(c.v.outros + c.v.imp) };
   Object.entries(subs).forEach(([k, t]) => { const el = document.querySelector(`[data-sub="${k}"]`); if (el) el.textContent = t; });
   const ef = []; if (d.poste === 'contrario') ef.push('🔌 contrário ao poste: +1 poste de 6 m, rack, barra roscada e roldana por bloco');
-  if (d.baldrame) ef.push(`🧱 baldrame alto: +${num(d.ajustes.baldrame)} milheiro(s) de tijolo por bloco`);
-  if (d.usinada) ef.push(`🚚 laje usinada: −${num(d.ajustes.cimento)} sacos de cimento e +${num(d.ajustes.m3)} m³ de concreto por bloco (${brl(c.v.usinado)})`);
+  if (d.usinada) ef.push(`🚚 laje usinada: +${num(d.ajustes.m3)} m³ de concreto por bloco (${brl(c.v.usinado)})`);
+  if ($('usinadaCampos')) $('usinadaCampos').hidden = !d.usinada;
   if ($('efeitos')) { $('efeitos').className = ef.length ? 'dica efeito' : 'dica'; $('efeitos').innerHTML = ef.join('<br>') || 'Escolha as opções acima: o orçamento muda na hora.'; }
   if ($('modResumo')) { const pc = {}; c.mod.forEach(x => pc[x.cat] = (pc[x.cat] || 0) + x.v);
     $('modResumo').innerHTML = `<table class="tb"><tbody>${Object.entries(pc).sort((a, b) => ordemCat(a[0], b[0])).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${brl(v)}</td></tr>`).join('')}</tbody></table>${c.semPreco ? `<p class="aviso" style="margin-top:8px">⚠️ ${c.semPreco} itens do modelo ainda sem preço não entram na conta. Preencha em <a href="estoque.html">Estoque › Modelo</a>.</p>` : ''}`; }
-  c.bas.forEach(b => { const t = document.querySelector(`[data-bt="${CSS.escape(b.m)}"]`), e = document.querySelector(`[data-ex="${CSS.escape(b.m)}"]`);
-    if (t) t.textContent = b.v ? brl(b.v) : '—'; if (e) e.textContent = b.extra.length ? `${b.extra.join(' • ')} → ${num(b.qb)} por bloco` : ''; });
   c.loc.forEach(x => { const t = document.querySelector(`[data-lt="${CSS.escape(x.m)}"]`); if (t) t.textContent = x.v ? brl(x.v) : '—'; });
   ['ferr', 'outros'].forEach(k => (d[k] || []).forEach((x, i) => { const t = document.querySelector(`[data-lt2="${k}|${i}"]`); if (t) t.textContent = brl(k === 'ferr' ? (+x.q || 0) * (+x.p || 0) : +x.v || 0); }));
   if ($('maoTxt')) $('maoTxt').textContent = `${brl(d.mao)} × ${c.A} apartamentos = ${brl(c.v.mao)} (${brl(d.mao * 4)} por bloco). Este valor vira o contrato no Físico-Financeiro quando o orçamento virar obra.`;
@@ -270,7 +249,7 @@ function atualiza() {
 function renderComparar() {
   const l = orcs.map(o => ({ o, c: calcular({ ...novoDados(), ...o.dados }) })); if (!l.length) { $('cmp').innerHTML = '<div class="cmp dica" style="padding:12px">Salve pelo menos um orçamento para comparar.</div>'; return; }
   const menor = Math.min(...l.map(x => x.c.porApto));
-  $('cmp').innerHTML = `<div class="cmp"><table><thead><tr><th>Orçamento</th><th>Blocos</th><th>Poste / baldrame / laje</th><th>Prazo</th><th>Total</th><th>Por apto</th><th>Venda sugerida (apto)</th></tr></thead><tbody>${l.map(({ o, c }) => `<tr class="${o.id === st.id ? 'on' : ''}" data-abre="${o.id}" style="cursor:pointer"><td>${esc(o.nome)}</td><td>${c.B}</td><td>${o.dados.poste === 'contrario' ? 'contrário' : 'lado'} / ${o.dados.baldrame ? 'alto' : 'normal'} / ${o.dados.usinada ? 'usinada' : 'na obra'}</td><td>${c.M} m</td><td>${brl(c.total)}</td><td class="${c.porApto === menor && l.length > 1 ? 'menor' : ''}">${brl(c.porApto)}</td><td>${brl(c.venda)}</td></tr>`).join('')}</tbody></table></div>`;
+  $('cmp').innerHTML = `<div class="cmp"><table><thead><tr><th>Orçamento</th><th>Blocos</th><th>Poste / laje</th><th>Prazo</th><th>Total</th><th>Por apto</th><th>Venda sugerida (apto)</th></tr></thead><tbody>${l.map(({ o, c }) => `<tr class="${o.id === st.id ? 'on' : ''}" data-abre="${o.id}" style="cursor:pointer"><td>${esc(o.nome)}</td><td>${c.B}</td><td>${o.dados.poste === 'contrario' ? 'contrário' : 'lado'} / ${o.dados.usinada ? 'usinada' : 'na obra'}</td><td>${c.M} m</td><td>${brl(c.total)}</td><td class="${c.porApto === menor && l.length > 1 ? 'menor' : ''}">${brl(c.porApto)}</td><td>${brl(c.venda)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 // ----- edição -----
@@ -296,12 +275,6 @@ $('form').addEventListener('click', e => {
   if (d.add) { st.d[d.add].push(d.add === 'ferr' ? { nome: '', q: 1, p: '' } : { nome: '', v: '' }); st.mudou = true; return renderForm(); }
   if (d.sug) { if (!st.d[d.sug].some(x => x.nome === d.n)) st.d[d.sug].push(d.sug === 'ferr' ? { nome: d.n, q: 1, p: '' } : { nome: d.n, v: '' }); st.mudou = true; return renderForm(); }
   if (d.rm) { const [k, i] = d.rm.split('|'); st.d[k].splice(+i, 1); st.mudou = true; return renderForm(); }
-  if (b.id === 'bBase') {     // consumo real: tudo o que chegou na obra escolhida ÷ blocos dela
-    const nome = $('baseObra').value, ob = obras.find(o => o.nome === nome); if (!nome) return toast('Escolha a obra.');
-    if (!ob?.blocos) return toast('Essa obra não tem blocos cadastrados.');
-    let n = 0; basicos().forEach(bs => { const q = entregas.filter(x => x.obra === nome && x.material === bs.m).reduce((a, x) => a + +x.quantidade, 0); if (q) { (st.d.basicos[bs.m] ??= {}).q = +(q / ob.blocos).toFixed(2); n++; } });
-    st.mudou = true; renderForm(); toast(n ? `${n} materiais preenchidos com o consumo real de ${nome} (por bloco).` : `Nenhuma entrega de materiais básicos registrada em ${nome}.`);
-  }
 });
 $('res').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -355,17 +328,16 @@ addEventListener('beforeunload', e => { if (st.mudou && editor) { e.preventDefau
 // ----- prévia e PDF -----
 function conteudoPdf() {
   const d = st.d, c = calcular(d), pct = v => c.total ? (v / c.total * 100).toFixed(1).replace('.', ',') + '%' : '—';
-  const docs = DOCUMENTOS.filter(k => +d.docs[k]), loc = c.loc.filter(x => x.v), bas = c.bas.filter(x => x.v);
-  return { c, d, pct, docs, loc, bas };
+  const docs = DOCUMENTOS.filter(k => +d.docs[k]), loc = c.loc.filter(x => x.v);
+  return { c, d, pct, docs, loc };
 }
 function verPdf() {
-  const { c, d, pct, docs, loc, bas } = conteudoPdf();
+  const { c, d, pct, docs, loc } = conteudoPdf();
   const tab = (cab, linhas, pe) => `<table><thead><tr>${cab.map((h, i) => `<th class="${i ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map((v, i) => `<td class="${i ? 'n' : ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody>${pe ? `<tfoot><tr>${pe.map((v, i) => `<td class="${i ? 'n' : ''}">${v}</td>`).join('')}</tr></tfoot>` : ''}</table>`;
   $('ovFolha').innerHTML = `<div class="fh"><img src="logo.jpg" alt="TMC Engenharia"><div><h3>ORÇAMENTO PREVISTO DA OBRA</h3><div style="color:#555">${esc(st.nome || 'Novo orçamento')} • ${new Date().toLocaleDateString('pt-BR')}</div></div></div>
-    <div class="fi"><span><b>Blocos:</b> ${c.B} (${c.A} apartamentos)</span><span><b>Prazo previsto:</b> ${c.M} meses</span><span><b>Poste:</b> ${d.poste === 'contrario' ? 'contrário ao poste' : 'do lado do poste'}</span><span><b>Baldrame:</b> ${d.baldrame ? 'alto' : 'normal'} • <b>Laje:</b> ${d.usinada ? 'concreto usinado' : 'concreto feito na obra'}</span>${d.endereco ? `<span style="grid-column:1/-1"><b>Endereço:</b> ${esc(d.endereco)}</span>` : ''}</div>
+    <div class="fi"><span><b>Blocos:</b> ${c.B} (${c.A} apartamentos)</span><span><b>Prazo previsto:</b> ${c.M} meses</span><span><b>Poste:</b> ${d.poste === 'contrario' ? 'contrário ao poste' : 'do lado do poste'}</span><span><b>Laje:</b> ${d.usinada ? 'concreto usinado' : 'concreto feito na obra'}</span>${d.endereco ? `<span style="grid-column:1/-1"><b>Endereço:</b> ${esc(d.endereco)}</span>` : ''}</div>
     <div class="big"><div><small>Custo previsto</small><b>${brl(c.total)}</b></div><div><small>Por bloco</small><b>${brl(c.total / c.B)}</b></div><div><small>Por apartamento</small><b>${brl(c.porApto)}</b></div><div><small>Venda sugerida (apto, ${num(d.margem)}%)</small><b>${brl(c.venda)}</b></div></div>
     <h4>Resumo por grupo</h4>${tab(['Grupo', 'Valor', '% do total'], CATS.filter(([k]) => c.v[k]).map(([k, t]) => [t, brl(c.v[k]), pct(c.v[k])]), ['TOTAL', brl(c.total), '100%'])}
-    ${bas.length ? `<h4>Materiais básicos</h4>${tab(['Material', 'Por bloco', 'Total', 'Preço', 'Valor'], bas.map(b => [esc(b.m) + (b.extra.length ? ` <small>(${b.extra.join(', ')})</small>` : ''), num(b.qb) + ' ' + esc(b.un), num(b.q), brl(b.p), brl(b.v)]))}` : ''}
     ${c.v.modelo ? `<h4>Material do modelo (${c.mod.length} itens)</h4>${tab(['Categoria', 'Valor'], Object.entries(c.mod.reduce((a, x) => (a[x.cat] = (a[x.cat] || 0) + x.v, a), {})).filter(x => x[1]).sort((a, b) => ordemCat(a[0], b[0])).map(([k, v]) => [esc(k), brl(v)]))}${c.semPreco ? `<p style="color:#a0281e">${c.semPreco} itens do modelo ainda sem preço não entram.</p>` : ''}` : ''}
     ${docs.length || d.terreno ? `<h4>Terreno e documentação</h4>${tab(['Item', 'Valor'], [...(+d.terreno ? [['Terreno', brl(d.terreno)]] : []), ...docs.map(k => [esc(k), brl(d.docs[k])])])}` : ''}
     ${loc.length || c.v.cont ? `<h4>Locações e containers</h4>${tab(['Item', 'Qtd.', 'Meses', 'Valor'], [...(c.v.cont ? [['Container', num(d.containers.n), c.M, brl(c.v.cont)]] : []), ...loc.map(x => [esc(x.m), num(x.q), num(x.meses), brl(x.v)])])}` : ''}
@@ -382,19 +354,18 @@ addEventListener('resize', () => { if (!$('ovO').hidden) encaixarFolha($('ovCaix
 $('ovBaixar').onclick = async () => {
   const b = $('ovBaixar'); b.disabled = true; b.textContent = 'Gerando…';
   try {
-    const { c, d, pct, docs, loc, bas } = conteudoPdf(), jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), M = 14, OL = [122, 139, 111];
+    const { c, d, pct, docs, loc } = conteudoPdf(), jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), M = 14, OL = [122, 139, 111];
     try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
     doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('ORÇAMENTO PREVISTO DA OBRA', 54, 18);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(80); doc.text(`${st.nome || 'Novo orçamento'} • ${new Date().toLocaleDateString('pt-BR')}`, 54, 24); doc.setTextColor(20);
     doc.text(`Blocos: ${c.B} (${c.A} apartamentos)   •   Prazo: ${c.M} meses`, M, 38);
-    doc.text(`Poste: ${d.poste === 'contrario' ? 'contrário ao poste' : 'do lado do poste'}   •   Baldrame: ${d.baldrame ? 'alto' : 'normal'}   •   Laje: ${d.usinada ? 'concreto usinado' : 'concreto feito na obra'}`, M, 43);
+    doc.text(`Poste: ${d.poste === 'contrario' ? 'contrário ao poste' : 'do lado do poste'}   •   Laje: ${d.usinada ? 'concreto usinado' : 'concreto feito na obra'}`, M, 43);
     if (d.endereco) doc.text('Endereço: ' + d.endereco, M, 48);
     const R = { halign: 'right' }, base = { margin: { left: M, right: M }, headStyles: { fillColor: OL }, styles: { fontSize: 9, cellPadding: 1.6 }, footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold' } };
     doc.autoTable({ ...base, startY: 53, head: [['Custo previsto', 'Por bloco', 'Por apartamento', `Venda sugerida (apto, ${num(d.margem)}%)`]], body: [[brl(c.total), brl(c.total / c.B), brl(c.porApto), brl(c.venda)]], styles: { fontSize: 11, cellPadding: 2.4, fontStyle: 'bold' } });
     const sub = (t, head, body, foot, cs) => { let y = doc.lastAutoTable.finalY + 7; if (y > 260) { doc.addPage(); y = 20; } doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(t, M, y); doc.setFont('helvetica', 'normal');
       doc.autoTable({ ...base, startY: y + 2, head: [head.map((h, i) => i ? { content: h, styles: R } : h)], body, foot: foot ? [foot.map((v, i) => i ? { content: v, styles: R } : v)] : undefined, columnStyles: cs || Object.fromEntries(head.map((_, i) => [i, i ? R : {}])) }); };
     sub('Resumo por grupo', ['Grupo', 'Valor', '% do total'], CATS.filter(([k]) => c.v[k]).map(([k, t]) => [t, brl(c.v[k]), pct(c.v[k])]), ['TOTAL', brl(c.total), '100%']);
-    if (bas.length) sub('Materiais básicos', ['Material', 'Por bloco', 'Total', 'Preço', 'Valor'], bas.map(b => [b.m + (b.extra.length ? ` (${b.extra.join(', ')})` : ''), num(b.qb) + ' ' + b.un, num(b.q), brl(b.p), brl(b.v)]));
     if (c.v.modelo) sub(`Material do modelo (${c.mod.length} itens${c.semPreco ? `; ${c.semPreco} sem preço não entram` : ''})`, ['Categoria', 'Valor'], Object.entries(c.mod.reduce((a, x) => (a[x.cat] = (a[x.cat] || 0) + x.v, a), {})).filter(x => x[1]).sort((a, b) => ordemCat(a[0], b[0])).map(([k, v]) => [k, brl(v)]));
     if (docs.length || +d.terreno) sub('Terreno e documentação', ['Item', 'Valor'], [...(+d.terreno ? [['Terreno', brl(d.terreno)]] : []), ...docs.map(k => [k, brl(d.docs[k])])]);
     if (loc.length || c.v.cont) sub('Locações e containers', ['Item', 'Qtd.', 'Meses', 'Valor'], [...(c.v.cont ? [['Container', num(d.containers.n), c.M, brl(c.v.cont)]] : []), ...loc.map(x => [x.m, num(x.q), num(x.meses), brl(x.v)])]);
