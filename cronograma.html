@@ -59,6 +59,7 @@ table.pl tr.it .nm{cursor:pointer;font-size:12.5px}table.pl tr.it .nm:hover{colo
 /* mesmas cores dos botões A/B/C/D da tela Por apartamento */
 .n0{background:#efebe3;color:#b5ae9f}.nA{background:#f2c94c;color:#fff}.nB{background:#e8a33d;color:#fff}.nC{background:#9bbf7a;color:#fff}.nD{background:#3f8f4f;color:#fff}
 .pct{width:38px;height:24px;margin:3px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700}
+.plAjuda{margin:8px 0 0}.plAjuda summary{cursor:pointer;color:var(--marca);font-weight:600;font-size:13.5px;list-style:none}.plAjuda summary::-webkit-details-marker{display:none}
 .escolhe{position:fixed;z-index:50;background:#fff;border:1px solid var(--borda);border-radius:12px;box-shadow:0 10px 30px #1d221a33;padding:8px;display:flex;flex-direction:column;gap:6px}
 .escolhe .lin{display:flex;gap:5px}.escolhe small{color:var(--suave);font-size:12px;max-width:230px}
 .escolhe button{width:38px;height:36px}
@@ -117,7 +118,7 @@ body.busy{cursor:progress}
 const APTS = ['101', '102', '201', '202'], VAL = { A: 25, B: 50, C: 75, D: 100 };
 const mem = memoria('tmc_');
 let perfil, editor = false, aoVivo = false, obras = [], status = {}, psObra = [], hist = [];   // psObra: pesos de cada obra (vêm do contrato no Físico-Financeiro)
-const st = { soFalta: false, plAbertos: new Set(), tela: new URLSearchParams(location.search).get('tela') === 'o' ? 'o' : (mem.ler('telaCrono') || 'p'), obra: null, bloco: 0, apt: -1, aberta: -1, edita: null };   // ?tela=o: menu Obras › Cadastro
+const st = { ajuda: innerWidth > 700, soFalta: false, plAbertos: new Set(), tela: new URLSearchParams(location.search).get('tela') === 'o' ? 'o' : (mem.ler('telaCrono') || 'p'), obra: null, bloco: 0, apt: -1, aberta: -1, edita: null };   // ?tela=o: menu Obras › Cadastro
 
 // ===== DADOS =====
 let conts = [];   // tipos de container da tabela de Locações (só no Cadastro)
@@ -261,7 +262,7 @@ function rP() {
     <div class="plTopo" style="margin-top:8px"><div class="plLeg"><i class="n0">·</i>não começou <i class="nA">A</i>25% <i class="nB">B</i>50% <i class="nC">C</i>75% <i class="nD">D</i>100%</div>
       <div class="plOpc"><button type="button" class="pq" data-plfalta="1" aria-pressed="${st.soFalta}" style="${st.soFalta ? 'background:var(--marca);color:#fff;border-color:var(--marca)' : ''}">${st.soFalta ? '✓ ' : ''}Só o que falta</button>
         <button type="button" class="pq" data-plabre="todos">Abrir tudo</button><button type="button" class="pq" data-plabre="nenhum">Fechar tudo</button></div></div>
-    ${editor ? '<p class="muted" style="margin:8px 0 0">Toque num quadradinho para avançar (· → A → B → C → D). Segure (ou clique com o botão direito) para escolher. Toque no nome do item para marcar vários apartamentos de uma vez.</p>' : ''}</div>
+    ${editor ? `<details class="plAjuda" ${st.ajuda ? 'open' : ''}><summary>ⓘ Como usar</summary><p class="muted" style="margin:6px 0 0">Toque num quadradinho para avançar (· → A → B → C → D). Segure (ou clique com o botão direito) para escolher. Toque no nome do item para marcar vários apartamentos de uma vez.</p></details>` : ''}</div>
   <div class="plWrap"><table class="pl"><thead><tr><th class="nm" rowspan="2">Setor / item</th>${cab1}</tr><tr>${cab2}</tr></thead><tbody>${corpo}</tbody></table></div>`;
 }
 // grava uma ou mais células já na tela (sem esperar o banco); se o banco recusar, volta como estava
@@ -294,6 +295,7 @@ $('app').addEventListener('pointerdown', e => { const c = e.target.closest('[dat
   segura = setTimeout(() => { segura = 'feito'; const [si, ii, col] = c.dataset.cel.split('|').map(Number);
     escolhe(e, `${esc(bonito(SETORES[si].itens[ii]))} • Bloco ${Math.floor(col / 4) + 1} • Apto ${APTS[col % 4]}`, [{ fn: L => marcaCelulas(si, ii, [col], L) }]); }, 450); });
 ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => $('app').addEventListener(t, () => { if (segura && segura !== 'feito') clearTimeout(segura); }));
+$('app').addEventListener('toggle', e => { if (e.target.classList?.contains('plAjuda')) st.ajuda = e.target.open; }, true);
 $('app').addEventListener('contextmenu', e => { const c = e.target.closest('[data-cel]'); if (!c || !editor) return; e.preventDefault(); clearTimeout(segura); segura = 'feito';
   const [si, ii, col] = c.dataset.cel.split('|').map(Number); escolhe(e, `${esc(bonito(SETORES[si].itens[ii]))} • Bloco ${Math.floor(col / 4) + 1} • Apto ${APTS[col % 4]}`, [{ fn: L => marcaCelulas(si, ii, [col], L) }]); });
 $('app').addEventListener('click', e => {
