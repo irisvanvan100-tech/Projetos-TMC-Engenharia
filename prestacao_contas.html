@@ -109,8 +109,12 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
   <div id="msg">Carregando…</div>
   <div class="scroll"><table><thead><tr><th>Data</th><th>Obra</th><th>Fornecedor / item</th><th>Categoria</th><th class="r">Valor</th><th>Comp.</th><th>Conf.</th><th></th></tr></thead><tbody id="tL"></tbody></table></div>
 </section>
+<section class="edit"><h2>Obras antigas (fora do sistema)</h2>
+  <p style="margin:0 0 10px;color:var(--mute);font-size:13px">Para lançar gastos de obras que não estão em Obras › Cadastro. As obras do Cadastro já aparecem sozinhas.</p>
+  <div class="row" style="margin-bottom:10px"><label style="flex:1;min-width:180px">Nome da obra<input id="nObra" placeholder="Ex.: Casas Q25"></label><button id="bObra">Adicionar obra</button></div>
+  <div class="thumbs" id="lObras"></div></section>
 <section class="edit" style="border-color:var(--bad)"><h2 style="color:var(--bad)">Encerrar prestação de contas</h2>
-  <p style="margin:0 0 10px;color:var(--mute);font-size:13px">Apaga todos os lançamentos e todas as fotos e zera o valor recebido em caixa, para começar uma nova prestação. As categorias continuam cadastradas (as obras vêm de Obras › Cadastro). Gere o PDF antes: não dá para desfazer.</p>
+  <p style="margin:0 0 10px;color:var(--mute);font-size:13px">Apaga todos os lançamentos e todas as fotos e zera o valor recebido em caixa, para começar uma nova prestação. As categorias e as obras antigas continuam cadastradas. Gere o PDF antes: não dá para desfazer.</p>
   <button id="bZerar" style="background:var(--bad)">Zerar tudo</button></section>
 </main>
 </div>
@@ -135,37 +139,40 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 <script src="comum.js?v=20261207d"></script>
 <script>
 const BUCKET = "comprovantes";
-let leitor = false, rows = [], obras = [], cad = [], cats = [], recebido = 0, fotos = [], urls = {}, pend = [], alvo = null, fotoAberta = null;
+let leitor = false, rows = [], obras = [], cad = [], antigas = [], cats = [], recebido = 0, fotos = [], urls = {}, pend = [], alvo = null, fotoAberta = null;
 const st = t => { $("st").textContent = t || ""; };
 
 const opts = (a, all) => (all ? '<option value="">Todas as obras</option>' : "") + a.map(x => `<option>${esc(x)}</option>`).join("");
 const fail = e => { $("err").textContent = e ? "Erro: " + msg(e) : ""; };
 
 async function load() {
-  const [o, c, l, k, fo] = await Promise.all([
+  const [o, c, l, k, fo, an] = await Promise.all([
     sb.from("crono_obras").select("nome,finalizada_em").order("nome"),   // as mesmas obras de Obras › Cadastro
     sb.from("categorias").select("nome").order("nome"),
     sb.from("lancamentos").select("*").order("data", {ascending:false}).order("id", {ascending:false}),
     sb.from("caixa").select("recebido").eq("id", 1),
-    sb.from("comprovantes").select("*").order("id")
+    sb.from("comprovantes").select("*").order("id"),
+    sb.from("obras").select("nome").order("nome")                        // obras antigas, que não estão no sistema
   ]);
   const e = o.error || c.error || l.error || k.error || fo.error;
   if (e) return fail(e);
   fail(null);
   cad = o.data; cats = c.data.map(x => x.nome);
+  antigas = (an.data || []).map(x => x.nome).filter(n => !cad.some(x => x.nome.toUpperCase() === n.toUpperCase()));
   rows = l.data; recebido = k.data.length ? +k.data[0].recebido : 0; fotos = fo.data; urls = {};
   if (fotos.length) { const {data} = await sb.storage.from(BUCKET).createSignedUrls(fotos.map(f => f.caminho), 3600);
     (data || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; }); }
   const sel = $("flt").value;
   // filtros: obras do Cadastro + nomes antigos que ainda têm lançamento
-  obras = [...new Set([...cad.map(x => x.nome), ...rows.map(r => r.obra).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+  obras = [...new Set([...cad.map(x => x.nome), ...antigas, ...rows.map(r => r.obra).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
   const fov = $("fo").value, grupo = (t, l) => l.length ? `<optgroup label="${t}">${l.map(x => `<option>${esc(x.nome)}</option>`).join("")}</optgroup>` : "";
-  $("fo").innerHTML = '<option value="">Escolha a obra…</option>' + grupo("Em andamento", cad.filter(x => !x.finalizada_em)) + grupo("Entregues", cad.filter(x => x.finalizada_em));
-  $("fo").value = cad.some(x => x.nome === fov) ? fov : ""; $("fc").innerHTML = opts(cats); $("flt").innerHTML = opts(obras, 1); const po = $("pObra").value; $("pObra").innerHTML = opts(obras, 1); $("pObra").value = po; $("flt").value = sel;
+  $("fo").innerHTML = '<option value="">Escolha a obra…</option>' + grupo("Em andamento", cad.filter(x => !x.finalizada_em)) + grupo("Entregues", cad.filter(x => x.finalizada_em)) + grupo("Obras antigas (fora do sistema)", antigas.map(nome => ({ nome })));
+  $("fo").value = cad.some(x => x.nome === fov) || antigas.includes(fov) ? fov : ""; $("fc").innerHTML = opts(cats); $("flt").innerHTML = opts(obras, 1); const po = $("pObra").value; $("pObra").innerHTML = opts(obras, 1); $("pObra").value = po; $("flt").value = sel;
   render();
 }
 
 function render() {
+  $("lObras").innerHTML = antigas.length ? antigas.map((o, i) => `<span class="tag ok" style="padding:4px 6px 4px 12px">${esc(o)} <button class="ghost" data-i="${i}" title="Remover obra" style="padding:0 6px">✕</button></span>`).join("") : '<span style="color:var(--mute);font-size:13px">Nenhuma obra antiga cadastrada.</span>';
   const sum = l => l.reduce((a, r) => a + (+r.valor || 0), 0);
   const tot = sum(rows), sem = sum(rows.filter(r => !r.comprovante)), saldo = recebido - tot;
   $("cRec").textContent = brl(recebido); $("cGasto").textContent = brl(tot);
@@ -388,7 +395,7 @@ $("bZerar").onclick = async () => {
   await load();
   if (sobra && !sobra.l && !sobra.f && !sobra.c) {
     $("zTit").textContent = "✅ Apagado com sucesso";
-    $("zRes").textContent = "Conferido no banco: 0 lançamentos, 0 fotos e caixa em R$ 0,00. As categorias continuam cadastradas (as obras vêm de Obras › Cadastro).";
+    $("zRes").textContent = "Conferido no banco: 0 lançamentos, 0 fotos e caixa em R$ 0,00. As categorias e as obras antigas continuam cadastradas.";
   } else {
     $("zTit").textContent = "⚠️ Nem tudo foi apagado";
     $("zRes").textContent = sobra ? `Ainda no banco: ${sobra.l} lançamento(s), ${sobra.f} foto(s), caixa ${brl(sobra.c)}. Confira se o seu usuário tem permissão "editar" na Prestação de Contas e mande print desta mensagem.` : "Mande print desta mensagem.";
@@ -396,6 +403,20 @@ $("bZerar").onclick = async () => {
   $("zOk").disabled = false; $("bZerar").disabled = false;
 };
 
+$("bObra").onclick = async () => {
+  if (leitor) return; const nome = $("nObra").value.trim(); if (!nome) return toast("Digite o nome da obra.");
+  if ([...cad.map(x => x.nome), ...antigas].some(o => o.toLowerCase() === nome.toLowerCase())) return toast("Essa obra já existe na lista.");
+  const {error} = await sb.from("obras").insert({nome}); if (error) return fail(error);
+  $("nObra").value = ""; toast(`Obra ${nome} adicionada.`); load();
+};
+$("nObra").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("bObra").click(); } };
+$("lObras").onclick = async e => {
+  const b = e.target.closest("button[data-i]"); if (!b || leitor) return; const nome = antigas[+b.dataset.i]; if (!nome) return;
+  const n = rows.filter(r => r.obra === nome).length;
+  if (n) return toast(`Não dá para remover: a obra "${nome}" tem ${n} lançamento(s). Exclua os lançamentos dela (ou use "Zerar tudo" ao encerrar a prestação) antes.`, "erro");
+  if (!await confirmar(`Remover a obra "${nome}" da lista?`)) return;
+  const d = await sb.from("obras").delete().eq("nome", nome); if (d.error) return fail(d.error); load();
+};
 $("fd").value = hojeISO();   // data de hoje no horário do Brasil (depois das 21h não vira o dia seguinte)
 iniciar().catch(e => { $("app").classList.remove("hide"); fail(e); });
 </script>
