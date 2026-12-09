@@ -751,6 +751,50 @@ language sql stable security definer set search_path = public as $$ select nivel
 -- ----------------------------------------------------------------------------
 -- 6) SEGURANÇA (RLS): o próprio banco barra quem não tem permissão
 -- ----------------------------------------------------------------------------
+-- Segurança (RLS) ligada em todas as tabelas, uma por uma (o Supabase só reconhece assim e deixa de mostrar o aviso de RLS)
+alter table obras enable row level security;
+alter table categorias enable row level security;
+alter table lancamentos enable row level security;
+alter table caixa enable row level security;
+alter table quinzenas enable row level security;
+alter table funcionarios_quinzena enable row level security;
+alter table pontos enable row level security;
+alter table funcionarios enable row level security;
+alter table terceirizados enable row level security;
+alter table terceiro_servicos enable row level security;
+alter table terceiro_pendencias enable row level security;
+alter table crono_obras enable row level security;
+alter table crono_status enable row level security;
+alter table crono_pesos enable row level security;
+alter table historico enable row level security;
+alter table materiais enable row level security;
+alter table movimentos enable row level security;
+alter table modelo_bloco enable row level security;
+alter table parametros enable row level security;
+alter table listas_compra enable row level security;
+alter table fornecedores enable row level security;
+alter table cotacoes enable row level security;
+alter table cotacao_fornecedores enable row level security;
+alter table material_apelidos enable row level security;
+alter table material_precos enable row level security;
+alter table material_entregas enable row level security;
+alter table compras_fora enable row level security;
+alter table vistorias enable row level security;
+alter table entregas_chaves enable row level security;
+alter table pendencias enable row level security;
+alter table ff_contratos enable row level security;
+alter table ff_medicoes enable row level security;
+alter table crono_pesos_obra enable row level security;
+alter table docs_obra enable row level security;
+alter table docs_despachante enable row level security;
+alter table docs_extras enable row level security;
+alter table loc_itens enable row level security;
+alter table loc_pedidos enable row level security;
+alter table loc_pedido_itens enable row level security;
+alter table vendas enable row level security;
+alter table orcamentos enable row level security;
+alter table perfis enable row level security;
+
 -- Tabela -> módulo que dá acesso. Ver: nível 'ver' ou 'editar'. Alterar: só 'editar'.
 -- (select pode_...()) faz o banco conferir a permissão uma vez por consulta, e não uma vez por linha.
 do $$ declare
