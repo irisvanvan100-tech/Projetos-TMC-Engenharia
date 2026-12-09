@@ -87,8 +87,7 @@ function rPorQue(o, plano) {
   const lo = Object.entries(outros).sort((a, b) => b[1].v - a[1].v), nada = falta.filter(x => !x.comp), vNada = nada.reduce((a, x) => a + (x.preco != null ? x.falta * x.preco : 0), 0);
   return `<details class="card porque"><summary><b>🔎 Por que ainda falta comprar?</b> <small class="muted">${falta.length} itens</small></summary>
     <p class="muted" style="margin:8px 0">A lista só conta como comprado o que foi <b>registrado no sistema com o mesmo nome do modelo</b> (Compras › Entregas, lista marcada como comprada ou entrada no Estoque). Compras feitas antes do sistema não aparecem.</p>
-    <p style="margin:8px 0"><b>${nada.length}</b> itens do modelo <b>não têm nenhuma compra registrada</b>${vNada ? ` (${brl(vNada)})` : ''}. Se eles já foram comprados antes do sistema, use <b>✔ Já comprado</b> em cada item ou o botão abaixo.</p>
-    ${editor ? `<button class="pq" id="cForaTudo" type="button">✔ Marcar tudo o que falta como já comprado (fora do sistema)</button>` : ''}
+    <p style="margin:8px 0"><b>${nada.length}</b> itens do modelo <b>não têm nenhuma compra registrada</b>${vNada ? ` (${brl(vNada)})` : ''}.</p>
     ${lo.length ? `<p style="margin:12px 0 6px"><b>${lo.length}</b> compras desta obra têm um nome que <b>não está no modelo</b> (por isso não contam). Se for o mesmo material com outro nome, acerte o nome em <a href="estoque.html">Estoque</a> (✏️ Renomear) ou no Modelo:</p>
       <div class="porqueL">${lo.slice(0, 25).map(([m, r]) => `<span>${esc(m)}</span><span>${num(r.q)}</span><span>${r.v ? brl(r.v) : '—'}</span>`).join('')}</div>${lo.length > 25 ? `<p class="muted">… e mais ${lo.length - 25}.</p>` : ''}` : ''}
   </details>`;
@@ -99,7 +98,6 @@ function linhaCompra(x) {
     <label class="ck"><input type="checkbox" class="editor" data-sel="${esc(x.material)}" ${on ? 'checked' : ''}><span><b>${esc(bonito(x.material))}</b><small>${esc(bonito(x.cat))} • ${esc(x.unidade)}</small></span></label>
     <div class="nums"><span>Previsto<b>${num(x.prev)}</b></span><span>Comprado<b>${num(x.comp)}</b>${x.fora ? `<small class="fora">${num(x.fora)} fora do sistema${editor ? ` <a href="#" data-desfora="${esc(x.material)}">desfazer</a>` : ''}</small>` : ''}</span><span>Usado<b>${num(x.usado)}</b></span><span>Saldo<b>${num(x.saldo)}</b></span><span class="${x.falta ? 'fx' : ''}">Falta<b>${num(x.falta)}</b></span></div>
     <div class="pr">${x.preco == null ? '<small>sem preço</small>' : x.tam ? `${brl(x.precoM)}/m • peça de ${metros(x.tam)} m = ${brl(x.preco)} <small>(${x.fonte})</small>` : `${brl(x.preco)}/${esc(x.unidade)} <small>(${x.fonte})</small>`}
-      ${editor && x.falta > 0 && !on ? `<button class="pq jaComp" type="button" data-fora="${esc(x.material)}" title="Já foi comprado antes do sistema (não entra no estoque)">✔ Já comprado</button>` : ''}
       ${on ? `<span class="qt">Comprar <input data-qtd="${esc(x.material)}" value="${num(q)}" inputmode="decimal" aria-label="Quantidade a comprar"> <b data-tt="${esc(x.material)}">${x.preco != null ? brl(q * x.preco) : ''}</b>${x.tam ? ` <small data-tm="${esc(x.material)}">= ${num(q * x.tam)} m</small>` : ''}</span>` : ''}</div></div>`;
 }
 function rListas() {
@@ -221,32 +219,15 @@ async function marcarComprado() {
 
 // ----- eventos -----
 const redesenha = () => { const y = scrollY; renderC(); scrollTo(0, y); };
-// comprado fora do sistema: soma o que falta do item (não mexe no estoque)
-async function marcarFora(itens) {
-  const o = obraCompra(); if (!o || !itens.length) return;
-  const linhas = itens.map(x => ({ obra: o.nome, material: x.material, quantidade: (x.fora || 0) + x.falta, criado_por: perfil.nome }));
-  try {
-    ok(await sb.from('compras_fora').upsert(linhas, { onConflict: 'obra,material' }));
-    linhas.forEach(l => { const f = fora.find(y => mesmaObraC(y.obra, l.obra) && y.material === l.material); if (f) f.quantidade = l.quantidade; else fora.push(l); });
-    registrarC(`${o.nome}: ${itens.length} ${itens.length === 1 ? 'item marcado' : 'itens marcados'} como já comprado fora do sistema${itens.length <= 5 ? ' (' + itens.map(x => x.material).join(', ') + ')' : ''}`);
-    redesenha(); toast(itens.length === 1 ? `${itens[0].material}: marcado como já comprado.` : `${itens.length} itens marcados como já comprados.`);
-  } catch (e) { toast('Não foi possível salvar: ' + msg(e) + (/compras_fora/.test(msg(e)) ? ' (rode o banco_de_dados.sql novo)' : '')); }
-}
 $('appC').addEventListener('click', async e => {
-  const fo = e.target.closest('[data-fora],#cForaTudo,[data-desfora]');
+  // marcações antigas de "já comprado fora do sistema" (o botão saiu): ainda dá para desfazer
+  const fo = e.target.closest('[data-desfora]');
   if (fo) {
     e.preventDefault(); if (!editor) return;
-    const pl = planejamento();
-    if (fo.dataset.fora) return marcarFora(pl.filter(x => x.material === fo.dataset.fora && x.falta > 0));
-    if (fo.dataset.desfora) {
-      const o = obraCompra(), m = fo.dataset.desfora; if (!await confirmar(`Desfazer "já comprado fora do sistema" de ${m}?`)) return;
-      try { ok(await sb.from('compras_fora').delete().eq('obra', o.nome).eq('material', m)); fora = fora.filter(y => !(mesmaObraC(y.obra, o.nome) && y.material === m)); registrarC(`${o.nome}: ${m} voltou a faltar (desfeito "já comprado")`); redesenha(); }
-      catch (err) { toast('Não foi possível desfazer: ' + msg(err)); }
-      return;
-    }
-    const l = pl.filter(x => x.falta > 0), v = l.reduce((a, x) => a + (x.preco != null ? x.falta * x.preco : 0), 0);
-    if (!await confirmar(`Marcar os ${l.length} itens que faltam como JÁ COMPRADOS (fora do sistema)${v ? `, ${brl(v)}` : ''}?\n\nEles saem do "Falta comprar". O estoque não muda. Dá para desfazer em cada item.`)) return;
-    return marcarFora(l);
+    const o = obraCompra(), m = fo.dataset.desfora; if (!await confirmar(`Desfazer "já comprado fora do sistema" de ${m}?`)) return;
+    try { ok(await sb.from('compras_fora').delete().eq('obra', o.nome).eq('material', m)); fora = fora.filter(y => !(mesmaObraC(y.obra, o.nome) && y.material === m)); registrarC(`${o.nome}: ${m} voltou a faltar (desfeito "já comprado")`); redesenha(); }
+    catch (err) { toast('Não foi possível desfazer: ' + msg(err)); }
+    return;
   }
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
