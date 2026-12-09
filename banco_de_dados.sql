@@ -602,6 +602,15 @@ create table if not exists docs_obra (
 );
 -- previsão de sair (data), preenchida ao marcar "Em andamento"; o sino do Início avisa quando passa da data
 alter table docs_obra add column if not exists previsao date;
+-- valor gasto com o documento (taxas, guias, cartório…), lançado na Documentação
+alter table docs_obra add column if not exists valor numeric(12,2) check (valor >= 0);
+-- despachante: valor por bloco de cada obra (sem linha = padrão R$ 2.000,00); total = valor por bloco × blocos da obra
+create table if not exists docs_despachante (
+  obra text primary key,
+  valor_bloco numeric(12,2) not null default 2000 check (valor_bloco >= 0),
+  atualizado_em timestamptz not null default now(),
+  atualizado_por text
+);
 
 -- ----------------------------------------------------------------------------
 -- 4f) LOCAÇÕES (andaimes, plataformas, escoras, betoneira… alugados por mês)
@@ -747,7 +756,7 @@ do $$ declare
     "fornecedores": "material", "cotacoes": "material", "cotacao_fornecedores": "material",
     "ff_contratos": "fisico", "ff_medicoes": "fisico",
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos",
-    "docs_obra": "documentacao",
+    "docs_obra": "documentacao", "docs_despachante": "documentacao",
     "loc_itens": "locacoes", "loc_pedidos": "locacoes", "loc_pedido_itens": "locacoes",
     "orcamentos": "orcamentos", "vendas": "vendas"}';
   p record; t text;

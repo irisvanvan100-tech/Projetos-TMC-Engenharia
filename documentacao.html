@@ -48,6 +48,23 @@ select,input[type=text]{width:100%;padding:10px;border:1px solid var(--line);bor
 .doc .bt button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;font-size:13px}
 .doc .bt button.okb{background:#3f8f4f;border-color:#3f8f4f;color:#fff;font-weight:700}
 body.view .bt{display:none}
+.doc .val{display:block;font-size:13px;font-weight:700;color:#2f6e3c;margin-top:2px}
+.custos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:600px){.custos{grid-template-columns:1fr}}
+.cx{border:1px solid var(--line);border-radius:8px;padding:12px}
+.cx small{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px}
+.cx .grande{font-size:22px;font-weight:800}
+.cx ul{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.cx li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px dashed var(--line)}
+.cx .vazio{font-size:13px;color:var(--muted);margin-top:6px}
+.conta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:15px}
+.conta input{width:130px!important;font-size:16px;font-weight:700;text-align:right}
+.conta .x{color:var(--muted)}
+.desp .bt2{margin-top:10px;display:flex;gap:6px;align-items:center}
+.desp .bt2 button{border:1px solid #3f8f4f;background:#3f8f4f;color:#fff;font-weight:700;border-radius:6px;padding:7px 12px}
+.desp .dica{font-size:12px;color:var(--muted);margin-top:6px}
+.totalG{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:12px;border-radius:8px;background:#eef3e8;border:1px solid #c9d8b8;font-size:16px}
+.totalG b{font-size:22px}
 </style>
 <link rel="stylesheet" href="tema.css?v=20261207d">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
@@ -65,6 +82,7 @@ body.view .bt{display:none}
 <main class="wrap">
   <section class="panel"><label class="f" for="obra"><b>Obra</b></label><select id="obra"></select></section>
   <section class="panel resumoDoc" id="resumo"></section>
+  <section class="panel" id="custos"></section>
   <section class="panel"><h2 style="margin:0 0 10px">Todos os documentos</h2><div class="docs" id="docs"></div></section>
 </main>
 </div>
@@ -76,22 +94,42 @@ body.view .bt{display:none}
 // Documentação da obra: cada documento passa de pendente → em andamento → OK (ou "não se aplica").
 // Vários correm ao mesmo tempo; um documento só libera depois das dependências (DOC_DEPENDE no comum.js).
 // Ao dar OK, o alerta mostra o que foi liberado. O Início mostra o atual e o próximo de cada obra.
-let perfil, editor = false, obras = [], linhas = [];
+let perfil, editor = false, obras = [], linhas = [], desp = [];
 const mem = memoria('tmc_doc_');
-const st = { obra: new URLSearchParams(location.search).get('obra') || mem.ler('obra'), aberto: null, obs: null, prev: null, forca: null };   // prev: documento com o campo de previsão aberto   // obs: documento com o campo de observação aberto   // aberto: documento com os botões à mostra (além do atual)
+const st = { obra: new URLSearchParams(location.search).get('obra') || mem.ler('obra'), aberto: null, obs: null, prev: null, val: null, forca: null };   // val: documento com o campo de valor gasto aberto   // prev: documento com o campo de previsão aberto   // obs: documento com o campo de observação aberto   // aberto: documento com os botões à mostra (além do atual)
 const registrar = texto => sb.from('historico').insert({ modulo: 'documentacao', usuario: perfil.nome, texto }).then(() => {}, () => {});
 const ROTULO = { andamento: '🟠 Em andamento', ok: '✅ OK', na: '➖ Não se aplica' };
 
 async function carregar() {
-  [obras, linhas] = await Promise.all([
-    todos(() => sb.from('crono_obras').select('nome,finalizada_em').order('nome')),
-    todos(() => sb.from('docs_obra').select('*'))]);
+  [obras, linhas, desp] = await Promise.all([
+    todos(() => sb.from('crono_obras').select('nome,blocos,finalizada_em').order('nome')),
+    todos(() => sb.from('docs_obra').select('*')),
+    todos(() => sb.from('docs_despachante').select('obra,valor_bloco')).catch(() => [])]);
   // obra entregue só continua aqui enquanto faltar documento (averbação etc.)
   obras = obras.filter(o => { if (!o.finalizada_em) return true; const l = linhas.filter(x => x.obra === o.nome); return l.length && docsSituacao(l).atual; });
 }
 const daObra = () => linhas.filter(l => l.obra === st.obra);
 const maisDias = n => { const d = new Date(hojeISO() + 'T12:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const diasAte = iso => Math.round((new Date(iso + 'T12:00') - new Date(hojeISO() + 'T12:00')) / 864e5);
+const VALOR_BLOCO = 2000;   // valor padrão do despachante por bloco (muda por obra no quadro Custos)
+const valorBloco = () => +(desp.find(d => d.obra === st.obra)?.valor_bloco ?? VALOR_BLOCO);
+const blocosObra = () => obras.find(o => o.nome === st.obra)?.blocos || 1;
+const reais = v => v == null || v === '' ? '' : (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Custos: valor gasto em cada documento + despachante (valor por bloco × blocos da obra)
+function renderCustos(vb = valorBloco()) {
+  const gastos = DOCUMENTOS.map(d => [d, +daObra().find(l => l.doc === d)?.valor || 0]).filter(x => x[1] > 0);
+  const tDocs = gastos.reduce((a, x) => a + x[1], 0), B = blocosObra(), tDesp = (+vb || 0) * B;
+  $('custos').innerHTML = `<h2 style="margin:0 0 10px">💰 Custos da documentação</h2><div class="custos">
+    <div class="cx"><small>Gasto nos documentos</small><div class="grande">${brl(tDocs)}</div>
+      ${gastos.length ? `<ul>${gastos.map(([d, v]) => `<li><span>${esc(d)}</span><b>${brl(v)}</b></li>`).join('')}</ul>` : '<div class="vazio">Nenhum valor lançado. Toque no documento › 💲 Valor gasto.</div>'}</div>
+    <div class="cx desp"><small>Despachante</small><div class="grande" id="tDesp">${brl(tDesp)}</div>
+      <div class="conta" style="margin-top:8px"><span>R$</span><input id="vBloco" type="text" inputmode="decimal" value="${reais(vb)}" ${editor ? '' : 'disabled'} aria-label="Valor por bloco">
+        <span class="x">por bloco ×</span><b>${B} ${B === 1 ? 'bloco' : 'blocos'}</b></div>
+      ${editor ? `<div class="bt2"><button type="button" id="bDesp" hidden>Salvar valor por bloco</button></div>` : ''}
+      <div class="dica">A quantidade de blocos vem do Cronograma. Padrão: ${brl(VALOR_BLOCO)} por bloco.</div></div></div>
+    <div class="totalG"><span>Total da documentação</span><b id="tGeral">${brl(tDocs + tDesp)}</b></div>`;
+  return tDocs;
+}
 const chips = (l, vazio) => l.length ? `<div class="chips">${l.map(d => `<span>${esc(d)}</span>`).join('')}</div>` : `<div class="vazio">${vazio}</div>`;
 
 function render() {
@@ -102,19 +140,23 @@ function render() {
     <div class="bar"><span style="width:${s.pct}%"></span></div>
     ${s.atual ? `<div class="passos"><div class="passo atual"><small>🟠 Em andamento (${s.andamento.length})</small>${chips(s.andamento, 'Nenhum documento correndo agora.')}</div>
       <div class="passo prox"><small>🟢 Pode pedir agora (${s.liberados.length})</small>${chips(s.liberados, 'Nada liberado: aguardando os que estão em andamento.')}</div></div>` : '<div class="passo prox"><b>🎉 Toda a documentação desta obra está concluída.</b></div>'}`;
+  renderCustos();
   $('docs').innerHTML = DOCUMENTOS.map((d, i) => {
     const l = s.porDoc[d], cls = l?.status || 'pend', dep = !l?.status || l.status === 'andamento' ? s.falta(d) : [], pode = !l?.status && !dep.length, mostra = l?.status === 'andamento' || st.aberto === i;
     const quando = l?.atualizado_em ? ` em ${fmtData(String(l.atualizado_em).slice(0, 10))}${l.atualizado_por ? ' por ' + esc(l.atualizado_por) : ''}` : '';
     return `<div class="doc ${cls} ${dep.length && !l?.status ? 'trava' : ''}" data-abre="${i}"><span class="n">${l?.status === 'ok' ? '✓' : i + 1}</span>
-      <div class="t"><b>${esc(d)}</b>${pode ? '<span class="tagPode">PODE PEDIR</span>' : ''}<span class="st">${l?.status ? ROTULO[l.status] + quando : dep.length ? '🔒 Aguardando' : '⚪ Pendente'}</span>${dep.length ? `<span class="dep">Depende de: ${dep.map(esc).join(', ')}</span>` : ''}${l?.status === 'andamento' && l.previsao ? (diasAte(l.previsao) < 0 ? `<span class="atraso">⚠️ Atrasado: previsão era ${fmtData(l.previsao)} (há ${-diasAte(l.previsao)} ${diasAte(l.previsao) === -1 ? 'dia' : 'dias'})</span>` : `<span class="dep" style="color:var(--muted)">📅 Previsão: ${fmtData(l.previsao)}${diasAte(l.previsao) ? ` (faltam ${diasAte(l.previsao)} ${diasAte(l.previsao) === 1 ? 'dia' : 'dias'})` : ' (hoje)'}</span>`) : ''}${l?.obs && st.obs !== i ? `<span class="obs">📝 ${esc(l.obs)}</span>` : ''}</div>
+      <div class="t"><b>${esc(d)}</b>${pode ? '<span class="tagPode">PODE PEDIR</span>' : ''}<span class="st">${l?.status ? ROTULO[l.status] + quando : dep.length ? '🔒 Aguardando' : '⚪ Pendente'}</span>${dep.length ? `<span class="dep">Depende de: ${dep.map(esc).join(', ')}</span>` : ''}${l?.status === 'andamento' && l.previsao ? (diasAte(l.previsao) < 0 ? `<span class="atraso">⚠️ Atrasado: previsão era ${fmtData(l.previsao)} (há ${-diasAte(l.previsao)} ${diasAte(l.previsao) === -1 ? 'dia' : 'dias'})</span>` : `<span class="dep" style="color:var(--muted)">📅 Previsão: ${fmtData(l.previsao)}${diasAte(l.previsao) ? ` (faltam ${diasAte(l.previsao)} ${diasAte(l.previsao) === 1 ? 'dia' : 'dias'})` : ' (hoje)'}</span>`) : ''}${l?.obs && st.obs !== i ? `<span class="obs">📝 ${esc(l.obs)}</span>` : ''}${+l?.valor && st.val !== i ? `<span class="val">💲 Gasto: ${brl(l.valor)}</span>` : ''}</div>
       ${st.prev === i ? `<div class="obsEd"><label for="prevIn">📅 Previsão de sair</label><input id="prevIn" type="date" min="${hojeISO()}" value="${l?.status === 'andamento' && l.previsao ? l.previsao : maisDias(DOC_PRAZO[d] || 30)}">
         <div class="dica">Prazo médio de ${esc(d)}: ${DOC_PRAZO[d] || 30} dias. O sino do Início avisa se passar da data.</div>
         <div class="bt"><button type="button" class="okb" data-prevsalva="${i}">Salvar</button><button type="button" data-obscancela="1">Cancelar</button></div></div>` : ''}
+      ${st.val === i ? `<div class="obsEd"><label for="valIn">💲 Valor gasto com ${esc(d)} (R$)</label><input id="valIn" type="text" inputmode="decimal" value="${reais(l?.valor)}" placeholder="0,00">
+        <div class="dica">Taxas, guias, cartório… Deixe vazio para apagar o valor.</div>
+        <div class="bt"><button type="button" class="okb" data-valsalva="${i}">Salvar</button><button type="button" data-obscancela="1">Cancelar</button></div></div>` : ''}
       ${st.obs === i ? `<div class="obsEd"><label for="obsIn">📝 Observação</label><input id="obsIn" type="text" maxlength="300" value="${esc(l?.obs || '')}" placeholder="Protocolo, prazo, o que falta…">
         <div class="bt"><button type="button" class="okb" data-obssalva="${i}">Salvar</button><button type="button" data-obscancela="1">Cancelar</button></div></div>` : ''}
-      ${editor && !mostra ? '<span class="toque">toque para opções ›</span>' : ''}<div class="bt" ${mostra && st.obs !== i && st.prev !== i ? '' : 'hidden'}>${l?.status === 'ok' || l?.status === 'na' ? `<button type="button" data-st="${i}|">↩ Desfazer</button>`
+      ${editor && !mostra ? '<span class="toque">toque para opções ›</span>' : ''}<div class="bt" ${mostra && st.obs !== i && st.prev !== i && st.val !== i ? '' : 'hidden'}>${l?.status === 'ok' || l?.status === 'na' ? `<button type="button" data-st="${i}|">↩ Desfazer</button>`
         : `<button type="button" class="okb" data-st="${i}|ok">✅ Dar OK</button>${l?.status === 'andamento' ? `<button type="button" data-prev="${i}">📅 Previsão</button>` : `<button type="button" data-st="${i}|andamento">🟠 Em andamento</button>`}<button type="button" data-st="${i}|na">➖ Não se aplica</button>`}
-        <button type="button" data-obs="${i}">📝 Observação</button></div></div>`;
+        <button type="button" data-obs="${i}">📝 Observação</button><button type="button" data-val="${i}">💲 Valor gasto</button></div></div>`;
   }).join('');
 }
 
@@ -122,7 +164,7 @@ async function salvar(doc, status, obs, previsao) {
   const l = daObra().find(x => x.doc === doc);
   if (!status && obs == null) {                       // voltar para pendente (mantém a observação, se houver)
     if (!l) return;
-    if (l.obs) { const r = ok(await sb.from('docs_obra').update({ status: null, previsao: null, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome }).eq('obra', st.obra).eq('doc', doc).select()); Object.assign(l, r[0]); }
+    if (l.obs || +l.valor) { const r = ok(await sb.from('docs_obra').update({ status: null, previsao: null, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome }).eq('obra', st.obra).eq('doc', doc).select()); Object.assign(l, r[0]); }
     else { ok(await sb.from('docs_obra').delete().eq('obra', st.obra).eq('doc', doc)); linhas = linhas.filter(x => x !== l); }
     return;
   }
@@ -130,6 +172,34 @@ async function salvar(doc, status, obs, previsao) {
   const [r] = ok(await sb.from('docs_obra').upsert(dados, { onConflict: 'obra,doc' }).select());
   if (l) Object.assign(l, r); else linhas.push(r);
 }
+
+// Valor gasto no documento: só mexe na coluna valor (status, observação e data continuam como estão)
+async function salvarValor(doc, valor) {
+  const l = daObra().find(x => x.doc === doc);
+  if (valor == null && l && !l.status && !l.obs) { ok(await sb.from('docs_obra').delete().eq('obra', st.obra).eq('doc', doc)); linhas = linhas.filter(x => x !== l); return; }
+  if (valor == null && !l) return;
+  const [r] = ok(await sb.from('docs_obra').upsert({ obra: st.obra, doc, valor }, { onConflict: 'obra,doc' }).select());
+  if (l) Object.assign(l, r); else linhas.push(r);
+}
+// Despachante: o total muda na hora enquanto digita; "Salvar" grava o valor por bloco desta obra
+$('custos').addEventListener('input', e => {
+  if (e.target.id !== 'vBloco') return;
+  const v = lerNum(e.target.value) || 0, tDocs = DOCUMENTOS.reduce((a, d) => a + (+daObra().find(l => l.doc === d)?.valor || 0), 0);
+  $('tDesp').textContent = brl(v * blocosObra()); $('tGeral').textContent = brl(tDocs + v * blocosObra());
+  if ($('bDesp')) $('bDesp').hidden = v === valorBloco();
+});
+$('custos').addEventListener('keydown', e => { if (e.target.id === 'vBloco' && e.key === 'Enter' && $('bDesp') && !$('bDesp').hidden) $('bDesp').click(); });
+$('custos').addEventListener('click', async e => {
+  if (e.target.id !== 'bDesp' || !editor) return;
+  const v = lerNum($('vBloco').value);
+  if (!(v >= 0)) return toast('Valor inválido. Exemplo: 2.000,00');
+  e.target.disabled = true;
+  try {
+    const [r] = ok(await sb.from('docs_despachante').upsert({ obra: st.obra, valor_bloco: v, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome }, { onConflict: 'obra' }).select());
+    desp = desp.filter(d => d.obra !== st.obra).concat(r);
+    registrar(`${st.obra} › Despachante: ${brl(v)} por bloco × ${blocosObra()} = ${brl(v * blocosObra())}`); renderCustos(); toast('Valor do despachante salvo.');
+  } catch (err) { e.target.disabled = false; toast('Não foi possível salvar: ' + msg(err)); }
+});
 
 // Sem janelas de confirmação: a mudança é feita na hora e o aviso traz "↩ Desfazer"
 function alerta(doc, s, antes, status) {
@@ -142,11 +212,11 @@ function alerta(doc, s, antes, status) {
 }
 
 $('docs').addEventListener('keydown', e => {           // Enter salva, Esc cancela
-  if (!['obsIn', 'prevIn'].includes(e.target.id)) return;
-  if (e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-obssalva],[data-prevsalva]').click(); }
-  if (e.key === 'Escape') { st.obs = st.prev = null; render(); }
+  if (!['obsIn', 'prevIn', 'valIn'].includes(e.target.id)) return;
+  if (e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-obssalva],[data-prevsalva],[data-valsalva]').click(); }
+  if (e.key === 'Escape') { st.obs = st.prev = st.val = null; render(); }
 });
-$('obra').onchange = e => { st.obra = e.target.value; st.obs = st.prev = null; mem.gravar('obra', st.obra); render(); };
+$('obra').onchange = e => { st.obra = e.target.value; st.obs = st.prev = st.val = null; mem.gravar('obra', st.obra); render(); };
 let ultimo = null;   // { obra, doc, antes } da última mudança, para o ↩ Desfazer
 async function desfazer() {
   if (!ultimo) return;
@@ -163,9 +233,17 @@ $('docs').addEventListener('click', async e => {
   if (!b) { const d = e.target.closest('[data-abre]'); if (d && editor) { st.aberto = st.aberto === +d.dataset.abre ? null : +d.dataset.abre; render(); } return; }
   if (!editor || !st.obra) return;
   try {
-    if (b.dataset.obs) { st.obs = +b.dataset.obs; render(); const i = $('obsIn'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; }
-    if (b.dataset.obscancela) { st.obs = st.prev = null; return render(); }
-    if (b.dataset.prev) { st.prev = +b.dataset.prev; st.obs = null; render(); return $('prevIn').focus(); }
+    if (b.dataset.val) { st.val = +b.dataset.val; st.obs = st.prev = null; render(); const i = $('valIn'); i.focus(); i.select(); return; }
+    if (b.dataset.valsalva) {
+      const doc = DOCUMENTOS[+b.dataset.valsalva], t = $('valIn').value.trim(), v = t ? lerNum(t) : null;
+      if (t && !(v >= 0)) return toast('Valor inválido. Exemplo: 350,00');
+      b.disabled = true; await salvarValor(doc, v);
+      registrar(`${st.obra} › ${doc}: valor gasto ${v == null ? 'apagado' : brl(v)}`); st.val = st.aberto = null; render();
+      return toast(v == null ? `${doc}: valor apagado.` : `${doc}: ${brl(v)} lançado.`);
+    }
+    if (b.dataset.obs) { st.obs = +b.dataset.obs; st.val = null; render(); const i = $('obsIn'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; }
+    if (b.dataset.obscancela) { st.obs = st.prev = st.val = null; return render(); }
+    if (b.dataset.prev) { st.prev = +b.dataset.prev; st.obs = st.val = null; render(); return $('prevIn').focus(); }
     if (b.dataset.prevsalva) {
       const doc = DOCUMENTOS[+b.dataset.prevsalva], p = $('prevIn').value, era = daObra().find(x => x.doc === doc)?.status;
       if (!p) return toast('Escolha a data da previsão.');
