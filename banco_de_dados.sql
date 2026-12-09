@@ -611,6 +611,16 @@ create table if not exists docs_despachante (
   atualizado_em timestamptz not null default now(),
   atualizado_por text
 );
+-- serviços extras da documentação (topografia, sondagem, cópias…): nome + valor, somam no total da Documentação
+create table if not exists docs_extras (
+  id bigint generated always as identity primary key,
+  obra text not null,
+  servico text not null,
+  valor numeric(12,2) not null check (valor >= 0),
+  criado_em timestamptz not null default now(),
+  criado_por text
+);
+create index if not exists docs_extras_obra_idx on docs_extras (obra);
 
 -- ----------------------------------------------------------------------------
 -- 4f) LOCAÇÕES (andaimes, plataformas, escoras, betoneira… alugados por mês)
@@ -756,7 +766,7 @@ do $$ declare
     "fornecedores": "material", "cotacoes": "material", "cotacao_fornecedores": "material",
     "ff_contratos": "fisico", "ff_medicoes": "fisico",
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos",
-    "docs_obra": "documentacao", "docs_despachante": "documentacao",
+    "docs_obra": "documentacao", "docs_despachante": "documentacao", "docs_extras": "documentacao",
     "loc_itens": "locacoes", "loc_pedidos": "locacoes", "loc_pedido_itens": "locacoes",
     "orcamentos": "orcamentos", "vendas": "vendas"}';
   p record; t text;

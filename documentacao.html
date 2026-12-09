@@ -63,6 +63,12 @@ body.view .bt{display:none}
 .desp .bt2{margin-top:10px;display:flex;gap:6px;align-items:center}
 .desp .bt2 button{border:1px solid #3f8f4f;background:#3f8f4f;color:#fff;font-weight:700;border-radius:6px;padding:7px 12px}
 .desp .dica{font-size:12px;color:var(--muted);margin-top:6px}
+.cx.extras{grid-column:1/-1}
+.cx li .rm{border:0;background:none;color:#b3261e;font-size:15px;padding:0 4px;cursor:pointer}
+.cx li small{display:inline;text-transform:none;letter-spacing:0;margin:0 0 0 6px}
+.addEx{display:grid;grid-template-columns:1fr 130px auto;gap:6px;margin-top:10px}
+.addEx button{border:1px solid #3f8f4f;background:#3f8f4f;color:#fff;font-weight:700;border-radius:6px;padding:7px 12px}
+@media (max-width:600px){.addEx{grid-template-columns:1fr auto}.addEx #exNome{grid-column:1/-1}}
 .totalG{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:12px;border-radius:8px;background:#eef3e8;border:1px solid #c9d8b8;font-size:16px}
 .totalG b{font-size:22px}
 </style>
@@ -94,17 +100,18 @@ body.view .bt{display:none}
 // Documentação da obra: cada documento passa de pendente → em andamento → OK (ou "não se aplica").
 // Vários correm ao mesmo tempo; um documento só libera depois das dependências (DOC_DEPENDE no comum.js).
 // Ao dar OK, o alerta mostra o que foi liberado. O Início mostra o atual e o próximo de cada obra.
-let perfil, editor = false, obras = [], linhas = [], desp = [];
+let perfil, editor = false, obras = [], linhas = [], desp = [], extras = [];
 const mem = memoria('tmc_doc_');
 const st = { obra: new URLSearchParams(location.search).get('obra') || mem.ler('obra'), aberto: null, obs: null, prev: null, val: null, forca: null };   // val: documento com o campo de valor gasto aberto   // prev: documento com o campo de previsão aberto   // obs: documento com o campo de observação aberto   // aberto: documento com os botões à mostra (além do atual)
 const registrar = texto => sb.from('historico').insert({ modulo: 'documentacao', usuario: perfil.nome, texto }).then(() => {}, () => {});
 const ROTULO = { andamento: '🟠 Em andamento', ok: '✅ OK', na: '➖ Não se aplica' };
 
 async function carregar() {
-  [obras, linhas, desp] = await Promise.all([
+  [obras, linhas, desp, extras] = await Promise.all([
     todos(() => sb.from('crono_obras').select('nome,blocos,finalizada_em').order('nome')),
     todos(() => sb.from('docs_obra').select('*')),
-    todos(() => sb.from('docs_despachante').select('obra,valor_bloco')).catch(() => [])]);
+    todos(() => sb.from('docs_despachante').select('obra,valor_bloco')).catch(() => []),
+    todos(() => sb.from('docs_extras').select('id,obra,servico,valor,criado_em').order('id')).catch(() => [])]);
   // obra entregue só continua aqui enquanto faltar documento (averbação etc.)
   obras = obras.filter(o => { if (!o.finalizada_em) return true; const l = linhas.filter(x => x.obra === o.nome); return l.length && docsSituacao(l).atual; });
 }
@@ -114,11 +121,16 @@ const diasAte = iso => Math.round((new Date(iso + 'T12:00') - new Date(hojeISO()
 const VALOR_BLOCO = 2000;   // valor padrão do despachante por bloco (muda por obra no quadro Custos)
 const valorBloco = () => +(desp.find(d => d.obra === st.obra)?.valor_bloco ?? VALOR_BLOCO);
 const blocosObra = () => obras.find(o => o.nome === st.obra)?.blocos || 1;
+// dinheiro: "1.200" e "2.500" (ponto de milhar, sem vírgula) = mil e duzentos / dois mil e quinhentos
+const lerReais = v => { v = String(v).trim(); return lerNum(!v.includes(',') && /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '') : v); };
 const reais = v => v == null || v === '' ? '' : (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-// Custos: valor gasto em cada documento + despachante (valor por bloco × blocos da obra)
+const extrasObra = () => extras.filter(x => x.obra === st.obra);
+const totalDocs = () => DOCUMENTOS.reduce((a, d) => a + (+daObra().find(l => l.doc === d)?.valor || 0), 0);
+const totalExtras = () => extrasObra().reduce((a, x) => a + +x.valor, 0);
+// Custos: valor gasto em cada documento + despachante (valor por bloco × blocos da obra) + serviços extras
 function renderCustos(vb = valorBloco()) {
   const gastos = DOCUMENTOS.map(d => [d, +daObra().find(l => l.doc === d)?.valor || 0]).filter(x => x[1] > 0);
-  const tDocs = gastos.reduce((a, x) => a + x[1], 0), B = blocosObra(), tDesp = (+vb || 0) * B;
+  const tDocs = totalDocs(), B = blocosObra(), tDesp = (+vb || 0) * B, ex = extrasObra(), tEx = totalExtras();
   $('custos').innerHTML = `<h2 style="margin:0 0 10px">💰 Custos da documentação</h2><div class="custos">
     <div class="cx"><small>Gasto nos documentos</small><div class="grande">${brl(tDocs)}</div>
       ${gastos.length ? `<ul>${gastos.map(([d, v]) => `<li><span>${esc(d)}</span><b>${brl(v)}</b></li>`).join('')}</ul>` : '<div class="vazio">Nenhum valor lançado. Toque no documento › 💲 Valor gasto.</div>'}</div>
@@ -126,9 +138,12 @@ function renderCustos(vb = valorBloco()) {
       <div class="conta" style="margin-top:8px"><span>R$</span><input id="vBloco" type="text" inputmode="decimal" value="${reais(vb)}" ${editor ? '' : 'disabled'} aria-label="Valor por bloco">
         <span class="x">por bloco ×</span><b>${B} ${B === 1 ? 'bloco' : 'blocos'}</b></div>
       ${editor ? `<div class="bt2"><button type="button" id="bDesp" hidden>Salvar valor por bloco</button></div>` : ''}
-      <div class="dica">A quantidade de blocos vem do Cronograma. Padrão: ${brl(VALOR_BLOCO)} por bloco.</div></div></div>
-    <div class="totalG"><span>Total da documentação</span><b id="tGeral">${brl(tDocs + tDesp)}</b></div>`;
-  return tDocs;
+      <div class="dica">A quantidade de blocos vem do Cronograma. Padrão: ${brl(VALOR_BLOCO)} por bloco.</div></div>
+    <div class="cx extras"><small>Serviços extras</small><div class="grande">${brl(tEx)}</div>
+      ${ex.length ? `<ul>${ex.map(x => `<li><span>${esc(x.servico)}${x.criado_em ? `<small>${fmtData(String(x.criado_em).slice(0, 10))}</small>` : ''}</span><span><b>${brl(x.valor)}</b>${editor ? `<button type="button" class="rm" data-exdel="${x.id}" aria-label="Excluir">✕</button>` : ''}</span></li>`).join('')}</ul>` : '<div class="vazio">Nenhum serviço extra lançado.</div>'}
+      ${editor ? `<div class="addEx"><input id="exNome" type="text" maxlength="120" placeholder="Serviço (ex.: topografia, sondagem…)" aria-label="Serviço extra">
+        <input id="exValor" type="text" inputmode="decimal" placeholder="Valor R$" aria-label="Valor do serviço"><button type="button" id="bEx">+ Adicionar</button></div>` : ''}</div></div>
+    <div class="totalG"><span>Total da documentação</span><b id="tGeral">${brl(tDocs + tDesp + tEx)}</b></div>`;
 }
 const chips = (l, vazio) => l.length ? `<div class="chips">${l.map(d => `<span>${esc(d)}</span>`).join('')}</div>` : `<div class="vazio">${vazio}</div>`;
 
@@ -184,14 +199,22 @@ async function salvarValor(doc, valor) {
 // Despachante: o total muda na hora enquanto digita; "Salvar" grava o valor por bloco desta obra
 $('custos').addEventListener('input', e => {
   if (e.target.id !== 'vBloco') return;
-  const v = lerNum(e.target.value) || 0, tDocs = DOCUMENTOS.reduce((a, d) => a + (+daObra().find(l => l.doc === d)?.valor || 0), 0);
-  $('tDesp').textContent = brl(v * blocosObra()); $('tGeral').textContent = brl(tDocs + v * blocosObra());
+  const v = lerReais(e.target.value) || 0;
+  $('tDesp').textContent = brl(v * blocosObra()); $('tGeral').textContent = brl(totalDocs() + totalExtras() + v * blocosObra());
   if ($('bDesp')) $('bDesp').hidden = v === valorBloco();
 });
-$('custos').addEventListener('keydown', e => { if (e.target.id === 'vBloco' && e.key === 'Enter' && $('bDesp') && !$('bDesp').hidden) $('bDesp').click(); });
+$('custos').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'vBloco' && $('bDesp') && !$('bDesp').hidden) $('bDesp').click();
+  if (e.target.id === 'exNome') $('exValor').focus();
+  if (e.target.id === 'exValor') $('bEx').click();
+});
 $('custos').addEventListener('click', async e => {
-  if (e.target.id !== 'bDesp' || !editor) return;
-  const v = lerNum($('vBloco').value);
+  if (!editor) return;
+  if (e.target.id === 'bEx') return addExtra(e.target);
+  if (e.target.dataset.exdel) return delExtra(+e.target.dataset.exdel);
+  if (e.target.id !== 'bDesp') return;
+  const v = lerReais($('vBloco').value);
   if (!(v >= 0)) return toast('Valor inválido. Exemplo: 2.000,00');
   e.target.disabled = true;
   try {
@@ -200,6 +223,25 @@ $('custos').addEventListener('click', async e => {
     registrar(`${st.obra} › Despachante: ${brl(v)} por bloco × ${blocosObra()} = ${brl(v * blocosObra())}`); renderCustos(); toast('Valor do despachante salvo.');
   } catch (err) { e.target.disabled = false; toast('Não foi possível salvar: ' + msg(err)); }
 });
+
+// Serviços extras da documentação (topografia, sondagem, cópias…): nome + valor, somam no total
+async function addExtra(b) {
+  const servico = $('exNome').value.trim(), v = lerReais($('exValor').value);
+  if (!servico) { toast('Escreva o nome do serviço.'); return $('exNome').focus(); }
+  if (!(v > 0)) { toast('Valor inválido. Exemplo: 450,00'); return $('exValor').focus(); }
+  b.disabled = true;
+  try {
+    const r = ok(await sb.from('docs_extras').insert({ obra: st.obra, servico, valor: v, criado_por: perfil.nome }).select().single());
+    extras.push(r); registrar(`${st.obra} › Serviço extra: ${servico} ${brl(v)}`); renderCustos(); toast(`${servico}: ${brl(v)} lançado.`); $('exNome').focus();
+  } catch (err) { b.disabled = false; toast('Não foi possível salvar: ' + msg(err)); }
+}
+async function delExtra(id) {
+  const x = extras.find(y => y.id === id); if (!x || !await confirmar(`Excluir o serviço extra “${x.servico}” (${brl(x.valor)})?`)) return;
+  try {
+    ok(await sb.from('docs_extras').delete().eq('id', id)); extras = extras.filter(y => y !== x);
+    registrar(`${st.obra} › Serviço extra excluído: ${x.servico} ${brl(x.valor)}`); renderCustos(); toast('Serviço extra excluído.');
+  } catch (err) { toast('Não foi possível excluir: ' + msg(err)); }
+}
 
 // Sem janelas de confirmação: a mudança é feita na hora e o aviso traz "↩ Desfazer"
 function alerta(doc, s, antes, status) {
@@ -235,7 +277,7 @@ $('docs').addEventListener('click', async e => {
   try {
     if (b.dataset.val) { st.val = +b.dataset.val; st.obs = st.prev = null; render(); const i = $('valIn'); i.focus(); i.select(); return; }
     if (b.dataset.valsalva) {
-      const doc = DOCUMENTOS[+b.dataset.valsalva], t = $('valIn').value.trim(), v = t ? lerNum(t) : null;
+      const doc = DOCUMENTOS[+b.dataset.valsalva], t = $('valIn').value.trim(), v = t ? lerReais(t) : null;
       if (t && !(v >= 0)) return toast('Valor inválido. Exemplo: 350,00');
       b.disabled = true; await salvarValor(doc, v);
       registrar(`${st.obra} › ${doc}: valor gasto ${v == null ? 'apagado' : brl(v)}`); st.val = st.aberto = null; render();
