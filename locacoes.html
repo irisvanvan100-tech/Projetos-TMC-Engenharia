@@ -84,6 +84,11 @@ body.view .soEd{display:none!important}
 .campoPg .duasC{display:grid;grid-template-columns:1fr 1fr;gap:10px}.campoPg .dicaC{font-size:12.5px;color:#6b7163;margin:6px 0 0}
 .hist{display:flex;flex-direction:column}.hist div{display:grid;grid-template-columns:130px 160px 1fr;gap:10px;padding:8px 4px;border-bottom:1px solid var(--borda);font-size:14px}
 .hist div.pg{background:#eef6e8}.hist small{color:#6b7163}@media (max-width:700px){.hist div{grid-template-columns:1fr}.hist div small{display:inline}}
+.kR{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.kR div{border:1px solid var(--borda);border-radius:10px;padding:10px 12px;background:#fbfaf7}
+.kR small{display:block;font-size:12px;color:#6b7163}.kR b{font-size:19px}
+.graf{display:flex;align-items:flex-end;gap:6px;height:150px;padding:8px 4px 0;border-bottom:1px solid var(--borda);overflow-x:auto}
+.graf div{flex:1 0 34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:#6b7163}
+.graf i{display:block;width:100%;max-width:46px;background:#7a8b6f;border-radius:4px 4px 0 0;min-height:2px}.graf span{font-weight:700;color:#3a4036;font-size:10.5px;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="tema.css?v=20261207d">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
@@ -99,7 +104,7 @@ body.view .soEd{display:none!important}
   <button id="btnSair" type="button">Sair</button>
 </header>
 <main>
-  <div class="abasL" id="abas"><button type="button" data-aba="acomp">📋 Acompanhamento</button><button type="button" data-aba="novo" class="soEd">🧾 Novo pedido</button><button type="button" data-aba="precos">⚙️ Tabela de preços</button><button type="button" data-aba="hist">🕘 Histórico</button></div>
+  <div class="abasL" id="abas"><button type="button" data-aba="acomp">📋 Acompanhamento</button><button type="button" data-aba="novo" class="soEd">🧾 Novo pedido</button><button type="button" data-aba="precos">⚙️ Tabela de preços</button><button type="button" data-aba="rel">📊 Relatório por obra</button><button type="button" data-aba="hist">🕘 Histórico</button></div>
   <div id="app"></div>
 </main>
 </div>
@@ -166,7 +171,7 @@ async function carregar() {
 function render() {
   if (!editor && st.aba === 'novo') st.aba = 'acomp';
   document.querySelectorAll('#abas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.aba === st.aba));
-  $('app').innerHTML = st.aba === 'novo' ? rNovo() : st.aba === 'precos' ? rPrecos() : st.aba === 'hist' ? rHist() : rAcomp();
+  $('app').innerHTML = st.aba === 'novo' ? rNovo() : st.aba === 'precos' ? rPrecos() : st.aba === 'hist' ? rHist() : st.aba === 'rel' ? rRel() : rAcomp();
   if (st.aba === 'hist' && !hist) carregarHist();
 }
 function rNovo() {
@@ -238,6 +243,89 @@ function rHist() {
       <div class="chipsL" style="margin:0;align-self:center"><button type="button" data-hpag="0" aria-pressed="${!st.hPag}">Tudo</button><button type="button" data-hpag="1" aria-pressed="${!!st.hPag}">💰 Só pagamentos</button></div></div>
     <div class="hist">${l.map(h => `<div class="${ehPag(h.texto) ? 'pg' : ''}"><small>${fmtDH(h.criado_em)}</small><b>${esc(h.usuario || '—')}</b><span>${ehPag(h.texto) ? '💰 ' : ''}${esc(h.texto)}</span></div>`).join('') || '<p class="nota">Nada encontrado.</p>'}</div>
     <p class="nota">Mostra as últimas ${hist.length} ações. Cada pagamento fica registrado com o nome de quem marcou.</p></section>`;
+}
+// ===== RELATÓRIO POR OBRA: o que foi alugado, quanto, por quanto tempo e quanto custou (modelo para as próximas obras) =====
+// Mês 1 = 30 dias a partir da primeira chegada da obra (o mesmo fechamento da cobrança mensal).
+function dadosRel(obra) {
+  const ps = pedidos.filter(p => p.obra === obra), cob = new Map(ps.map(p => [p.id, p.cobranca]));
+  const ls = linhas.filter(x => cob.has(x.pedido_id) && x.chegou_em && !futuro(x.chegou_em)); if (!ls.length) return null;
+  const h = hojeISO(), ini = ls.map(x => x.chegou_em).sort()[0], aberto = ls.some(x => !x.devolvido_em || x.devolvido_em > h);
+  const fim = aberto ? h : ls.map(x => x.devolvido_em).sort().at(-1), N = Math.max(1, Math.ceil(locDias(ini, fim) / 30)), itensN = [...new Set(ls.map(x => x.item))];
+  const naObra = (it, d) => ls.reduce((a, x) => a + (x.item === it && x.chegou_em <= d && (!x.devolvido_em || x.devolvido_em > d) ? +x.quantidade : 0), 0);
+  const maxEntre = (it, de, ate) => { let m = 0; for (let d = de; d <= ate; d = isoMais(d, 1)) m = Math.max(m, naObra(it, d)); return m; };
+  const eq = itensN.map(it => { const l = ls.filter(x => x.item === it); let valor = 0, pm = 0;
+    l.forEach(x => { const c = custo(x, cob.get(x.pedido_id)); valor += c.valor; pm += +x.quantidade * c.meses; });
+    const de = l.map(x => x.chegou_em).sort()[0], ate = l.some(x => !x.devolvido_em || x.devolvido_em > h) ? null : l.map(x => x.devolvido_em).sort().at(-1);
+    return { it, max: maxEntre(it, de, ate || h), pm, valor, mensal: +l[0].valor_mensal, de, ate }; }).sort((a, b) => b.valor - a.valor);
+  const meses = []; let antes = 0;
+  for (let k = 1; k <= N; k++) {
+    const de = isoMais(ini, 30 * (k - 1)), ate = k === N ? fim : isoMais(ini, 30 * k);
+    const acum = ps.reduce((a, p) => a + locCustoAte(p.cobranca, ls.filter(x => x.pedido_id === p.id), ate), 0), q = [];
+    itensN.forEach(it => { const m = maxEntre(it, de, ate); if (m) q.push([it, m]); });
+    meses.push({ k, de, ate, q, valor: acum - antes }); antes = acum;
+  }
+  const total = eq.reduce((a, e) => a + e.valor, 0), blocos = obras.find(o => o.nome === obra)?.blocos || 0;
+  return { obra, ps, ini, fim, aberto, N, eq, meses, total, blocos };
+}
+const obrasRel = () => [...new Set(pedidos.filter(p => linhas.some(x => x.pedido_id === p.id && x.chegou_em && !futuro(x.chegou_em))).map(p => p.obra))].sort();
+function rRel() {
+  const lista = obrasRel(); if (!lista.includes(st.rObra)) st.rObra = st.fObra && lista.includes(st.fObra) ? st.fObra : lista[0] || '';
+  if (!st.rObra) return '<section class="cx"><h2>📊 Relatório por obra</h2><p class="nota">Nenhuma obra com equipamento que já chegou.</p></section>';
+  const r = dadosRel(st.rObra), mx = Math.max(...r.meses.map(m => m.valor), 1), nomeC = it => bonito(it).toLowerCase();
+  return `<section class="cx"><h2>📊 Relatório de locações por obra</h2>
+    <div class="lin"><div style="flex:0 1 360px"><label class="f" for="rObra">Obra</label><select id="rObra">${lista.map(o => `<option ${o === st.rObra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+      <div style="flex:0 0 auto;align-self:flex-end"><button class="btnL" type="button" id="rPdf">📄 PDF do relatório</button></div></div>
+    <div class="kR"><div><small>Total em locações</small><b>${brl(r.total)}</b></div><div><small>Período</small><b>${r.N} ${r.N === 1 ? 'mês' : 'meses'}</b><small>${dataBR(r.ini)} a ${r.aberto ? 'hoje' : dataBR(r.fim)}</small></div>
+      <div><small>Média por mês</small><b>${brl(r.total / r.N)}</b></div>${r.blocos ? `<div><small>Por bloco (${r.blocos} ${r.blocos === 1 ? 'bloco' : 'blocos'})</small><b>${brl(r.total / r.blocos)}</b></div>` : ''}
+      <div><small>Pedidos</small><b>${r.ps.length}</b></div></div>
+    <h3 style="margin:14px 0 6px;font-size:15px">Por equipamento</h3>
+    <div class="rol"><table class="tbl"><thead><tr><th>Equipamento</th><th class="n">Máx. na obra</th>${r.blocos ? '<th class="n">Por bloco</th>' : ''}<th class="n">Peças × mês</th><th>Período</th><th class="n">Mensal (un.)</th><th class="n">Valor total</th></tr></thead><tbody>
+      ${r.eq.map(e => `<tr><td><b>${esc(e.it)}</b></td><td class="n">${num(e.max)}</td>${r.blocos ? `<td class="n">${num(Math.round(e.max / r.blocos * 10) / 10)}</td>` : ''}<td class="n">${num(Math.round(e.pm * 10) / 10)}</td><td>${dataBR(e.de)} a ${e.ate ? dataBR(e.ate) : 'hoje'}</td><td class="n">${brl(e.mensal)}</td><td class="n"><b>${brl(e.valor)}</b></td></tr>`).join('')}
+      <tr><td colspan="${r.blocos ? 6 : 5}" class="n"><b>TOTAL</b></td><td class="n"><b>${brl(r.total)}</b></td></tr></tbody></table></div>
+    <h3 style="margin:18px 0 6px;font-size:15px">Mês a mês</h3>
+    <div class="graf">${r.meses.map(m => `<div title="Mês ${m.k}: ${brl(m.valor)}"><span>${m.valor >= 1000 ? (m.valor / 1000).toFixed(1).replace('.', ',') + ' mil' : Math.round(m.valor)}</span><i style="height:${Math.max(2, m.valor / mx * 110)}px"></i>Mês ${m.k}</div>`).join('')}</div>
+    <div class="rol"><table class="tbl"><thead><tr><th>Mês</th><th>Período</th><th>Equipamentos na obra (máximo no mês)</th><th class="n">Valor do mês</th></tr></thead><tbody>
+      ${r.meses.map(m => `<tr><td><b>Mês ${m.k}</b></td><td>${dataBR(m.de)} a ${dataBR(m.ate)}</td><td>${m.q.map(([it, q]) => `${num(q)} ${esc(nomeC(it))}`).join(' • ') || '—'}</td><td class="n">${brl(m.valor)}</td></tr>`).join('')}
+      <tr><td colspan="3" class="n"><b>TOTAL</b></td><td class="n"><b>${brl(r.total)}</b></td></tr></tbody></table></div>
+    <p class="nota">"Máx. na obra" = maior quantidade que esteve na obra ao mesmo tempo. "Peças × mês" = soma de cada peça pelos meses cobrados. Mês 1 começa na primeira chegada da obra; o valor de cada mês segue a forma de cobrança dos pedidos.</p></section>`;
+}
+function verRel() {
+  const r = dadosRel(st.rObra), nomeC = it => bonito(it).toLowerCase();
+  previa(`Relatório de locações — ${r.obra}`, `<div class="fh"><img src="logo.jpg" alt="TMC Engenharia"><div><h3>RELATÓRIO DE LOCAÇÕES DA OBRA</h3><div class="sub">${esc(r.obra)} • emitido em ${dataBR(hojeISO())}</div></div></div>
+    <div class="fi"><span><b>Período:</b> ${dataBR(r.ini)} a ${r.aberto ? 'hoje (' + dataBR(r.fim) + ')' : dataBR(r.fim)} — ${r.N} ${r.N === 1 ? 'mês' : 'meses'}</span><span><b>Pedidos:</b> ${r.ps.length}${r.blocos ? ` • <b>Blocos:</b> ${r.blocos}` : ''}</span>
+      <span><b>Total em locações:</b> ${brl(r.total)}</span><span><b>Média por mês:</b> ${brl(r.total / r.N)}${r.blocos ? ` • <b>Por bloco:</b> ${brl(r.total / r.blocos)}` : ''}</span></div>
+    <h4 style="margin:8px 0 6px">Por equipamento</h4>
+    <table><thead><tr><th>Equipamento</th><th class="n">Máx. na obra</th>${r.blocos ? '<th class="n">Por bloco</th>' : ''}<th class="n">Peças × mês</th><th class="n">Mensal (un.)</th><th class="n">Valor</th></tr></thead><tbody>
+      ${r.eq.map(e => `<tr><td>${esc(e.it)}</td><td class="n">${num(e.max)}</td>${r.blocos ? `<td class="n">${num(Math.round(e.max / r.blocos * 10) / 10)}</td>` : ''}<td class="n">${num(Math.round(e.pm * 10) / 10)}</td><td class="n">${brl(e.mensal)}</td><td class="n">${brl(e.valor)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="${r.blocos ? 5 : 4}" class="n">TOTAL</td><td class="n">${brl(r.total)}</td></tr></tfoot></table>
+    <h4 style="margin:14px 0 6px">Mês a mês</h4>
+    <table><thead><tr><th>Mês</th><th>Período</th><th>Equipamentos na obra (máx.)</th><th class="n">Valor</th></tr></thead><tbody>
+      ${r.meses.map(m => `<tr><td style="white-space:nowrap">Mês ${m.k}</td><td style="white-space:nowrap">${dataBR(m.de)} a ${dataBR(m.ate)}</td><td>${m.q.map(([it, q]) => `${num(q)} ${esc(nomeC(it))}`).join(', ') || '—'}</td><td class="n">${brl(m.valor)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="3" class="n">TOTAL</td><td class="n">${brl(r.total)}</td></tr></tfoot></table>
+    <p class="nota2">Máx. na obra = maior quantidade ao mesmo tempo. Peças × mês = cada peça vezes os meses cobrados. Mês 1 começa na primeira chegada de equipamento da obra.</p>
+    <div class="rod" style="margin-top:auto"><span>TMC Engenharia • Locações • ${esc(r.obra)}</span><span>Relatório</span></div>`, () => pdfRel(r));
+}
+async function pdfRel(r) {
+  const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), nomeC = it => bonito(it).toLowerCase();
+  try { doc.addImage(await logoPdf(), 'JPEG', 14, 10, 34, 21); } catch (e) {}
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('RELATÓRIO DE LOCAÇÕES DA OBRA', 54, 18);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(70); doc.text(`${r.obra} • emitido em ${dataBR(hojeISO())}`, 54, 24);
+  doc.setTextColor(20); doc.setFontSize(10);
+  doc.text(`Período: ${dataBR(r.ini)} a ${r.aberto ? 'hoje (' + dataBR(r.fim) + ')' : dataBR(r.fim)} — ${r.N} ${r.N === 1 ? 'mês' : 'meses'}`, 14, 38); doc.text(`Pedidos: ${r.ps.length}${r.blocos ? ` • Blocos: ${r.blocos}` : ''}`, 120, 38);
+  doc.text(`Total em locações: ${brl(r.total)}`, 14, 43); doc.text(`Média por mês: ${brl(r.total / r.N)}${r.blocos ? ` • Por bloco: ${brl(r.total / r.blocos)}` : ''}`, 120, 43);
+  const T = (t, n) => ({ content: t, colSpan: n, styles: { halign: 'right' } }), base = { margin: { left: 14, right: 14 }, headStyles: { fillColor: [122, 139, 111] }, styles: { fontSize: 9, cellPadding: 1.8 }, footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold' } };
+  doc.setFont('helvetica', 'bold'); doc.text('Por equipamento', 14, 52); doc.setFont('helvetica', 'normal');
+  doc.autoTable({ ...base, startY: 54, head: [['Equipamento', DIR('Máx. na obra'), ...(r.blocos ? [DIR('Por bloco')] : []), DIR('Peças × mês'), DIR('Mensal (un.)'), DIR('Valor')]],
+    body: r.eq.map(e => [e.it, num(e.max), ...(r.blocos ? [num(Math.round(e.max / r.blocos * 10) / 10)] : []), num(Math.round(e.pm * 10) / 10), brl(e.mensal), brl(e.valor)]),
+    foot: [[T('TOTAL', r.blocos ? 5 : 4), brl(r.total)]], columnStyles: Object.fromEntries([1, 2, 3, 4, 5].map(i => [i, { halign: 'right' }])) });
+  let y = doc.lastAutoTable.finalY + 9; doc.setFont('helvetica', 'bold'); doc.text('Mês a mês', 14, y); doc.setFont('helvetica', 'normal');
+  doc.autoTable({ ...base, startY: y + 2, head: [['Mês', 'Período', 'Equipamentos na obra (máx.)', DIR('Valor')]],
+    body: r.meses.map(m => [`Mês ${m.k}`, `${dataBR(m.de)} a ${dataBR(m.ate)}`, m.q.map(([it, q]) => `${num(q)} ${nomeC(it)}`).join(', ') || '—', brl(m.valor)]),
+    foot: [[T('TOTAL', 3), brl(r.total)]], columnStyles: { 0: { cellWidth: 17 }, 1: { cellWidth: 44 }, 3: { halign: 'right', cellWidth: 28 } } });
+  y = doc.lastAutoTable.finalY + 7; doc.setFontSize(8.5); doc.setTextColor(60);
+  doc.text(`Máx. na obra = maior quantidade ao mesmo tempo. Peças × mês = cada peça vezes os meses cobrados. Mês 1 começa na primeira chegada de equipamento da obra.`, 14, y, { maxWidth: 182 });
+  rodapePdf(doc, r.obra); doc.save(nomeArquivo('relatorio_locacoes', r.obra));
+  registrar(`Relatório de locações da obra ${r.obra}: ${brl(r.total)} em ${r.N} meses`);
 }
 function rPrecos() {
   return `<section class="cx"><h2>⚙️ Tabela de preços (valor mensal por unidade)</h2>
@@ -381,6 +469,7 @@ $('app').addEventListener('click', async e => {
       registrar(`Pedido de locação nº ${p.id} (${p.obra}) excluído`); render(); toast('Pedido excluído.'); } catch (err) { toast('Não foi possível excluir: ' + msg(err)); }
     return;
   }
+  if (b.id === 'rPdf') return verRel();
   if (b.id === 'pAdd') {
     const nome = UP($('pNome').value.trim()), v = lerNum($('pValor').value);
     if (!nome || !(v >= 0)) return toast('Informe o nome e o valor mensal.');
@@ -396,7 +485,8 @@ $('app').addEventListener('change', async e => {
   if (t.id === 'nObra') { st.obra = t.value; mem.gravar('obra', st.obra); }
   else if (t.id === 'nCobr') st.cobranca = t.value;
   else if (t.id === 'fObra') { st.fObra = t.value; render(); }
-  else if (t.dataset.q) { st.qtd[t.dataset.q] = Math.max(0, Math.round(lerNum(t.value) || 0)); redesenha(); }
+  else if (t.id === 'rObra') { st.rObra = t.value; render(); }
+  else if (t.dataset.q) { st.qtd[t.dataset.q] = Math.max(0, Math.round(lerNum(t.value) || 0)); setTimeout(redesenha); }   // depois do clique (ex.: digitar e já tocar em Salvar)
   else if (t.dataset.preco) {
     const i = itens.find(x => x.id == t.dataset.preco), v = lerNum(t.value);
     if (!(v >= 0)) { toast('Valor inválido.'); return render(); }
