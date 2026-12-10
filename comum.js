@@ -50,11 +50,17 @@ const textoPoste = p => p === 'contrario' ? 'contrário ao poste' : p === 'lado'
 // Cada linha: categorias de material (Estoque) → setor onde são usadas ← setor que dispara o aviso.
 // O aviso some quando o setor de uso chega a 100% ou quando não falta mais nada daquelas categorias.
 const AVISO_PCT = 70;
+const INST_FIACAO = /\bCABOS?\b|\bFIOS?\b|QUADRO|DISJUNTOR|\bDR\b|HASTE|MINI POSTE|\bRACK\b|ROLDANA|CAIXA D.?[ÁA]GUA|\bBOIA\b/;   // fiação, quadro, entrada e caixa d'água
+const INST_ACAB = /TOMADA|INTERRUPTOR|TAMPA CEGA|PLAFON|LUMIN|L[ÂA]MPADA|ESPELHO/;                                         // acabamento elétrico
 const AVISOS_COMPRA = [
   { cats: ['MATERIAL'], usa: 'FUNDAÇÃO', gatilho: 'SERVIÇOS PRELIMINARES' },
   { cats: ['IMPERMEABILIZANTES'], usa: 'IMPERMEABILIZAÇÃO', gatilho: 'SERVIÇOS PRELIMINARES' },
   { cats: ['PRÉ-MOLDADOS'], usa: 'ESTRUTURA E ALVENARIA - TÉRREO', gatilho: 'FUNDAÇÃO' },
-  { cats: ['ELÉTRICA', 'HIDRÁULICA - ÁGUA', 'HIDRÁULICA - ESGOTO'], usa: 'INSTALAÇÕES', gatilho: 'FUNDAÇÃO' },
+  // Instalações em 3 etapas (pelo nome do material): embutidos logo após a fundação; fiação e quadro com a alvenaria superior;
+  // acabamento elétrico com o reboco/gesso. so = só os materiais com esse nome | sem = tira os materiais com esse nome
+  { cats: ['ELÉTRICA', 'HIDRÁULICA - ÁGUA', 'HIDRÁULICA - ESGOTO'], sem: INST_FIACAO, sem2: INST_ACAB, usa: 'INSTALAÇÕES', rot: 'Instalações (embutidos)', gatilho: 'FUNDAÇÃO' },
+  { cats: ['ELÉTRICA', 'HIDRÁULICA - ÁGUA', 'HIDRÁULICA - ESGOTO'], so: INST_FIACAO, usa: 'INSTALAÇÕES', rot: 'Instalações (fiação e quadro)', gatilho: 'ESTRUTURA E ALVENARIA - SUPERIOR' },
+  { cats: ['ELÉTRICA', 'HIDRÁULICA - ÁGUA', 'HIDRÁULICA - ESGOTO'], so: INST_ACAB, usa: 'INSTALAÇÕES', rot: 'Instalações (acabamento elétrico)', gatilho: 'ACABAMENTOS DE ESTRUTURAS E ALVENARIAS' },
   { cats: ['COBERTA', 'MADEIREIRA / FÔRMAS'], usa: 'COBERTURA', gatilho: 'ESTRUTURA E ALVENARIA - SUPERIOR' },
   { cats: ['ESQUADRIAS', 'LOUÇAS E METAIS', 'ACABAMENTOS'], usa: 'ACABAMENTOS', gatilho: 'ACABAMENTOS DE ESTRUTURAS E ALVENARIAS' },
   { cats: ['TINTAS'], usa: 'PINTURA', gatilho: 'ACABAMENTOS' },
@@ -68,7 +74,8 @@ function avisosCompra(pct, faltas) {
     const g = p(a.gatilho), u = p(a.usa);
     if (g < (a.pct ?? AVISO_PCT) || u >= 100) return null;
     if (a.mats) { const l = faltas.filter(x => a.mats.test(x.material) && x.falta > 0).map(x => ({ cat: x.material, n: x.falta })); return l.length ? { ...a, g, u, cats: l } : null; }
-    const cats = a.cats.map(c => ({ cat: c, n: faltas.filter(x => x.cat === c && x.falta > 0).length })).filter(x => x.n);
+    const vale = x => x.falta > 0 && (!a.so || a.so.test(x.material)) && (!a.sem || !a.sem.test(x.material)) && (!a.sem2 || !a.sem2.test(x.material));
+    const cats = a.cats.map(c => ({ cat: c, n: faltas.filter(x => x.cat === c && vale(x)).length })).filter(x => x.n);
     return cats.length ? { ...a, g, u, cats } : null;
   }).filter(Boolean);
 }
@@ -81,7 +88,7 @@ function faltasDaObra(modelo, obra, materiais, movs, perdaPadrao) {
     falta: Math.max(0, Math.ceil(it.quantidade * obra.blocos * (1 + (it.perda ?? perdaPadrao) / 100) - 1e-9) - (comp[it.material] || 0)) }));
 }
 const textoAviso = a => { const cap = t => t.charAt(0) + t.slice(1).toLowerCase();
-  return `<b>${esc(cap(a.usa))}</b>: falta ${a.cats.map(c => `${esc(c.cat.toLowerCase())} (${c.n})`).join(', ')}<small>${esc(cap(a.gatilho))} em ${Math.round(a.g)}%</small>`; };
+  return `<b>${esc(a.rot || cap(a.usa))}</b>: falta ${a.cats.map(c => `${esc(c.cat.toLowerCase())} (${c.n})`).join(', ')}<small>${esc(cap(a.gatilho))} em ${Math.round(a.g)}%</small>`; };
 
 // ----- Ordem das categorias de material = ordem em que a obra anda (Estoque, Compras, Modelo e Orçamentos) -----
 const ORDEM_CATS = ['MATERIAL', 'FERRAMENTAS', 'PRÉ-MOLDADOS', 'HIDRÁULICA - ESGOTO', 'HIDRÁULICA - ÁGUA', 'ELÉTRICA', 'MADEIREIRA / FÔRMAS',

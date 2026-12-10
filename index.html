@@ -181,7 +181,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=20261207d"></script>
-<script src="comum.js?v=20261210b"></script>
+<script src="comum.js?v=20261211a"></script>
 <script src="setores.js?v=20261207d"></script>
 <script src="fisico.js?v=20261207d"></script>
 <script>
@@ -399,7 +399,7 @@ function desenhaAtencao(n, ob) {
   if (ob && D.terc) { const t = D.terc.filter(x => mesma(x.obra, ob.nome)); if (t.length) l.push([tag('mal', 'A pagar'), `${t.length} ${t.length === 1 ? 'serviço' : 'serviços'} de terceirizado concluído${t.length === 1 ? '' : 's'}`, reais(t.reduce((a, x) => a + (+x.valor || 0), 0)), 'folha_ponto.html']); }
   if (ob && n.estoque?.neg.length) { const g = n.estoque.neg; l.push([tag('mal', 'Estoque'), `Saldo negativo: ${g.slice(0, 2).map(m => bonito(m).toLowerCase()).join(', ')}${g.length > 2 ? ` e mais ${g.length - 2}` : ''}`, `${g.length} ${g.length === 1 ? 'material' : 'materiais'}`, 'estoque.html']); }
   if (ob && n.fisico?.total && !n.fisico.frente) l.push([tag('at', 'Atenção'), 'Pago mais do que o executado', reais(-n.fisico.folga), 'fisico_financeiro.html']);
-  (avisosDaObra(ob) || []).slice(0, 3).forEach(a => l.push([tag('at', 'Comprar'), `${a.usa.charAt(0) + a.usa.slice(1).toLowerCase()}: ${a.cats.map(c => bonito(c.cat).toLowerCase()).join(', ')}`, `${a.cats.reduce((x, c) => x + c.n, 0)} ${a.mats ? "unidades" : "itens"}`, `material.html?obra=${encodeURIComponent(ob.nome)}&aba=compras`]));
+  (avisosDaObra(ob) || []).slice(0, 3).forEach(a => l.push([tag('at', 'Comprar'), `${a.rot || a.usa.charAt(0) + a.usa.slice(1).toLowerCase()}: ${a.cats.map(c => bonito(c.cat).toLowerCase()).join(', ')}`, `${a.cats.reduce((x, c) => x + c.n, 0)} ${a.mats ? "unidades" : "itens"}`, `material.html?obra=${encodeURIComponent(ob.nome)}&aba=compras`]));
   if (ob && n.retrabalhos?.inc) l.push([tag('at', 'Completar'), `${n.retrabalhos.inc} ${n.retrabalhos.inc === 1 ? 'retrabalho sem responsável ou material' : 'retrabalhos sem responsável ou material'}`, '', 'retrabalhos.html']);
   if (ob && n.documentacao?.atrasados?.length) l.push([tag('mal', 'Atrasado'), `Documento passou da previsão: ${n.documentacao.atrasados.join(', ')}`, `${n.documentacao.atrasados.length}`, 'documentacao.html']);
   if (ob && n.documentacao?.atual) l.push([tag('doc', 'Documento'), n.documentacao.andamento.length ? `Em andamento: ${n.documentacao.andamento.join(', ')}` : `Pode pedir: ${n.documentacao.liberados.join(', ') || n.documentacao.atual}`, `${n.documentacao.feitos} de ${n.documentacao.total}`, 'documentacao.html']);
