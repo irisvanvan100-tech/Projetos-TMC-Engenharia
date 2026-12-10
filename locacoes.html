@@ -77,6 +77,7 @@ body.view .soEd{display:none!important}
 .folhaL .ass div{border-top:1px solid #222;padding-top:5px}
 .folhaL .rod{display:flex;justify-content:space-between;font-size:10px;color:#777;margin-top:22px}
 @media (max-width:600px){.itP{grid-template-columns:1fr auto}.itP .tot{grid-column:1/-1;text-align:left}}
+.campoPg .duasC{display:grid;grid-template-columns:1fr 1fr;gap:10px}.campoPg .dicaC{font-size:12.5px;color:#6b7163;margin:6px 0 0}
 </style>
 <link rel="stylesheet" href="tema.css?v=20261207d">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
@@ -125,7 +126,10 @@ function custo(l, cobranca) {
   const dias = diasEntre(l.chegou_em, l.devolvido_em || hojeISO()), meses = cobranca === 'dia' ? dias / 30 : Math.ceil(dias / 30);
   return { dias, meses, valor: +l.quantidade * +l.valor_mensal * meses };
 }
-const doPedido = p => linhas.filter(l => l.pedido_id === p.id);
+// linhas do pedido; a parte que faltou numa devolução parcial fica logo abaixo da parte devolvida (mesmo item)
+const doPedido = p => { const l = linhas.filter(x => x.pedido_id === p.id), pos = it => l.findIndex(x => x.item === it); return l.map((x, i) => [x, i]).sort((a, b) => pos(a[0].item) - pos(b[0].item) || a[1] - b[1]).map(x => x[0]); };
+// parte que não voltou numa devolução parcial (há outra linha do mesmo item, chegada e preço já devolvida)
+const faltou = (x, l) => !x.devolvido_em && l.some(y => y !== x && y.item === x.item && y.chegou_em === x.chegou_em && +y.valor_mensal === +x.valor_mensal && y.devolvido_em);
 function situacao(p) {
   const l = doPedido(p);
   if (p.pago_em) return ['pago', 'Pago'];
@@ -185,7 +189,7 @@ function cardPedido(p) {
     ${p.obs ? `<div class="m" style="margin-top:4px">📝 ${esc(p.obs)}</div>` : ''}
     <div class="rol"><table class="tbl"><thead><tr><th>Equipamento</th><th class="n">Qtd.</th><th class="n">Mensal</th><th>Chegou</th><th>Devolvido</th><th class="n">Dias</th><th class="n">Valor</th></tr></thead><tbody>
     ${l.map(x => { const c = custo(x, p.cobranca);
-      return `<tr><td>${esc(x.item)}</td><td class="n">${num(x.quantidade)}</td><td class="n">${brl(x.quantidade * x.valor_mensal)}</td>
+      return `<tr><td>${esc(x.item)}${faltou(x, l) ? '<br><small style="color:#b3261e;font-weight:700">⚠ faltaram na devolução: continuam contando</small>' : ''}</td><td class="n">${num(x.quantidade)}</td><td class="n">${brl(x.quantidade * x.valor_mensal)}</td>
         <td>${x.chegou_em ? dataBR(x.chegou_em) + (futuro(x.chegou_em) ? ' <small style="color:#8a4b0f">(prevista)</small>' : '') : editor && !p.pago_em ? `<button type="button" class="ok soEd" data-chegou="${x.id}">✅ Chegou</button>` : '—'}</td>
         <td>${x.devolvido_em ? dataBR(x.devolvido_em) + (futuro(x.devolvido_em) ? ' <small style="color:#8a4b0f">(marcada)</small>' : '') + (editor && !p.pago_em ? ` <button type="button" class="soEd" data-desdev="${x.id}" title="Desfazer a devolução deste equipamento" aria-label="Desfazer devolução" style="padding:1px 7px">↩</button>` : '') : x.chegou_em && !futuro(x.chegou_em) && editor && !p.pago_em ? `<button type="button" class="soEd" data-devolve="${x.id}">↩ Devolver</button>` : '—'}</td>
         <td class="n">${c ? c.dias : '—'}</td><td class="n">${c ? brl(c.valor) + (x.devolvido_em ? (futuro(x.devolvido_em) ? '<br><small style="color:#6b7163">até a devolução</small>' : '') : '<br><small style="color:#6b7163">até hoje</small>') : '—'}</td></tr>`; }).join('')}</tbody></table></div>
@@ -223,6 +227,46 @@ async function salvarPedido(comPdf) {
     toast(`Pedido nº ${p.id} salvo.${comPdf ? '' : ' O PDF fica no botão 📄 PDF do pedido.'}`); if (comPdf) verPedido(p);
   } catch (e) { toast('Não foi possível salvar o pedido: ' + msg(e)); b.disabled = false; }
 }
+// Devolução de UM equipamento: data + quantidade que voltou. Se voltou menos (ex.: faltaram 8 escoras), a linha se divide:
+// a parte devolvida para de contar; o que não voltou continua "na obra", contando aluguel, até ser devolvido.
+function devolverLinha(id, tr) {
+  const x = linhas.find(y => y.id === id); if (!x) return;
+  document.querySelectorAll('.campoPg').forEach(c => c.cancelar?.());
+  const box = document.createElement('tr'); box.className = 'campoPg';
+  box.innerHTML = `<td colspan="${tr.cells.length}"><div class="duasC"><div><label for="dvData">Data da devolução — ${esc(x.item)}</label><input id="dvData" type="date" value="${hojeISO()}"></div>
+    <div><label for="dvQtd">Quantidade devolvida (de ${num(x.quantidade)})</label><input id="dvQtd" type="text" inputmode="decimal" value="${num(x.quantidade)}"></div></div>
+    <p class="dicaC" id="dvDica">Voltou tudo.</p>
+    <div class="campoPgBt"><button type="button" class="sim">↩ Confirmar devolução</button><button type="button" class="nao">Cancelar</button></div></td>`;
+  tr.after(box);
+  const q = () => lerNum(box.querySelector('#dvQtd').value), dica = () => { const v = q(), r = x.quantidade - v;
+    box.querySelector('#dvDica').textContent = !(v > 0) ? 'Coloque quantas voltaram.' : v > x.quantidade ? `Não pode passar de ${num(x.quantidade)}.` : r > 0 ? `Faltam ${num(r)}: ${num(r) === '1' ? 'continua' : 'continuam'} na obra, contando aluguel, até ${r === 1 ? 'ser devolvida' : 'serem devolvidas'}.` : 'Voltou tudo.'; };
+  const fim = () => box.remove();
+  box.cancelar = fim;
+  box.addEventListener('click', e => e.stopPropagation());
+  box.querySelector('#dvQtd').oninput = dica;
+  box.querySelector('.nao').onclick = fim;
+  box.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); box.querySelector('.sim').click(); } else if (e.key === 'Escape') fim(); };
+  box.querySelector('.sim').onclick = async () => {
+    const d = box.querySelector('#dvData').value, v = q();
+    if (!d) return toast('Escolha a data da devolução.');
+    if (d < x.chegou_em) return toast('A devolução não pode ser antes da chegada.');
+    if (!(v > 0) || v > x.quantidade) return toast(`Quantidade inválida: de 1 até ${num(x.quantidade)}.`);
+    const bt = box.querySelector('.sim'); bt.disabled = true;
+    const p = pedidos.find(y => y.id === x.pedido_id), resto = Math.round((x.quantidade - v) * 100) / 100;
+    try {
+      if (resto > 0) {      // o que não voltou vira outra linha (mesma chegada e preço), ainda na obra
+        const [n] = ok(await sb.from('loc_pedido_itens').insert({ pedido_id: x.pedido_id, item: x.item, quantidade: resto, valor_mensal: x.valor_mensal, chegou_em: x.chegou_em }).select());
+        try { const [u] = ok(await sb.from('loc_pedido_itens').update({ quantidade: v, devolvido_em: d }).eq('id', x.id).select()); Object.assign(x, u); linhas.push(n); }
+        catch (e) { await sb.from('loc_pedido_itens').delete().eq('id', n.id); throw e; }
+      } else { const [u] = ok(await sb.from('loc_pedido_itens').update({ devolvido_em: d }).eq('id', x.id).select()); Object.assign(x, u); }
+      registrar(`Locação nº ${p.id} (${p.obra}): devolução em ${dataBR(d)} — ${num(v)} ${x.item}${resto > 0 ? ` (faltam ${num(resto)} na obra)` : ''}`);
+      fim(); render();
+      toast(resto > 0 ? `${num(v)} ${x.item} devolvidas. Faltam ${num(resto)}: continuam contando até serem devolvidas.` : futuro(d) ? `Devolução marcada para ${dataBR(d)}. O valor já está calculado até essa data.` : situacao(p)[0] === 'devolvido' ? 'Tudo devolvido. Veja o PDF da devolução com o valor a pagar.' : 'Devolução registrada.');
+    } catch (e) { bt.disabled = false; toast('Não foi possível salvar: ' + msg(e)); }
+  };
+  box.querySelector('#dvQtd').focus(); box.querySelector('#dvQtd').select();
+  box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
 // marca chegada ou devolução (de uma linha ou de várias) com a data escolhida
 async function marcar(ids, campo, ancora) {
   const ls = linhas.filter(x => ids.includes(x.id)); if (!ls.length) return;
@@ -246,7 +290,7 @@ $('app').addEventListener('click', async e => {
   if (b.id === 'nSalvar' || b.id === 'nSalvarPdf') return salvarPedido(b.id === 'nSalvarPdf');
   if (d.filtro) { st.filtro = d.filtro; return render(); }
   if (d.chegou) return marcar([+d.chegou], 'chegou_em', b.closest('tr'));
-  if (d.devolve) return marcar([+d.devolve], 'devolvido_em', b.closest('tr'));
+  if (d.devolve) return devolverLinha(+d.devolve, b.closest('tr'));
   if (d.tudochegou) return marcar(doPedido(ped(d.tudochegou)).filter(x => !x.chegou_em).map(x => x.id), 'chegou_em', card.querySelector('.acP'));
   if (d.tudodevolve) return marcar(doPedido(ped(d.tudodevolve)).filter(x => x.chegou_em && !futuro(x.chegou_em) && !x.devolvido_em).map(x => x.id), 'devolvido_em', card.querySelector('.acP'));
   if (d.pdfped) return verPedido(ped(d.pdfped));
@@ -260,7 +304,15 @@ $('app').addEventListener('click', async e => {
   if (d.desdev || d.desdevped) {          // devolução marcada por engano: volta a contar como "na obra"
     const ids = d.desdev ? [+d.desdev] : doPedido(ped(d.desdevped)).filter(x => x.devolvido_em).map(x => x.id), p = ped(linhas.find(x => x.id === ids[0]).pedido_id);
     if (!await confirmar(`Desfazer a devolução de ${ids.length === 1 ? linhas.find(x => x.id === ids[0]).item : ids.length + ' equipamentos'} (pedido nº ${p.id})?\n\nVolta a contar como "na obra" e o valor segue até hoje.`, { botao: 'Desfazer devolução' })) return;
-    try { ok(await sb.from('loc_pedido_itens').update({ devolvido_em: null }).in('id', ids)); linhas.filter(x => ids.includes(x.id)).forEach(x => x.devolvido_em = null);
+    try {
+      // devolução parcial desfeita: junta de volta com a parte que ficou na obra (mesmo item, chegada e preço)
+      for (const x of linhas.filter(y => ids.includes(y.id))) {
+        const irmao = linhas.find(y => y !== x && y.pedido_id === x.pedido_id && y.item === x.item && y.chegou_em === x.chegou_em && +y.valor_mensal === +x.valor_mensal && !y.devolvido_em);
+        if (irmao) { const nq = +irmao.quantidade + +x.quantidade;
+          ok(await sb.from('loc_pedido_itens').update({ quantidade: nq }).eq('id', irmao.id)); ok(await sb.from('loc_pedido_itens').delete().eq('id', x.id));
+          irmao.quantidade = nq; linhas = linhas.filter(y => y !== x); }
+        else { ok(await sb.from('loc_pedido_itens').update({ devolvido_em: null }).eq('id', x.id)); x.devolvido_em = null; }
+      }
       registrar(`Locação nº ${p.id} (${p.obra}): devolução desfeita (${ids.length} ${ids.length === 1 ? 'item' : 'itens'})`); render(); toast('Devolução desfeita.'); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
     return;
   }
