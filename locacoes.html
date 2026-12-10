@@ -82,6 +82,8 @@ body.view .soEd{display:none!important}
 .folhaL .rod{display:flex;justify-content:space-between;font-size:10px;color:#777;margin-top:22px}
 @media (max-width:600px){.itP{grid-template-columns:1fr auto}.itP .tot{grid-column:1/-1;text-align:left}}
 .campoPg .duasC{display:grid;grid-template-columns:1fr 1fr;gap:10px}.campoPg .dicaC{font-size:12.5px;color:#6b7163;margin:6px 0 0}
+.hist{display:flex;flex-direction:column}.hist div{display:grid;grid-template-columns:130px 160px 1fr;gap:10px;padding:8px 4px;border-bottom:1px solid var(--borda);font-size:14px}
+.hist div.pg{background:#eef6e8}.hist small{color:#6b7163}@media (max-width:700px){.hist div{grid-template-columns:1fr}.hist div small{display:inline}}
 </style>
 <link rel="stylesheet" href="tema.css?v=20261207d">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
@@ -97,7 +99,7 @@ body.view .soEd{display:none!important}
   <button id="btnSair" type="button">Sair</button>
 </header>
 <main>
-  <div class="abasL" id="abas"><button type="button" data-aba="acomp">📋 Acompanhamento</button><button type="button" data-aba="novo" class="soEd">🧾 Novo pedido</button><button type="button" data-aba="precos">⚙️ Tabela de preços</button></div>
+  <div class="abasL" id="abas"><button type="button" data-aba="acomp">📋 Acompanhamento</button><button type="button" data-aba="novo" class="soEd">🧾 Novo pedido</button><button type="button" data-aba="precos">⚙️ Tabela de preços</button><button type="button" data-aba="hist">🕘 Histórico</button></div>
   <div id="app"></div>
 </main>
 </div>
@@ -115,10 +117,10 @@ body.view .soEd{display:none!important}
 // → devolução (para de contar) → PDF com entrega, devolução e o que falta pagar → marcar como pago.
 // Cobrança: 'mes' = cada 30 dias iniciados conta 1 mês inteiro; 'dia' = proporcional (valor ÷ 30 × dias).
 // ============================================================
-let perfil, editor = false, obras = [], itens = [], pedidos = [], linhas = [], pags = [];
+let perfil, editor = false, obras = [], itens = [], pedidos = [], linhas = [], pags = [], hist = null;
 const mem = memoria('tmc_loc_');
 const st = { aba: mem.ler('aba', 'acomp'), obra: mem.ler('obra'), filtro: 'abertos', fObra: '', qtd: {}, cobranca: 'mes' };
-const registrar = texto => sb.from('historico').insert({ modulo: 'locacoes', usuario: perfil.nome, texto }).then(() => {}, () => {});
+const registrar = texto => { hist?.unshift({ usuario: perfil.nome, texto, criado_em: new Date().toISOString() }); return sb.from('historico').insert({ modulo: 'locacoes', usuario: perfil.nome, texto }).then(() => {}, () => {}); };
 const COBR = { mes: 'mês cheio (cada 30 dias iniciados = 1 mês)', dia: 'proporcional aos dias (valor ÷ 30 × dias)' };
 const dataBR = d => d ? fmtData(String(d).slice(0, 10)) : '';
 const diasEntre = (a, b) => Math.max(1, Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 864e5));
@@ -164,7 +166,8 @@ async function carregar() {
 function render() {
   if (!editor && st.aba === 'novo') st.aba = 'acomp';
   document.querySelectorAll('#abas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.aba === st.aba));
-  $('app').innerHTML = st.aba === 'novo' ? rNovo() : st.aba === 'precos' ? rPrecos() : rAcomp();
+  $('app').innerHTML = st.aba === 'novo' ? rNovo() : st.aba === 'precos' ? rPrecos() : st.aba === 'hist' ? rHist() : rAcomp();
+  if (st.aba === 'hist' && !hist) carregarHist();
 }
 function rNovo() {
   const ativas = obras.filter(o => !o.finalizada_em);
@@ -210,7 +213,7 @@ function cardPedido(p) {
       ${p.pago_em ? `<span>💰 Pago em ${dataBR(p.pago_em)}${p.pago_por ? ' por ' + esc(p.pago_por) : ''}</span>` : ''}</div>
     ${f ? `<div class="mesF"><span>💰 <b>Mês ${f.k} fechou em ${dataBR(f.ate)}</b> • período ${dataBR(f.de)} a ${dataBR(f.ate)}<br>A pagar: <b class="v">${brl(f.valor)}</b></span>
       <span class="acM"><button type="button" class="pri" data-pdfmes="${p.id}">📄 PDF da cobrança do mês</button>${editor ? `<button type="button" class="soEd" data-pagomes="${p.id}">💰 Marcar mês como pago</button>` : ''}</span></div>` : ''}
-    ${pagosDe(p).length ? `<div class="pagosL">Meses pagos: ${pagosDe(p).map((x, i) => `${dataBR(x.ate)} (${brl(x.valor)})`).join(' • ')}${perfil?.admin && !p.pago_em ? ` <button type="button" class="soEd" data-despagomes="${p.id}" style="padding:1px 7px" title="Desfazer o último mês pago">↩</button>` : ''}</div>` : ''}
+    ${pagosDe(p).length ? `<div class="pagosL">Meses pagos: ${pagosDe(p).map(x => `${dataBR(x.ate)} (${brl(x.valor)}${x.pago_por ? ', por ' + esc(x.pago_por) : ''})`).join(' • ')}${perfil?.admin && !p.pago_em ? ` <button type="button" class="soEd" data-despagomes="${p.id}" style="padding:1px 7px" title="Desfazer o último mês pago">↩</button>` : ''}</div>` : ''}
     <div class="acP"><button type="button" data-pdfped="${p.id}">📄 PDF do pedido</button>
       ${editor && !p.pago_em ? `${l.some(x => !x.chegou_em) ? `<button type="button" class="pri soEd" data-tudochegou="${p.id}">✅ Tudo chegou</button>` : ''}
         ${l.some(x => x.chegou_em && !futuro(x.chegou_em) && !x.devolvido_em) ? `<button type="button" class="soEd" data-tudodevolve="${p.id}">↩ Devolver tudo</button>` : ''}` : ''}
@@ -219,6 +222,22 @@ function cardPedido(p) {
       ${editor && !p.pago_em && l.some(x => x.devolvido_em) ? `<button type="button" class="soEd" data-desdevped="${p.id}">↩ Desfazer devolução</button>` : ''}
       ${perfil?.admin && p.pago_em ? `<button type="button" class="soEd" data-despago="${p.id}">↩ Desfazer pagamento</button>` : ''}
       ${editor && (k === 'solicitado' || perfil?.admin) ? `<button type="button" class="perigo soEd" data-exclui="${p.id}">🗑 Excluir pedido</button>` : ''}</div></section>`;
+}
+// ===== HISTÓRICO: tudo o que foi feito em Locações, com quem fez e quando (pagamentos em destaque) =====
+async function carregarHist() {
+  try { hist = ok(await sb.from('historico').select('usuario,texto,criado_em').eq('modulo', 'locacoes').order('criado_em', { ascending: false }).limit(500)); }
+  catch (e) { hist = []; toast('Não foi possível ler o histórico: ' + msg(e)); }
+  if (st.aba === 'hist') render();
+}
+const ehPag = t => /\bpag[oa]\b|pagamento/i.test(t);
+function rHist() {
+  if (!hist) return '<section class="cx"><h2>🕘 Histórico de locações</h2><p class="nota">Carregando…</p></section>';
+  const b = (st.hBusca || '').toLowerCase(), l = hist.filter(h => (!st.hPag || ehPag(h.texto)) && (!b || (h.texto + ' ' + (h.usuario || '')).toLowerCase().includes(b)));
+  return `<section class="cx"><h2>🕘 Histórico de locações</h2>
+    <div class="lin" style="margin-bottom:8px"><div style="flex:1 1 260px"><input type="text" id="hBusca" placeholder="Buscar: nº do pedido, obra, pessoa…" value="${esc(st.hBusca || '')}" aria-label="Buscar no histórico"></div>
+      <div class="chipsL" style="margin:0;align-self:center"><button type="button" data-hpag="0" aria-pressed="${!st.hPag}">Tudo</button><button type="button" data-hpag="1" aria-pressed="${!!st.hPag}">💰 Só pagamentos</button></div></div>
+    <div class="hist">${l.map(h => `<div class="${ehPag(h.texto) ? 'pg' : ''}"><small>${fmtDH(h.criado_em)}</small><b>${esc(h.usuario || '—')}</b><span>${ehPag(h.texto) ? '💰 ' : ''}${esc(h.texto)}</span></div>`).join('') || '<p class="nota">Nada encontrado.</p>'}</div>
+    <p class="nota">Mostra as últimas ${hist.length} ações. Cada pagamento fica registrado com o nome de quem marcou.</p></section>`;
 }
 function rPrecos() {
   return `<section class="cx"><h2>⚙️ Tabela de preços (valor mensal por unidade)</h2>
@@ -305,6 +324,7 @@ $('app').addEventListener('click', async e => {
   if (d.menos || d.mais) { const n = d.menos || d.mais; st.qtd[n] = Math.max(0, (st.qtd[n] || 0) + (d.mais ? 1 : -1)); return redesenha(); }
   if (b.id === 'nSalvar' || b.id === 'nSalvarPdf') return salvarPedido(b.id === 'nSalvarPdf');
   if (d.filtro) { st.filtro = d.filtro; return render(); }
+  if (d.hpag) { st.hPag = d.hpag === '1'; return render(); }
   if (d.chegou) return marcar([+d.chegou], 'chegou_em', b.closest('tr'));
   if (d.devolve) return devolverLinha(+d.devolve, b.closest('tr'));
   if (d.tudochegou) return marcar(doPedido(ped(d.tudochegou)).filter(x => !x.chegou_em).map(x => x.id), 'chegou_em', card.querySelector('.acP'));
@@ -383,6 +403,9 @@ $('app').addEventListener('change', async e => {
     try { ok(await sb.from('loc_itens').update({ valor_mensal: v }).eq('id', i.id)); registrar(`Locação: ${i.nome} passou de ${brl(i.valor_mensal)} para ${brl(v)} por mês`); i.valor_mensal = v; toast(`${i.nome}: ${brl(v)} por mês`); }
     catch (err) { toast('Não foi possível salvar: ' + msg(err)); render(); }
   }
+});
+$('app').addEventListener('input', e => {        // busca do histórico (redesenha e mantém o cursor no campo)
+  if (e.target.id !== 'hBusca') return; st.hBusca = e.target.value; const pos = e.target.selectionStart; render(); const i = $('hBusca'); i.focus(); i.setSelectionRange(pos, pos);
 });
 $('abas').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.aba = b.dataset.aba; mem.gravar('aba', st.aba); render(); };
 
