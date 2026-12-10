@@ -135,6 +135,23 @@ function docsSituacao(linhas) {
     proxima: liberados.find(d => d !== atual) || abertos.find(d => d !== atual && !andamento.includes(d)) || null };
 }
 
+// ----- Locações: fechamento mensal (a cada 30 dias da primeira chegada o mês fecha e vai para pagamento) -----
+const isoMais = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+const locDias = (a, b) => Math.max(1, Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 864e5));
+// custo das linhas do pedido contado até a data d (a devolução antes de d para a contagem)
+const locCustoAte = (cobranca, linhas, d) => linhas.reduce((a, l) => { if (!l.chegou_em || l.chegou_em > d) return a;
+  const dias = locDias(l.chegou_em, l.devolvido_em && l.devolvido_em < d ? l.devolvido_em : d); return a + +l.quantidade * +l.valor_mensal * (cobranca === 'dia' ? dias / 30 : Math.ceil(dias / 30)); }, 0);
+// mês fechado e ainda não pago: { k (nº do mês), de, ate, valor, pago } | null. Pedido todo devolvido fica para o pagamento final.
+function locFechamento(p, linhas, pags, hoje = hojeISO()) {
+  const ch = linhas.filter(l => l.chegou_em && l.chegou_em <= hoje).map(l => l.chegou_em).sort();
+  if (p.pago_em || !ch.length || linhas.every(l => l.devolvido_em && l.devolvido_em <= hoje)) return null;
+  const k = Math.floor(locDias(ch[0], hoje) / 30); if (k < 1) return null;
+  const ate = isoMais(ch[0], 30 * k), meus = pags.filter(x => x.pedido_id === p.id), ult = meus.reduce((m, x) => x.ate > m ? x.ate : m, ''), pago = meus.reduce((a, x) => a + +x.valor, 0);
+  if (ult >= ate) return null;
+  const valor = Math.round((locCustoAte(p.cobranca, linhas, ate) - pago) * 100) / 100;
+  return valor > 0.009 ? { k, de: ult || ch[0], ate, valor, pago } : null;
+}
+
 // ----- Supabase -----
 const ok = r => { if (r.error) throw r.error; return r.data; };
 // Erros do navegador/banco (em inglês) viram frases simples

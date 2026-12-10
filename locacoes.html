@@ -42,6 +42,10 @@ textarea{min-height:60px}
 .pcab h3{margin:0;font-size:16px}
 .pcab .m{color:#6b7163;font-size:13px}
 .st{font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;text-transform:uppercase}
+.st.mes{background:#fde2c4;color:#8a3b00}.ped.mes{border-left-color:#e06c00}
+.mesF{margin:10px 0 0;background:#fff4e5;border:1px solid #f2b56b;border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.mesF b.v{font-size:17px}.mesF .acM{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}.pagosL{font-size:13px;color:#4f5a46;margin-top:6px}
+.avMes{background:#fff4e5;border:1px solid #f2b56b;border-radius:12px;padding:10px 14px;margin:0 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .st.solicitado{background:#fbe7cf;color:#8a4b0f}.st.uso{background:#dbe8fb;color:#174a8c}.st.devolvido{background:#fbdcdc;color:#8a1f1f}.st.pago{background:#dcefdc;color:#24622f}
 .rol{overflow-x:auto;margin-top:10px}
 .tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
@@ -53,8 +57,8 @@ textarea{min-height:60px}
 .resP{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:14px}
 .resP b{font-variant-numeric:tabular-nums}
 .acP{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.acP button{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:7px 12px;font-size:13.5px;cursor:pointer}
-.acP button.pri{background:var(--oliva);border-color:var(--oliva);color:#fff;font-weight:600}
+.acP button,.mesF button,.avMes button{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:7px 12px;font-size:13.5px;cursor:pointer}
+.acP button.pri,.mesF button.pri,.avMes button.pri{background:var(--oliva);border-color:var(--oliva);color:#fff;font-weight:600}
 .acP button.perigo{color:#b3261e;border-color:#e3b3ae}
 .vaz{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:24px;text-align:center;color:#6b7163}
 .precosL{display:grid;grid-template-columns:1fr 140px;gap:8px 12px;align-items:center}
@@ -107,10 +111,11 @@ body.view .soEd{display:none!important}
 <script>
 // ============================================================
 // LOCAÇÕES: pedir equipamentos alugados (PDF do pedido) → marcar a chegada (começa a contar)
-// → devolução (para de contar) → PDF com entrega, devolução e valor a pagar → marcar como pago.
+// → a cada 30 dias da chegada o MÊS FECHA: aviso + PDF da cobrança do mês + marcar o mês como pago (loc_pagamentos)
+// → devolução (para de contar) → PDF com entrega, devolução e o que falta pagar → marcar como pago.
 // Cobrança: 'mes' = cada 30 dias iniciados conta 1 mês inteiro; 'dia' = proporcional (valor ÷ 30 × dias).
 // ============================================================
-let perfil, editor = false, obras = [], itens = [], pedidos = [], linhas = [];
+let perfil, editor = false, obras = [], itens = [], pedidos = [], linhas = [], pags = [];
 const mem = memoria('tmc_loc_');
 const st = { aba: mem.ler('aba', 'acomp'), obra: mem.ler('obra'), filtro: 'abertos', fObra: '', qtd: {}, cobranca: 'mes' };
 const registrar = texto => sb.from('historico').insert({ modulo: 'locacoes', usuario: perfil.nome, texto }).then(() => {}, () => {});
@@ -130,10 +135,14 @@ function custo(l, cobranca) {
 const doPedido = p => { const l = linhas.filter(x => x.pedido_id === p.id), pos = it => l.findIndex(x => x.item === it); return l.map((x, i) => [x, i]).sort((a, b) => pos(a[0].item) - pos(b[0].item) || a[1] - b[1]).map(x => x[0]); };
 // parte que não voltou numa devolução parcial (há outra linha do mesmo item, chegada e preço já devolvida)
 const faltou = (x, l) => !x.devolvido_em && l.some(y => y !== x && y.item === x.item && y.chegou_em === x.chegou_em && +y.valor_mensal === +x.valor_mensal && y.devolvido_em);
+const fech = p => locFechamento(p, doPedido(p), pags);                 // mês fechado ainda não pago (ou null)
+const pagosDe = p => pags.filter(x => x.pedido_id === p.id);
+const jaPago = p => pagosDe(p).reduce((a, x) => a + +x.valor, 0);
 function situacao(p) {
   const l = doPedido(p);
   if (p.pago_em) return ['pago', 'Pago'];
   if (l.length && l.every(x => x.devolvido_em)) return l.some(x => futuro(x.devolvido_em)) ? ['uso', 'Devolução marcada'] : ['devolvido', 'Devolvido — a pagar'];
+  if (fech(p)) return ['mes', 'Mês fechado — a pagar'];
   if (l.some(x => x.chegou_em && !futuro(x.chegou_em))) return ['uso', 'Na obra'];
   if (l.some(x => x.chegou_em)) return ['solicitado', 'Chegada prevista'];
   return ['solicitado', 'Solicitado'];
@@ -143,11 +152,12 @@ const totalCusto = (p, l = doPedido(p)) => l.reduce((a, x) => a + (custo(x, p.co
 const fmtMeses = m => Number.isInteger(m) ? `${m} ${m === 1 ? 'mês' : 'meses'}` : `${m.toFixed(2).replace('.', ',')} meses`;
 
 async function carregar() {
-  [obras, itens, pedidos, linhas] = await Promise.all([
+  [obras, itens, pedidos, linhas, pags] = await Promise.all([
     todos(() => sb.from('crono_obras').select('*').order('nome')),
     todos(() => sb.from('loc_itens').select('*').order('ordem')),
     todos(() => sb.from('loc_pedidos').select('*').order('id', { ascending: false })),
-    todos(() => sb.from('loc_pedido_itens').select('*').order('id'))]);
+    todos(() => sb.from('loc_pedido_itens').select('*').order('id')),
+    todos(() => sb.from('loc_pagamentos').select('*').order('ate')).catch(() => [])]);
 }
 
 // ===== TELAS =====
@@ -177,13 +187,15 @@ function rAcomp() {
   const l = pedidos.filter(p => (!st.fObra || p.obra === st.fObra) && (st.filtro === 'todos' || (st.filtro === 'abertos' ? situacao(p)[0] !== 'pago' : situacao(p)[0] === st.filtro)));
   const cont = k => pedidos.filter(p => (!st.fObra || p.obra === st.fObra) && (k === 'todos' || (k === 'abertos' ? situacao(p)[0] !== 'pago' : situacao(p)[0] === k))).length;
   const naObra = linhas.filter(x => naObraHoje(x) && (!st.fObra || pedidos.find(p => p.id === x.pedido_id)?.obra === st.fObra));
-  return `<div class="lin" style="margin-bottom:10px"><div style="flex:0 1 320px"><select id="fObra" aria-label="Obra"><option value="">Todas as obras</option>${obrasP.map(o => `<option ${o === st.fObra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+  const fm = pedidos.filter(p => situacao(p)[0] === 'mes' && (!st.fObra || p.obra === st.fObra)), fmV = fm.reduce((a, p) => a + fech(p).valor, 0);
+  return `${fm.length && st.filtro !== 'mes' ? `<div class="avMes"><span>💰 <b>${fm.length} ${fm.length === 1 ? 'pedido fechou' : 'pedidos fecharam'} o mês</b> (${brl(fmV)}): gere o PDF da cobrança e mande para pagamento.</span><button type="button" class="pri" data-filtro="mes">Ver ›</button></div>` : ''}
+  <div class="lin" style="margin-bottom:10px"><div style="flex:0 1 320px"><select id="fObra" aria-label="Obra"><option value="">Todas as obras</option>${obrasP.map(o => `<option ${o === st.fObra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
     <div style="flex:1 1 300px;align-self:center;font-size:14px">🏗 Na obra agora: <b>${brl(mensal(naObra))}</b> por mês em equipamentos</div></div>
-    <div class="chipsL">${[['abertos', 'Em aberto'], ['solicitado', 'Solicitados'], ['uso', 'Na obra'], ['devolvido', 'Devolvidos a pagar'], ['pago', 'Pagos'], ['todos', 'Todos']].map(([k, t]) => `<button type="button" data-filtro="${k}" aria-pressed="${st.filtro === k}">${t} (${cont(k)})</button>`).join('')}</div>
+    <div class="chipsL">${[['abertos', 'Em aberto'], ['mes', '💰 Mês fechado a pagar'], ['solicitado', 'Solicitados'], ['uso', 'Na obra'], ['devolvido', 'Devolvidos a pagar'], ['pago', 'Pagos'], ['todos', 'Todos']].map(([k, t]) => `<button type="button" data-filtro="${k}" aria-pressed="${st.filtro === k}">${t} (${cont(k)})</button>`).join('')}</div>
     ${l.map(cardPedido).join('') || `<div class="vaz">Nenhum pedido aqui.${editor ? ' Faça um em <b>🧾 Novo pedido</b>.' : ''}</div>`}`;
 }
 function cardPedido(p) {
-  const l = doPedido(p), [k, t] = situacao(p), tot = totalCusto(p), algumDev = l.some(x => x.devolvido_em);
+  const l = doPedido(p), [k, t] = situacao(p), tot = totalCusto(p), algumDev = l.some(x => x.devolvido_em), f = k === 'mes' ? fech(p) : null;
   return `<section class="ped ${k}" data-ped="${p.id}"><div class="pcab"><h3>Pedido nº ${p.id}</h3><span class="st ${k}">${t}</span>
       <span class="m">${esc(p.obra)} • ${esc(p.fornecedor)} • pedido em ${dataBR(p.criado_em)}${p.criado_por ? ' por ' + esc(p.criado_por) : ''}</span></div>
     ${p.obs ? `<div class="m" style="margin-top:4px">📝 ${esc(p.obs)}</div>` : ''}
@@ -194,7 +206,11 @@ function cardPedido(p) {
         <td>${x.devolvido_em ? dataBR(x.devolvido_em) + (futuro(x.devolvido_em) ? ' <small style="color:#8a4b0f">(marcada)</small>' : '') + (editor && !p.pago_em ? ` <button type="button" class="soEd" data-desdev="${x.id}" title="Desfazer a devolução deste equipamento" aria-label="Desfazer devolução" style="padding:1px 7px">↩</button>` : '') : x.chegou_em && !futuro(x.chegou_em) && editor && !p.pago_em ? `<button type="button" class="soEd" data-devolve="${x.id}">↩ Devolver</button>` : '—'}</td>
         <td class="n">${c ? c.dias : '—'}</td><td class="n">${c ? brl(c.valor) + (x.devolvido_em ? (futuro(x.devolvido_em) ? '<br><small style="color:#6b7163">até a devolução</small>' : '') : '<br><small style="color:#6b7163">até hoje</small>') : '—'}</td></tr>`; }).join('')}</tbody></table></div>
     <div class="resP"><span>Valor mensal do pedido: <b>${brl(mensal(l))}</b></span>${l.some(x => x.chegou_em) ? `<span>${k === 'uso' && l.some(x => !x.devolvido_em) ? 'Até hoje' : 'Total'}: <b>${brl(tot)}</b></span>` : ''}<span style="color:#6b7163">Cobrança: ${COBR[p.cobranca]}</span>
+      ${jaPago(p) && !p.pago_em ? `<span>Já pago (meses fechados): <b>${brl(jaPago(p))}</b></span>${k === 'devolvido' ? `<span>Falta pagar: <b>${brl(Math.max(0, tot - jaPago(p)))}</b></span>` : ''}` : ''}
       ${p.pago_em ? `<span>💰 Pago em ${dataBR(p.pago_em)}${p.pago_por ? ' por ' + esc(p.pago_por) : ''}</span>` : ''}</div>
+    ${f ? `<div class="mesF"><span>💰 <b>Mês ${f.k} fechou em ${dataBR(f.ate)}</b> • período ${dataBR(f.de)} a ${dataBR(f.ate)}<br>A pagar: <b class="v">${brl(f.valor)}</b></span>
+      <span class="acM"><button type="button" class="pri" data-pdfmes="${p.id}">📄 PDF da cobrança do mês</button>${editor ? `<button type="button" class="soEd" data-pagomes="${p.id}">💰 Marcar mês como pago</button>` : ''}</span></div>` : ''}
+    ${pagosDe(p).length ? `<div class="pagosL">Meses pagos: ${pagosDe(p).map((x, i) => `${dataBR(x.ate)} (${brl(x.valor)})`).join(' • ')}${perfil?.admin && !p.pago_em ? ` <button type="button" class="soEd" data-despagomes="${p.id}" style="padding:1px 7px" title="Desfazer o último mês pago">↩</button>` : ''}</div>` : ''}
     <div class="acP"><button type="button" data-pdfped="${p.id}">📄 PDF do pedido</button>
       ${editor && !p.pago_em ? `${l.some(x => !x.chegou_em) ? `<button type="button" class="pri soEd" data-tudochegou="${p.id}">✅ Tudo chegou</button>` : ''}
         ${l.some(x => x.chegou_em && !futuro(x.chegou_em) && !x.devolvido_em) ? `<button type="button" class="soEd" data-tudodevolve="${p.id}">↩ Devolver tudo</button>` : ''}` : ''}
@@ -295,8 +311,24 @@ $('app').addEventListener('click', async e => {
   if (d.tudodevolve) return marcar(doPedido(ped(d.tudodevolve)).filter(x => x.chegou_em && !futuro(x.chegou_em) && !x.devolvido_em).map(x => x.id), 'devolvido_em', card.querySelector('.acP'));
   if (d.pdfped) return verPedido(ped(d.pdfped));
   if (d.pdfdev) return verDevolucao(ped(d.pdfdev));
+  if (d.pdfmes) return verCobranca(ped(d.pdfmes));
+  if (d.pagomes) {
+    const p = ped(d.pagomes), f = fech(p); if (!f) return;
+    if (!await confirmar(`Confirmar o pagamento de ${brl(f.valor)} do mês ${f.k} do pedido nº ${p.id} (${p.obra}) a ${p.fornecedor}?\n\nPeríodo de ${dataBR(f.de)} a ${dataBR(f.ate)}. O próximo mês fecha em ${dataBR(isoMais(f.ate, 30))}.`)) return;
+    try { const r = ok(await sb.from('loc_pagamentos').insert({ pedido_id: p.id, ate: f.ate, valor: f.valor, pago_por: perfil.nome }).select().single()); pags.push(r);
+      registrar(`Locação nº ${p.id} (${p.obra}): mês ${f.k} pago (até ${dataBR(f.ate)}) — ${brl(f.valor)}`); render(); toast(`Mês ${f.k} pago: ${brl(f.valor)}.`); }
+    catch (err) { toast('Não foi possível salvar: ' + msg(err) + (/loc_pagamentos/.test(msg(err)) ? ' (rode o banco_de_dados.sql novo)' : '')); }
+    return;
+  }
+  if (d.despagomes) {
+    const p = ped(d.despagomes), u = pagosDe(p).sort((a, b) => a.ate < b.ate ? 1 : -1)[0]; if (!u) return;
+    if (!await confirmar(`Desfazer o pagamento do mês até ${dataBR(u.ate)} (${brl(u.valor)}) do pedido nº ${p.id}?`, { botao: 'Desfazer pagamento' })) return;
+    try { ok(await sb.from('loc_pagamentos').delete().eq('id', u.id)); pags = pags.filter(x => x !== u);
+      registrar(`Locação nº ${p.id} (${p.obra}): pagamento do mês até ${dataBR(u.ate)} desfeito`); render(); toast('Pagamento do mês desfeito.'); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
+    return;
+  }
   if (d.pago) {
-    const p = ped(d.pago); if (!await confirmar(`Confirmar o pagamento de ${brl(totalCusto(p))} do pedido nº ${p.id} (${p.obra}) a ${p.fornecedor}?`)) return;
+    const p = ped(d.pago), falta = Math.max(0, totalCusto(p) - jaPago(p)); if (!await confirmar(`Confirmar o pagamento de ${brl(falta)} do pedido nº ${p.id} (${p.obra}) a ${p.fornecedor}?${jaPago(p) ? `\n\nOs meses já pagos (${brl(jaPago(p))}) não entram de novo. Total do pedido: ${brl(totalCusto(p))}.` : ''}`)) return;
     try { const [r] = ok(await sb.from('loc_pedidos').update({ pago_em: new Date().toISOString(), pago_por: perfil.nome }).eq('id', p.id).select()); Object.assign(p, r);
       registrar(`Locação nº ${p.id} (${p.obra}) paga: ${brl(totalCusto(p))}`); render(); toast('Pagamento registrado.'); } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
     return;
@@ -384,10 +416,44 @@ function verDevolucao(p) {
   previa(`Devolução — pedido nº ${p.id}`, folhaCab('DEVOLUÇÃO DE EQUIPAMENTOS — VALOR A PAGAR', p)
     + `<table><thead><tr><th>Equipamento</th><th class="n">Qtd.</th><th>Entrega</th><th>Devolução</th><th class="n">Dias</th><th class="n">Meses cobrados</th><th class="n">Mensal (un.)</th><th class="n">Valor</th></tr></thead><tbody>${l.map(x => { const c = custo(x, p.cobranca);
         return `<tr><td>${esc(x.item)}</td><td class="n">${num(x.quantidade)}</td><td>${dataBR(x.chegou_em)}</td><td>${dataBR(x.devolvido_em)}</td><td class="n">${c.dias}</td><td class="n">${fmtMeses(c.meses)}</td><td class="n">${brl(x.valor_mensal)}</td><td class="n">${brl(c.valor)}</td></tr>`; }).join('')}</tbody>
-      <tfoot><tr><td colspan="7" class="n">TOTAL A PAGAR</td><td class="n">${brl(totalCusto(p, l))}</td></tr></tfoot></table>
+      <tfoot>${jaPago(p) && !falta.length ? `<tr><td colspan="7" class="n">TOTAL DO PEDIDO</td><td class="n">${brl(totalCusto(p, l))}</td></tr><tr><td colspan="7" class="n">(−) JÁ PAGO NOS MESES FECHADOS</td><td class="n">${brl(jaPago(p))}</td></tr><tr><td colspan="7" class="n">FALTA PAGAR</td><td class="n">${brl(Math.max(0, totalCusto(p, l) - jaPago(p)))}</td></tr>`
+        : `<tr><td colspan="7" class="n">TOTAL A PAGAR</td><td class="n">${brl(totalCusto(p, l))}</td></tr>`}</tfoot></table>
       <p class="nota2">Forma de cobrança: ${COBR[p.cobranca]}. Dias contados da entrega na obra até a devolução.</p>
       ${falta.length ? `<p class="nota2 falta">Ainda na obra (não entram neste valor): ${falta.map(x => num(x.quantidade) + ' ' + esc(x.item)).join(', ')}.</p>` : ''}`
     + folhaPe(p, 'Devolvido por — TMC Engenharia', 'Conferido por — ' + esc(p.fornecedor)), () => pdfDevolucao(p));
+}
+
+// Cobrança do mês fechado: cada equipamento contado até a data do fechamento, menos o que já foi pago
+function linhasMes(p, f) {
+  return doPedido(p).filter(x => x.chegou_em && x.chegou_em <= f.ate).map(x => { const fim = x.devolvido_em && x.devolvido_em < f.ate ? x.devolvido_em : f.ate, c = locDias(x.chegou_em, fim), m = p.cobranca === 'dia' ? c / 30 : Math.ceil(c / 30);
+    return { x, fim, dias: c, meses: m, valor: +x.quantidade * +x.valor_mensal * m }; });
+}
+function verCobranca(p) {
+  const f = fech(p); if (!f) return toast('Nenhum mês fechado a pagar neste pedido.');
+  const ls = linhasMes(p, f), tot = ls.reduce((a, r) => a + r.valor, 0);
+  previa(`Cobrança do mês ${f.k} — pedido nº ${p.id}`, folhaCab(`COBRANÇA MENSAL DE LOCAÇÃO — MÊS ${f.k}`, p)
+    + `<p class="nota2"><b>Fechamento em ${dataBR(f.ate)}</b> • período cobrado: ${dataBR(f.de)} a ${dataBR(f.ate)}</p>
+      <table><thead><tr><th>Equipamento</th><th class="n">Qtd.</th><th>Entrega</th><th>Contado até</th><th class="n">Dias</th><th class="n">Meses</th><th class="n">Mensal (un.)</th><th class="n">Valor</th></tr></thead><tbody>${ls.map(r => `<tr><td>${esc(r.x.item)}</td><td class="n">${num(r.x.quantidade)}</td><td>${dataBR(r.x.chegou_em)}</td><td>${dataBR(r.fim)}${r.fim !== f.ate ? ' (devolvido)' : ''}</td><td class="n">${r.dias}</td><td class="n">${fmtMeses(r.meses)}</td><td class="n">${brl(r.x.valor_mensal)}</td><td class="n">${brl(r.valor)}</td></tr>`).join('')}</tbody>
+      <tfoot>${f.pago ? `<tr><td colspan="7" class="n">TOTAL ATÉ ${dataBR(f.ate)}</td><td class="n">${brl(tot)}</td></tr><tr><td colspan="7" class="n">(−) JÁ PAGO NOS MESES ANTERIORES</td><td class="n">${brl(f.pago)}</td></tr>` : ''}<tr><td colspan="7" class="n">VALOR A PAGAR — MÊS ${f.k}</td><td class="n">${brl(f.valor)}</td></tr></tfoot></table>
+      <p class="nota2">Forma de cobrança: ${COBR[p.cobranca]}. Dias contados da entrega na obra até o fechamento (ou até a devolução). Próximo fechamento: ${dataBR(isoMais(f.ate, 30))}.</p>`
+    + folhaPe(p, 'Autorizado por — TMC Engenharia', 'Recebido por — ' + esc(p.fornecedor)), () => pdfCobranca(p, f));
+}
+async function pdfCobranca(p, f) {
+  const ls = linhasMes(p, f), tot = ls.reduce((a, r) => a + r.valor, 0), jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  let y = await cabecalhoPdf(doc, `COBRANÇA MENSAL DE LOCAÇÃO — MÊS ${f.k}`, p);
+  doc.setFontSize(10); doc.setFont('helvetica', 'bold'); doc.text(`Fechamento em ${dataBR(f.ate)} • período cobrado: ${dataBR(f.de)} a ${dataBR(f.ate)}`, 14, y); doc.setFont('helvetica', 'normal'); y += 4;
+  const T = t => ({ content: t, colSpan: 7, styles: { halign: 'right' } });
+  doc.autoTable({ startY: y, margin: { left: 14, right: 14 }, headStyles: { fillColor: [122, 139, 111] }, styles: { fontSize: 9, cellPadding: 1.8 },
+    head: [['Equipamento', DIR('Qtd.'), 'Entrega', 'Contado até', DIR('Dias'), DIR('Meses'), DIR('Mensal (un.)'), DIR('Valor')]],
+    body: ls.map(r => [r.x.item, num(r.x.quantidade), dataBR(r.x.chegou_em), dataBR(r.fim) + (r.fim !== f.ate ? ' (devolvido)' : ''), r.dias, fmtMeses(r.meses), brl(r.x.valor_mensal), brl(r.valor)]),
+    foot: [...(f.pago ? [[T(`TOTAL ATÉ ${dataBR(f.ate)}`), brl(tot)], [T('(−) JÁ PAGO NOS MESES ANTERIORES'), brl(f.pago)]] : []), [T(`VALOR A PAGAR — MÊS ${f.k}`), brl(f.valor)]],
+    footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold', fontSize: 10.5 },
+    columnStyles: { 1: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } } });
+  let y2 = doc.lastAutoTable.finalY + 8; doc.setFontSize(9.5); doc.setTextColor(40);
+  doc.text(`Forma de cobrança: ${COBR[p.cobranca]}. Dias contados da entrega na obra até o fechamento (ou até a devolução). Próximo fechamento: ${dataBR(isoMais(f.ate, 30))}.`, 14, y2, { maxWidth: 182 }); y2 += 10;
+  assinaturas(doc, y2, 'Autorizado por — TMC Engenharia', 'Recebido por — ' + p.fornecedor);
+  rodapePdf(doc, p.obra); doc.save(nomeArquivo('cobranca_mes' + f.k + '_locacao', p.id, p.obra));
+  registrar(`PDF da cobrança do mês ${f.k} da locação nº ${p.id} (${p.obra}): ${brl(f.valor)}`);
 }
 
 // ===== PDFs =====
@@ -432,7 +498,8 @@ async function pdfDevolucao(p) {
   doc.autoTable({ startY: y, margin: { left: 14, right: 14 }, headStyles: { fillColor: [122, 139, 111] }, styles: { fontSize: 9, cellPadding: 1.8 },
     head: [['Equipamento', DIR('Qtd.'), 'Entrega', 'Devolução', DIR('Dias'), DIR('Meses cobrados'), DIR('Mensal (un.)'), DIR('Valor')]],
     body: l.map(x => { const c = custo(x, p.cobranca); return [x.item, num(x.quantidade), dataBR(x.chegou_em), dataBR(x.devolvido_em), c.dias, fmtMeses(c.meses), brl(x.valor_mensal), brl(c.valor)]; }),
-    foot: [[{ content: 'TOTAL A PAGAR', colSpan: 7, styles: { halign: 'right' } }, brl(tot)]],
+    foot: jaPago(p) && l.length === doPedido(p).length ? [[{ content: 'TOTAL DO PEDIDO', colSpan: 7, styles: { halign: 'right' } }, brl(tot)], [{ content: '(−) JÁ PAGO NOS MESES FECHADOS', colSpan: 7, styles: { halign: 'right' } }, brl(jaPago(p))],
+      [{ content: 'FALTA PAGAR', colSpan: 7, styles: { halign: 'right' } }, brl(Math.max(0, tot - jaPago(p)))]] : [[{ content: 'TOTAL A PAGAR', colSpan: 7, styles: { halign: 'right' } }, brl(tot)]],
     footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold', fontSize: 10.5 },
     columnStyles: { 1: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } } });
   let y2 = doc.lastAutoTable.finalY + 8; doc.setFontSize(9.5); doc.setTextColor(40);

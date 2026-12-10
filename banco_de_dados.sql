@@ -654,6 +654,17 @@ create table if not exists loc_pedido_itens (
   devolvido_em date
 );
 create index if not exists loc_pedido_itens_ped_idx on loc_pedido_itens (pedido_id);
+-- Cobrança mensal: a cada 30 dias da primeira chegada o mês do pedido fecha e vai para pagamento.
+-- Cada linha = um fechamento pago (até a data "ate"); o valor do próximo = custo até o novo fechamento − o que já foi pago.
+create table if not exists loc_pagamentos (
+  id bigint generated always as identity primary key,
+  pedido_id bigint not null references loc_pedidos on delete cascade,
+  ate date not null,
+  valor numeric(12,2) not null check (valor >= 0),
+  pago_em timestamptz not null default now(),
+  pago_por text,
+  unique (pedido_id, ate)
+);
 create index if not exists loc_pedidos_obra_idx on loc_pedidos (obra);
 -- tabela do Galpão da Construção (valores mensais por unidade); só entra o que ainda não existe
 insert into loc_itens (nome, valor_mensal, ordem) values
@@ -821,6 +832,7 @@ alter table docs_extras enable row level security;
 alter table loc_itens enable row level security;
 alter table loc_pedidos enable row level security;
 alter table loc_pedido_itens enable row level security;
+alter table loc_pagamentos enable row level security;
 alter table vendas enable row level security;
 alter table vendas_emp enable row level security;
 alter table orcamentos enable row level security;
@@ -842,7 +854,7 @@ do $$ declare
     "ff_contratos": "fisico", "ff_medicoes": "fisico",
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos",
     "docs_obra": "documentacao", "docs_despachante": "documentacao", "docs_extras": "documentacao",
-    "loc_itens": "locacoes", "loc_pedidos": "locacoes", "loc_pedido_itens": "locacoes",
+    "loc_itens": "locacoes", "loc_pedidos": "locacoes", "loc_pedido_itens": "locacoes", "loc_pagamentos": "locacoes",
     "orcamentos": "orcamentos", "vendas": "vendas", "vendas_emp": "vendas"}';
   p record; t text;
 begin
