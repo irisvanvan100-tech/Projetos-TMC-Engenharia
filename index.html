@@ -265,6 +265,8 @@ const LEITURAS = {
   // locações: equipamentos que estão na obra agora (chegaram e não foram devolvidos)
   locacoes: async () => { const [p, l] = await Promise.all([todos(() => sb.from('loc_pedidos').select('id,obra')), todos(() => sb.from('loc_pedido_itens').select('pedido_id,quantidade,valor_mensal,chegou_em,devolvido_em').not('chegou_em', 'is', null))]), h = hojeISO();
     return l.filter(x => x.chegou_em <= h && (!x.devolvido_em || x.devolvido_em > h)).map(x => ({ obra: p.find(y => y.id === x.pedido_id)?.obra, mensal: x.quantidade * x.valor_mensal })); },
+  // vendas: reservas que já passaram da data (o sino avisa)
+  vendas: () => todos(() => sb.from('vendas').select('obra,unidade,corretor,reservado_ate').eq('vendido', false).eq('status', 'res').lt('reservado_ate', hojeISO())).catch(() => []),
   entrega: () => todos(() => sb.from('entregas_chaves').select('obra,data_entrega').order('data_entrega', { ascending: false })),
   // última quinzena de CADA obra (o quadro mostra a da obra escolhida)
   async folha() {
@@ -348,12 +350,13 @@ function desenhaAvisos() {
     avisosCompra(pct, faltasDaObra(e.mo, o, e.mt, e.mv, e.perda)).forEach(a => l.push({ o, a }));
   });
   if (D.documentacao) obras.forEach(o => { const s = docsSituacao(D.documentacao.filter(d => d.obra === o.nome)); s.atrasados.forEach(d => docs.push({ o, d, p: s.porDoc[d].previsao })); });
-  const n = l.length + docs.length;
+  const res = D.vendas || [], n = l.length + docs.length + res.length;
   $('avisos').className = 'avisos'; $('avisos').hidden = !n || !avisosAbertos;
   $('sino').hidden = !n; $('sinoN').textContent = n; $('sino').setAttribute('aria-expanded', avisosAbertos && n > 0);
   const porObra = {}; l.forEach(({ o, a }) => (porObra[o.nome] ??= []).push(a));
   $('avisos').innerHTML = `<h3>Avisos <button type="button" class="fechaAv" aria-label="Fechar">✕</button></h3>`
     + (docs.length ? `<a href="documentacao.html?obra=${encodeURIComponent(docs[0].o.nome)}"><span>📄 Documento atrasado ›</span>${docs.map(x => `<p><b>${esc(x.d)}</b> • ${esc(bonito(x.o.nome, true))}: previsão era ${fmtData(x.p)}</p>`).join('')}</a>` : '')
+    + (res.length ? `<a href="vendas.html?obra=${encodeURIComponent(res[0].obra)}"><span>⏰ Reserva vencida ›</span>${res.map(r => `<p><b>${esc(r.unidade)}</b> • ${esc(bonito(r.obra, true))}${r.corretor ? ' • ' + esc(r.corretor) : ''}: venceu em ${fmtData(r.reservado_ate)}</p>`).join('')}</a>` : '')
     + Object.entries(porObra).map(([nome, av]) => `<a href="material.html?obra=${encodeURIComponent(nome)}&aba=compras"><span>🛒 Hora de comprar • ${esc(bonito(nome, true))} ›</span>${av.map(a => `<p>${textoAviso(a)}</p>`).join('')}</a>`).join('');
 }
 function desenha() {

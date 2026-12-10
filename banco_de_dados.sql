@@ -691,6 +691,36 @@ create table if not exists vendas (
   atualizado_por text,
   unique (obra, unidade)
 );
+-- Vendas › Disponibilidade (tabela que vai para os corretores): situação de cada unidade, laudo, sinal da tabela, tipologia e área.
+-- status (quando não vendida): disp = disponível | res = reservada | breve = ainda não liberada. vendido = true manda sobre o status.
+alter table vendas add column if not exists status text;
+update vendas set status = case when tem_sinal and not vendido then 'res' else 'disp' end where status is null;
+alter table vendas alter column status set default 'disp';
+alter table vendas alter column status set not null;
+do $$ begin alter table vendas add constraint vendas_status_check check (status in ('disp', 'res', 'breve')); exception when duplicate_object then null; end $$;
+alter table vendas add column if not exists laudo numeric(14,2);            -- valor de avaliação do banco (financiamento)
+alter table vendas add column if not exists sinal_tabela numeric(14,2);     -- sinal pedido para reservar/vender (o da tabela)
+alter table vendas add column if not exists tipologia text;                 -- vazio = 101/102 Térreo, 201/202 Superior
+alter table vendas add column if not exists area numeric(8,2);              -- vazio = área padrão do empreendimento
+alter table vendas add column if not exists reservado_ate date;             -- reserva vencida: o sino do Início avisa
+-- Dados do empreendimento para a tabela dos corretores: cabeçalho, observações, logo, fotos e plantas (espaço de arquivos "vendas", público)
+-- token = código do link dos corretores (sem login, só leitura, sem dados de comprador)
+create table if not exists vendas_emp (
+  obra text primary key references crono_obras(nome) on update cascade on delete cascade,
+  nome_blocos text not null default '',
+  bairro text not null default '',
+  cidade text not null default '',
+  loteamento text not null default '',
+  entrega text not null default '',
+  area_padrao numeric(8,2),
+  obs text not null default '',
+  logo text,
+  fotos jsonb not null default '[]',
+  plantas jsonb not null default '[]',
+  token uuid unique,
+  atualizado_em timestamptz not null default now(),
+  atualizado_por text
+);
 create table if not exists orcamentos (
   id bigint generated always as identity primary key,
   nome text not null,
@@ -792,6 +822,7 @@ alter table loc_itens enable row level security;
 alter table loc_pedidos enable row level security;
 alter table loc_pedido_itens enable row level security;
 alter table vendas enable row level security;
+alter table vendas_emp enable row level security;
 alter table orcamentos enable row level security;
 alter table perfis enable row level security;
 
@@ -812,7 +843,7 @@ do $$ declare
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos",
     "docs_obra": "documentacao", "docs_despachante": "documentacao", "docs_extras": "documentacao",
     "loc_itens": "locacoes", "loc_pedidos": "locacoes", "loc_pedido_itens": "locacoes",
-    "orcamentos": "orcamentos", "vendas": "vendas"}';
+    "orcamentos": "orcamentos", "vendas": "vendas", "vendas_emp": "vendas"}';
   p record; t text;
 begin
   -- apaga as regras antigas destas tabelas e das fotos/PDFs, e cria de novo
@@ -889,11 +920,12 @@ create policy "registrar historico" on historico for insert to authenticated wit
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
   ('comprovantes', 'comprovantes', false, 5242880,  array['image/jpeg','image/png','image/webp']),   -- fotos da prestação de contas
   ('notas',        'notas',        false, 5242880,  array['image/jpeg','image/png','image/webp']),   -- fotos das notas do estoque
-  ('vistorias',    'vistorias',    false, 10485760, array['application/pdf'])                        -- PDFs assinados das vistorias
+  ('vistorias',    'vistorias',    false, 10485760, array['application/pdf']),                       -- PDFs assinados das vistorias
+  ('vendas',       'vendas',       true,  5242880,  array['image/jpeg','image/png','image/webp'])    -- fotos, plantas e logo dos empreendimentos (públicas: vão para os corretores)
 on conflict (id) do nothing;
 
 do $$ declare b record; begin
-  for b in select * from (values ('comprovantes','prestacao'), ('notas','estoque'), ('vistorias','vistoria')) v(espaco, modulo) loop
+  for b in select * from (values ('comprovantes','prestacao'), ('notas','estoque'), ('vistorias','vistoria'), ('vendas','vendas')) v(espaco, modulo) loop
     execute format('create policy %I on storage.objects for select to authenticated using (bucket_id = %L and (select pode_ver_modulo(%L)))', 'tmc le ' || b.espaco, b.espaco, b.modulo);
     execute format('create policy %I on storage.objects for insert to authenticated with check (bucket_id = %L and (select pode_editar_modulo(%L)))', 'tmc envia ' || b.espaco, b.espaco, b.modulo);
     execute format('create policy %I on storage.objects for delete to authenticated using (bucket_id = %L and (select pode_editar_modulo(%L)))', 'tmc apaga ' || b.espaco, b.espaco, b.modulo);
@@ -1397,3 +1429,23 @@ revoke all on function cotacao_por_token(uuid) from public;
 revoke all on function responder_cotacao(uuid, jsonb, numeric, text, text) from public;
 grant execute on function cotacao_por_token(uuid) to anon, authenticated;
 grant execute on function responder_cotacao(uuid, jsonb, numeric, text, text) to anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- VENDAS: link dos corretores (sem login). Só mostra a tabela do empreendimento do código do link;
+-- unidade vendida ou "em breve" vai sem preço, e nunca vai nome, CPF ou telefone de comprador.
+-- ----------------------------------------------------------------------------
+create or replace function vendas_publica(p_token uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('obra', e.obra, 'blocos', o.blocos, 'emp', to_jsonb(e) - 'token' - 'atualizado_por' - 'atualizado_em',
+    'unidades', coalesce((select jsonb_agg(jsonb_build_object('unidade', v.unidade, 'tipologia', v.tipologia, 'area', v.area,
+        'status', case when v.vendido then 'vend' else v.status end,
+        'preco_tabela', case when not v.vendido and v.status <> 'breve' then v.preco_tabela end,
+        'laudo', case when not v.vendido and v.status <> 'breve' then v.laudo end,
+        'sinal_tabela', case when not v.vendido and v.status <> 'breve' then v.sinal_tabela end)) from vendas v where v.obra = e.obra), '[]'::jsonb),
+    'atualizado', greatest(e.atualizado_em, (select max(v.atualizado_em) from vendas v where v.obra = e.obra)))
+  from vendas_emp e join crono_obras o on o.nome = e.obra
+  where e.token = p_token
+$$;
+revoke all on function vendas_publica(uuid) from public;
+grant execute on function vendas_publica(uuid) to anon, authenticated;
+notify pgrst, 'reload schema';
