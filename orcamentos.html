@@ -218,6 +218,7 @@ function linhas(k, l, comQtd) {
 }
 // só os números (sem redesenhar os campos: o cursor não sai do lugar)
 function atualiza() {
+  rascGravar();
   const d = st.d, c = calcular(d), max = Math.max(...CATS.map(([k]) => c.v[k]), 1);
   const subs = { obra: `${c.A} aptos • ${c.M} meses`, docs: brl(c.v.terreno + c.v.docs), modelo: brl(c.v.modelo), mao: brl(c.v.mao), loc: brl(c.v.loc + c.v.cont), ferr: brl(c.v.ferr), outros: brl(c.v.outros + c.v.imp) };
   Object.entries(subs).forEach(([k, t]) => { const el = document.querySelector(`[data-sub="${k}"]`); if (el) el.textContent = t; });
@@ -292,7 +293,7 @@ async function salvar() {
     if (st.id) { const [r] = ok(await sb.from('orcamentos').update(dados).eq('id', st.id).select()); Object.assign(orcs.find(o => o.id === st.id), r); }
     else { const r = ok(await sb.from('orcamentos').insert({ ...dados, criado_por: perfil.nome }).select().single()); orcs.unshift(r); st.id = r.id; }
     registrar(`Orçamento "${nome}": ${brl(c.total)} (${c.A} aptos, ${brl(c.porApto)} por apto)`);
-    st.mudou = false; mem.gravar('id', st.id); renderSel(); atualiza(); toast('Orçamento salvo.');
+    st.mudou = false; rascApagar(); mem.gravar('id', st.id); renderSel(); atualiza(); toast('Orçamento salvo.');
   } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
 }
 async function virarObra() {
@@ -318,12 +319,23 @@ function abrir(id) {
   else { st.id = null; st.nome = ''; st.d = null; }
   st.mudou = false; mem.gravar('id', st.id ?? ''); renderSel(); renderForm();
 }
-$('selOrc').onchange = async e => { if (st.mudou && !await confirmar('Sair sem salvar as alterações deste orçamento?')) { renderSel(); return; } abrir(e.target.value); };
-$('bNovo').onclick = async () => { if (st.mudou && !await confirmar('Sair sem salvar as alterações deste orçamento?')) return;
+$('selOrc').onchange = async e => { if (st.mudou && !await sairSemSalvar()) { renderSel(); return; } abrir(e.target.value); };
+$('bNovo').onclick = async () => { if (st.mudou && !await sairSemSalvar()) return;
   st.id = null; st.nome = ''; st.d = novoDados(); st.mudou = true; mem.gravar('abertas', '["obra"]'); renderSel(); renderForm(); $('oNome').focus(); };
 $('bComparar').onclick = () => { st.comparar = !st.comparar; $('bComparar').setAttribute('aria-pressed', st.comparar); if (st.comparar) renderComparar(); else $('cmp').innerHTML = ''; };
-$('cmp').addEventListener('click', async e => { const tr = e.target.closest('[data-abre]'); if (!tr) return; if (st.mudou && !await confirmar('Sair sem salvar as alterações deste orçamento?')) return; abrir(tr.dataset.abre); scrollTo(0, 0); });
-addEventListener('beforeunload', e => { if (st.mudou && editor) { e.preventDefault(); e.returnValue = ''; } });
+$('cmp').addEventListener('click', async e => { const tr = e.target.closest('[data-abre]'); if (!tr) return; if (st.mudou && !await sairSemSalvar()) return; abrir(tr.dataset.abre); scrollTo(0, 0); });
+// Sem a janela "Sair do site?" do navegador: a alteração não salva vira RASCUNHO neste aparelho (recupera ao voltar)
+// e, ao sair pelo menu, o aviso é o painel do sistema.
+const RASC = 'tmc_orc_rascunho';
+const rascGravar = () => { if (st.mudou && editor && st.d) try { localStorage.setItem(RASC, JSON.stringify({ uid: perfil.id, id: st.id, nome: st.nome, d: st.d, em: Date.now() })); } catch (e) {} };
+const rascApagar = () => { try { localStorage.removeItem(RASC); } catch (e) {} };
+const rascLer = () => { try { const r = JSON.parse(localStorage.getItem(RASC)); return r?.uid === perfil.id && r.d ? r : null; } catch (e) { return null; } };
+async function sairSemSalvar() { const sim = await confirmar('Sair sem salvar as alterações deste orçamento?'); if (sim) rascApagar(); return sim; }
+document.addEventListener('click', async e => {
+  const a = e.target.closest('a[href]'); if (!a || !st.mudou || !editor || a.target === '_blank' || a.getAttribute('href').startsWith('#') || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  if (await confirmar('Sair sem salvar este orçamento?\n\nAs alterações ficam guardadas como rascunho neste aparelho: quando voltar em Orçamentos, você pode recuperar.', { botao: 'Sair' })) { rascGravar(); location.href = a.href; }
+}, true);
 
 // ----- prévia e PDF -----
 function conteudoPdf() {
@@ -380,8 +392,10 @@ $('ovBaixar').onclick = async () => {
 
 (async () => {
   ({ perfil, editor } = await TMC.iniciarPagina('orcamentos', carregar));
-  const id = +mem.ler('id'); abrir(orcs.some(o => o.id === id) ? id : orcs[0]?.id ?? null);
+  const id = +mem.ler('id'), r = editor ? rascLer() : null; abrir(orcs.some(o => o.id === id) ? id : orcs[0]?.id ?? null);
   TMC.mostrarPagina();
+  if (r) painel({ tom: 'at', titulo: 'Orçamento não salvo', html: `<p>Você saiu de <b>${esc(r.nome || 'Novo orçamento')}</b> sem salvar (${fmtDH(r.em)}).</p><p>Quer continuar de onde parou?</p>`,
+    botoes: [{ t: 'Descartar', fn: rascApagar }, { t: 'Recuperar', pri: true, fn: () => { st.id = orcs.some(o => o.id === r.id) ? r.id : null; st.nome = r.nome; st.d = { ...novoDados(), ...r.d }; st.mudou = true; renderSel(); renderForm(); } }] });
 })().catch(TMC.falhaAoAbrir);
 </script>
 </body>
