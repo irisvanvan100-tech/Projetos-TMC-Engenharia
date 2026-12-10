@@ -81,7 +81,9 @@ main{max-width:1240px;margin:0 auto;padding:16px 20px 70px}
 .cb .a b{font-size:15px;color:var(--tinta)}.cb .a .pill{float:right;font-size:10.5px;padding:1px 7px}
 .cb .edc,.cb .blm{padding:12px;border-top:2px solid var(--marca);background:var(--sup)}
 body.view .soEd{display:none!important}
-@media (max-width:900px){.lay{grid-template-columns:1fr}.kp{grid-template-columns:repeat(3,1fr)}}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}.tb{min-width:720px}.lay>*{min-width:0}
+@media (max-width:1280px){.lay{grid-template-columns:1fr}.lay aside{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}}
+@media (max-width:900px){.kp{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:700px){main{padding:12px 12px 50px}.hero{grid-template-columns:auto 1fr;padding:14px}.hero .lg{height:56px;width:56px}.hero .env{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
   .hero h2{font-size:19px}.kp{grid-template-columns:repeat(2,1fr)}.kp div:first-child{grid-column:1/-1}
   .plantas,.cfg{grid-template-columns:1fr}.edit{grid-template-columns:1fr 1fr}.lote{grid-template-columns:1fr 1fr}.lote .bt{grid-column:1/-1}}
@@ -204,7 +206,7 @@ function tabela(o, e, pu) {
   const c = fvContar(o.blocos, pu);
   return `<section class="cx"><div class="filtro">${[['todas', `Todas (${o.blocos * 4})`], ['disp', `🟢 Disponíveis (${c.disp})`], ['res', `🟡 Reservadas (${c.res})`], ['vend', `🔴 Vendidas (${c.vend})`], ['breve', `⚪ Em breve (${c.breve})`]]
       .map(([f, t]) => `<button type="button" data-filtro="${f}" aria-pressed="${st.filtro === f}">${t}</button>`).join('')}</div>
-    ${ped ? `<div class="cards">${cards || '<p class="vazio">Nenhuma unidade nesta situação.</p>'}</div>` : tb ? `<table class="tb"><thead><tr><th>Lançamento</th><th>AP</th><th>Tipologia</th><th>Área</th><th class="n">Venda</th><th class="n">Laudo</th><th class="n">Sinal</th><th>Situação</th></tr></thead><tbody>${tb}</tbody></table>` : '<p class="vazio">Nenhuma unidade nesta situação.</p>'}
+    ${ped ? `<div class="cards">${cards || '<p class="vazio">Nenhuma unidade nesta situação.</p>'}</div>` : tb ? `<div class="tw"><table class="tb"><thead><tr><th>Lançamento</th><th>AP</th><th>Tipologia</th><th>Área</th><th class="n">Venda</th><th class="n">Laudo</th><th class="n">Sinal</th><th>Situação</th></tr></thead><tbody>${tb}</tbody></table></div>` : '<p class="vazio">Nenhuma unidade nesta situação.</p>'}
     <p class="dica">${editor ? 'Toque numa unidade para mudar a situação, a venda, o laudo e o sinal. Toque no nome do bloco para mudar o bloco inteiro. ' : ''}O corretor vê só a tabela (PDF, imagem ou link), sem dados de comprador.</p>
     ${editor ? `<div class="lote soEd"><b>Preço em lote (unidades não vendidas)</b><div><label for="lBl">Blocos</label><select id="lBl"><option value="">Todos os blocos</option>${[...Array(o.blocos)].map((_, i) => `<option value="${i + 1}">${esc(fvBloco(e, o.nome, i + 1))}</option>`).join('')}</select></div>
       <div><label for="lVe">Venda</label><input id="lVe" inputmode="decimal" placeholder="R$ (vazio = não muda)"></div><div><label for="lLa">Laudo</label><input id="lLa" inputmode="decimal" placeholder="R$"></div><div><label for="lSi">Sinal</label><input id="lSi" inputmode="decimal" placeholder="R$"></div>
