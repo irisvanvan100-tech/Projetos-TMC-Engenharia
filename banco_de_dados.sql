@@ -1522,15 +1522,33 @@ create trigger todoist_lista_comprada after update of comprada_em on listas_comp
   when (old.comprada_em is null and new.comprada_em is not null) execute function todoist_lista_comprada();
 
 -- 2) chamada à API do Todoist (v1) → { status, json }
+-- O corpo vai em JSON; se o Todoist não ler (ARGUMENT_MISSING), tenta como formulário e, por último, no endereço.
+create or replace function todoist_url(t text) returns text language sql immutable as $$
+  select coalesce(string_agg(case when b between 48 and 57 or b between 65 and 90 or b between 97 and 122 or b in (45, 46, 95, 126) then chr(b)
+    else '%' || upper(lpad(to_hex(b), 2, '0')) end, '' order by i), '')
+  from (select i, get_byte(convert_to(t, 'UTF8'), i) as b from generate_series(0, octet_length(convert_to(t, 'UTF8')) - 1) i) x
+$$;
+create or replace function todoist_form(p jsonb) returns text language sql immutable as $$
+  select coalesce(string_agg(key || '=' || todoist_url(value), '&'), '') from jsonb_each_text(p)
+$$;
 create or replace function todoist_api(p_metodo text, p_caminho text, p_corpo jsonb default null) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare tk text; r record;
+declare tk text; r record; url text := 'https://api.todoist.com/api/v1/' || p_caminho;
 begin
   select decrypted_secret into tk from vault.decrypted_secrets where name = 'todoist_token' limit 1;
   if coalesce(tk, '') = '' then raise exception 'sem a chave do Todoist (todoist_token no Vault)'; end if;
   perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '15000');
-  select * into r from http((p_metodo, 'https://api.todoist.com/api/v1/' || p_caminho, array[http_header('Authorization', 'Bearer ' || tk)],
-    case when p_corpo is null then null else 'application/json' end, p_corpo::text)::http_request);
+  if p_corpo is null then
+    select * into r from http((p_metodo, url, array[http_header('Authorization', 'Bearer ' || trim(tk))], null, null)::http_request);
+  else
+    select * into r from http((p_metodo, url, array[http_header('Authorization', 'Bearer ' || trim(tk))], 'application/json', p_corpo::text)::http_request);
+    if r.status = 400 and r.content like '%ARGUMENT_MISSING%' then
+      select * into r from http((p_metodo, url, array[http_header('Authorization', 'Bearer ' || trim(tk))], 'application/x-www-form-urlencoded', todoist_form(p_corpo))::http_request);
+    end if;
+    if r.status = 400 and r.content like '%ARGUMENT_MISSING%' then
+      select * into r from http((p_metodo, url || (case when url like '%?%' then '&' else '?' end) || todoist_form(p_corpo), array[http_header('Authorization', 'Bearer ' || trim(tk))], null, null)::http_request);
+    end if;
+  end if;
   return jsonb_build_object('status', r.status, 'json', case when r.content ~ '^\s*[\[{]' then r.content::jsonb else to_jsonb(r.content) end);
 end $$;
 -- lista paginada (results + next_cursor) ou lista simples
@@ -1574,7 +1592,8 @@ create or replace function todoist_processar() returns text
 language plpgsql security definer set search_path = public as $$
 declare f todoist_fila; d todoist_destinos; r jsonb; ok int := 0; er int := 0;
 begin
-  if not exists (select 1 from vault.decrypted_secrets where name = 'todoist_token') then return 'sem a chave do Todoist'; end if;
+  begin if not exists (select 1 from vault.decrypted_secrets where name = 'todoist_token') then return 'sem a chave do Todoist'; end if;
+  exception when others then return 'sem o cofre (Vault) do Supabase'; end;
   for f in select * from todoist_fila where enviado_em is null and tentativas < 5 order by id limit 20 for update skip locked loop
     begin
       d := todoist_destino(f.projeto);
@@ -1589,6 +1608,7 @@ begin
   return ok || ' enviada(s), ' || er || ' com erro';
 end $$;
 revoke all on function todoist_api(text, text, jsonb) from public, anon, authenticated;
+update todoist_fila set tentativas = 0, erro = null where enviado_em is null;   -- compras que ficaram com erro: tenta de novo
 revoke all on function todoist_lista(text) from public, anon, authenticated;
 revoke all on function todoist_destino(text) from public, anon, authenticated;
 revoke all on function todoist_processar() from public, anon, authenticated;
