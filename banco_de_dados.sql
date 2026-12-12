@@ -1642,3 +1642,29 @@ do $$ begin
   perform cron.schedule('todoist', '* * * * *', 'select todoist_processar()');
 exception when others then raise notice 'pg_cron: %', sqlerrm; end $$;
 
+-- Diagnóstico do envio (não mexe no Todoist): manda um texto com acento e emoji para um site de eco e mostra o que chegou.
+-- Rodar 2 vezes com alguns segundos entre elas:  select todoist_teste();
+create table if not exists todoist_diag (id bigint generated always as identity primary key, req bigint, criado_em timestamptz not null default now());
+alter table todoist_diag enable row level security;
+create or replace function todoist_teste() returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare r record; x record; t text; corpo jsonb := '{"texto": "Ação 🛒 — teste"}'; ult bigint;
+begin
+  begin
+    select * into r from http(('POST', 'https://postman-echo.com/post', array[http_header('X-Teste', '1')], 'application/json', corpo::text)::http_request);
+    t := 'HTTP: status ' || r.status || ' | json que chegou: ' || coalesce((r.content::jsonb->'json')::text, 'nada') || ' | bytes: ' || coalesce(r.content::jsonb->'headers'->>'content-length', '?');
+  exception when others then t := 'HTTP: erro ' || sqlerrm; end;
+  select req into ult from todoist_diag order by id desc limit 1;
+  if ult is not null then
+    select status_code, content into x from net._http_response where id = ult;
+    t := t || E'\nPG_NET (teste anterior): ' || case when x is null then 'ainda sem resposta' else 'status ' || x.status_code || ' | json que chegou: ' || coalesce((x.content::jsonb->'json')::text, 'nada')
+      || ' | bytes: ' || coalesce(x.content::jsonb->'headers'->>'content-length', '?') || ' | texto bruto: ' || coalesce(x.content::jsonb->>'data', '?') end;
+  end if;
+  begin
+    insert into todoist_diag (req) values (net.http_post(url := 'https://postman-echo.com/post', body := corpo, headers := '{"Content-Type": "application/json"}'::jsonb));
+    t := t || E'\nPG_NET: teste enviado agora — rode de novo em alguns segundos para ver o resultado.';
+  exception when others then t := t || E'\nPG_NET: erro ' || sqlerrm; end;
+  return t || E'\nEsperado: {"texto": "Ação 🛒 — teste"} com 34 bytes.';
+end $$;
+revoke all on function todoist_teste() from public, anon, authenticated;
+
