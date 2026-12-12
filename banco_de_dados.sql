@@ -1461,3 +1461,46 @@ $$;
 revoke all on function vendas_publica(uuid) from public;
 grant execute on function vendas_publica(uuid) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+-- ----------------------------------------------------------------------------
+-- TODOIST: lista de compras marcada como COMPRADA (em Compras ou ao fechar a Cotação) vira tarefa no Todoist,
+-- sozinha, pelo servidor do Supabase. A chave do Todoist fica guardada no Vault do Supabase (nunca no site).
+-- Para ligar: SQL Editor › select vault.create_secret('SUA_CHAVE_DO_TODOIST', 'todoist_token');
+-- (opcional) projeto: select vault.create_secret('ID_DO_PROJETO', 'todoist_projeto');  sem isso vai para a Caixa de entrada.
+-- Sem a chave, nada é enviado. Erro no envio nunca atrapalha a compra.
+-- Conferir envios: select id, status_code, content from net._http_response order by id desc limit 5;
+-- ----------------------------------------------------------------------------
+do $$ begin create extension if not exists pg_net; exception when others then raise notice 'pg_net indisponível: %', sqlerrm; end $$;
+create or replace function todoist_tarefa(p_conteudo text, p_descricao text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare tk text; proj text;
+begin
+  select decrypted_secret into tk from vault.decrypted_secrets where name = 'todoist_token' limit 1;
+  if coalesce(tk, '') = '' then return false; end if;
+  select decrypted_secret into proj from vault.decrypted_secrets where name = 'todoist_projeto' limit 1;
+  perform net.http_post(url := 'https://api.todoist.com/api/v1/tasks',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || tk, 'Content-Type', 'application/json'),
+    body := jsonb_build_object('content', left(p_conteudo, 500), 'description', left(p_descricao, 15000), 'due_string', 'today', 'due_lang', 'pt')
+            || case when coalesce(proj, '') <> '' then jsonb_build_object('project_id', proj) else '{}'::jsonb end);
+  return true;
+exception when others then raise warning 'Todoist: %', sqlerrm; return false;
+end $$;
+revoke all on function todoist_tarefa(text, text) from public, anon, authenticated;
+create or replace function todoist_lista_comprada() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare itens text; rs text := '';
+begin
+  select string_agg('• ' || coalesce(i->>'quantidade', '') || ' ' || coalesce(nullif(i->>'unidade', ''), 'UN') || ' — ' || coalesce(i->>'material', ''), E'\n' order by o)
+    into itens from jsonb_array_elements(coalesce(new.itens, '[]'::jsonb)) with ordinality as t(i, o);
+  if coalesce(new.total, 0) > 0 then rs := E'\nTotal: R$ ' || translate(to_char(new.total, 'FM999,999,990.00'), ',.', '.,'); end if;
+  perform todoist_tarefa('🛒 Receber material — ' || new.obra || ' (' || new.nome || ')',
+    'Compra registrada no sistema TMC em ' || to_char(new.comprada_em at time zone 'America/Fortaleza', 'DD/MM/YYYY "às" HH24:MI')
+    || coalesce(' por ' || nullif(new.comprada_por, ''), '') || E'\nObra: ' || new.obra || E'\nFornecedor: ' || coalesce(nullif(new.fornecedor, ''), '—') || rs
+    || E'\n\nItens (' || jsonb_array_length(coalesce(new.itens, '[]'::jsonb)) || E'):\n' || coalesce(itens, '—'));
+  return new;
+exception when others then return new;   -- nunca atrapalha a compra
+end $$;
+drop trigger if exists todoist_lista_comprada on listas_compra;
+create trigger todoist_lista_comprada after update of comprada_em on listas_compra for each row
+  when (old.comprada_em is null and new.comprada_em is not null) execute function todoist_lista_comprada();
+
