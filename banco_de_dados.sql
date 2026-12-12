@@ -1668,3 +1668,31 @@ begin
 end $$;
 revoke all on function todoist_teste() from public, anon, authenticated;
 
+-- Diagnóstico 2: manda 4 tarefas de teste ao Todoist, cada uma com um campo a mais, e mostra qual o Todoist recusa.
+-- Rodar 2 vezes com alguns segundos entre elas:  select todoist_teste2();   (as tarefas "TESTE TMC" podem ser apagadas)
+create table if not exists todoist_diag2 (id bigint generated always as identity primary key, caso text, req bigint, criado_em timestamptz not null default now());
+alter table todoist_diag2 enable row level security;
+create or replace function todoist_teste2() returns text
+language plpgsql security definer set search_path = public as $$
+declare f todoist_fila; d todoist_destinos; t text := ''; x record; c record;
+begin
+  if exists (select 1 from todoist_diag2 where criado_em > now() - interval '30 minutes') then   -- já mandou: mostra o resultado
+    for c in select * from todoist_diag2 where criado_em > now() - interval '30 minutes' order by id loop
+      select status_code, content into x from net._http_response where id = c.req;
+      t := t || c.caso || ': ' || case when x is null then 'ainda sem resposta' else 'status ' || x.status_code || ' ' || left(coalesce(x.content, ''), 220) end || E'\n';
+    end loop;
+    return t;
+  end if;
+  select * into f from todoist_fila order by id desc limit 1;
+  if f.id is null then return 'fila vazia'; end if;
+  d := todoist_destino(f.projeto);
+  if d.section_id is null then return 'seção ainda sendo criada: rode de novo em alguns segundos'; end if;
+  insert into todoist_diag2 (caso, req) values
+    ('1 título simples + projeto', todoist_post('tasks', jsonb_build_object('content', 'TESTE TMC 1 (pode apagar)', 'project_id', d.project_id))),
+    ('2 + seção', todoist_post('tasks', jsonb_build_object('content', 'TESTE TMC 2 (pode apagar)', 'project_id', d.project_id, 'section_id', d.section_id))),
+    ('3 título real + seção', todoist_post('tasks', jsonb_build_object('content', 'TESTE TMC 3 ' || f.titulo, 'project_id', d.project_id, 'section_id', d.section_id))),
+    ('4 + descrição', todoist_post('tasks', jsonb_build_object('content', 'TESTE TMC 4 (pode apagar)', 'description', f.descricao, 'project_id', d.project_id, 'section_id', d.section_id)));
+  return 'Enviado. Projeto ' || d.project_id || ', seção ' || d.section_id || '. Rode de novo em alguns segundos para ver o resultado.';
+end $$;
+revoke all on function todoist_teste2() from public, anon, authenticated;
+
