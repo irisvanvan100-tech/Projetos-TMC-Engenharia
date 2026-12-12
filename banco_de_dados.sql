@@ -1534,7 +1534,7 @@ begin
   select decrypted_secret into tk from vault.decrypted_secrets where name = 'todoist_token' limit 1;
   if coalesce(tk, '') = '' then raise exception 'sem a chave do Todoist (todoist_token no Vault)'; end if;
   perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '15000');
-  select * into r from http(('GET', 'https://api.todoist.com/api/v1/' || p_caminho, array[http_header('Authorization', 'Bearer ' || trim(tk))], null, null)::http_request);
+  select * into r from http(('GET', 'https://api.todoist.com/api/v1/' || p_caminho, array[http_header('Authorization', 'Bearer ' || regexp_replace(tk, '\s', '', 'g'))], null, null)::http_request);
   return jsonb_build_object('status', r.status, 'json', case when r.content ~ '^\s*[\[{]' then r.content::jsonb else to_jsonb(r.content) end);
 end $$;
 -- envios (POST) pelo pg_net: o pedido sai quando a rodada termina; a resposta é lida na rodada seguinte
@@ -1545,7 +1545,7 @@ begin
   select decrypted_secret into tk from vault.decrypted_secrets where name = 'todoist_token' limit 1;
   if coalesce(tk, '') = '' then raise exception 'sem a chave do Todoist (todoist_token no Vault)'; end if;
   return net.http_post(url := 'https://api.todoist.com/api/v1/' || p_caminho, body := p_corpo,
-    headers := jsonb_build_object('Authorization', 'Bearer ' || trim(tk), 'Content-Type', 'application/json'), timeout_milliseconds := 15000);
+    headers := jsonb_build_object('Authorization', 'Bearer ' || regexp_replace(tk, '\s', '', 'g'), 'Content-Type', 'application/json'), timeout_milliseconds := 15000);
 end $$;
 -- resposta de um envio: null = ainda não chegou | { status, json }
 create or replace function todoist_resp(p_req bigint) returns jsonb
@@ -1695,4 +1695,6 @@ begin
   return 'Enviado. Projeto ' || d.project_id || ', seção ' || d.section_id || '. Rode de novo em alguns segundos para ver o resultado.';
 end $$;
 revoke all on function todoist_teste2() from public, anon, authenticated;
-
+-- testes anteriores do Todoist: limpa para poder testar de novo
+delete from todoist_diag2;
+update todoist_fila set tentativas = 0, erro = null, req_id = null where enviado_em is null and erro is not null;
