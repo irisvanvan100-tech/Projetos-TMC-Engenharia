@@ -3,6 +3,7 @@
 // Carrega ANTES do script do material.html; usa de lá (só na hora de rodar): st.obra, obras, editor, perfil
 // O modelo de 1 bloco e os movimentos são do Estoque; aqui só são lidos.
 // ============================================================
+let tdFila = [];
 let modelo, materiais = [], movs = [], ULT = {}, perdaPadrao = 5, listas = [], andamento = [], fora = [];   // fora: comprado fora do sistema (não entra no estoque)      // modelo: undefined = carregando, null = sem acesso
 const memC = memoria('tmc_compras_');
 const cp = { sel: {}, listaId: null, nome: '', comPrecos: memC.ler('comPrecos', '1') === '1', cat: 'TODAS', busca: '', soFalta: false, prev: null, obra: '' };
@@ -23,6 +24,7 @@ async function carregarCompras() {
     ULT = {}; up.forEach(x => ULT[x.material] = +x.preco);
     andamento = await todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')).catch(() => []);   // para os avisos de compra
     fora = await todos(() => sb.from('compras_fora').select('*')).catch(() => []);
+    tdFila = await todos(() => sb.from('todoist_fila').select('lista_id,enviado_em,tentativas,erro,projeto')).catch(() => []);   // situação do envio ao Todoist
     if (p) perdaPadrao = +p.valor;
   } catch (e) { modelo = null; }   // sem acesso ao estoque ou banco ainda sem as tabelas
 }
@@ -56,6 +58,11 @@ const metragem = x => x.tam ? `${num(x.quantidade)} × ${metros(x.tam)} m = ${nu
 const totalItens = itens => itens.reduce((a, x) => a + (x.preco != null ? x.quantidade * x.preco : 0), 0);
 const filtraCat = (l, cat, busca) => l.filter(x => (cat === 'TODAS' || x.cat === cat) && x.material.toLowerCase().includes(busca.toLowerCase()));
 const chipsCat = (l, atual, attr) => `<div class="chips">${['TODAS', ...[...new Set(l.map(x => x.cat))].sort(ordemCat)].map(c => `<button class="${c === atual ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c === 'TODAS' ? 'Todas' : bonito(c))}</button>`).join('')}</div>`;
+// situação do envio ao Todoist de uma lista comprada
+function tdSit(id) {
+  const t = tdFila.find(x => x.lista_id === id); if (!t) return '';
+  return `<div class="muted" style="font-size:12.5px">📋 Todoist (${esc(t.projeto)}): ${t.enviado_em ? '✅ tarefa criada em "Entregas aguardadas"' : t.erro ? `⚠️ ${t.tentativas >= 5 ? 'não enviado' : 'tentando de novo'} — ${esc(t.erro)}` : '⏳ enviando (até 1 minuto)'}</div>`;
+}
 const SEM_TABELAS = '<div class="card">Não foi possível abrir a lista de compras. Rode o <b>banco_de_dados.sql</b> novo no Supabase.</div>';
 
 // ----- aba 🛒 Compras -----
@@ -102,7 +109,7 @@ function linhaCompra(x) {
 }
 function rListas() {
   return `<div class="card"><b>Listas guardadas</b>${cp.listaId ? ` <button class="pq editor" id="cNova">+ Nova lista</button>` : ''}
-    <table>${listas.map(l => `<tr><td><b>${esc(l.nome)}</b><div class="muted">${esc(l.obra)} • ${fmtDH(l.criado_em)} • ${l.itens.length} itens${l.com_precos ? ' • ' + brl(l.total) : ''}</div>${l.comprada_em ? `<div class="comprada">✅ Comprada em ${fmtData(l.comprada_em.slice(0, 10))}${l.fornecedor ? ' • ' + esc(l.fornecedor) : ''} • lançada no estoque</div>` : ''}</td>
+    <table>${listas.map(l => `<tr><td><b>${esc(l.nome)}</b><div class="muted">${esc(l.obra)} • ${fmtDH(l.criado_em)} • ${l.itens.length} itens${l.com_precos ? ' • ' + brl(l.total) : ''}</div>${l.comprada_em ? `<div class="comprada">✅ Comprada em ${fmtData(l.comprada_em.slice(0, 10))}${l.fornecedor ? ' • ' + esc(l.fornecedor) : ''} • lançada no estoque</div>${tdSit(l.id)}` : ''}</td>
       <td class="n">${!l.comprada_em ? `<a class="pq editor" href="cotacao.html?lista=${l.id}" title="Mandar esta lista para fornecedores cotarem">📨 Cotar</a> ` : ''}<button class="pq" data-labrir="${l.id}">Abrir</button> <button class="pq" data-lpdf="${l.id}">📄</button> <button class="pq editor" data-ldel="${l.id}" aria-label="Excluir lista">🗑</button></td></tr>`).join('')
       || '<tr><td class="muted">Nenhuma lista guardada ainda.</td></tr>'}</table></div>`;
 }
@@ -209,7 +216,9 @@ async function marcarComprado() {
     Object.assign(listas.find(l => l.id === id), { comprada_em: agora, comprada_por: perfil.nome, fornecedor });
     registrarC(`Lista comprada: ${nome} (${d.obra}, ${itens.length} itens${fornecedor ? ', ' + fornecedor : ''}) — lançada no estoque`);
     cp.sel = {}; cp.listaId = null; cp.nome = '';
-    toast(`✅ ${itens.length} itens lançados no estoque de ${d.obra}.`); fecharJanela($('ovC')); renderC();
+    const tdp = obras.find(o => mesmaObraC(o.nome, d.obra))?.todoist_projeto;
+    if (tdp) tdFila.push({ lista_id: id, projeto: tdp, enviado_em: null, tentativas: 0, erro: null });
+    toast(`✅ ${itens.length} itens lançados no estoque de ${d.obra}.${tdp ? ` 📋 A tarefa vai para o Todoist (${tdp}) em até 1 minuto.` : ''}`); fecharJanela($('ovC')); renderC();
   } catch (e) {
     if (marcou) await sb.from('listas_compra').update({ comprada_em: null, comprada_por: null }).eq('id', id).then(() => {}, () => {});   // nada foi para o estoque: desfaz a marca
     toast('Não foi possível lançar no estoque: ' + msg(e));

@@ -171,6 +171,8 @@ alter table crono_obras add column if not exists finalizada_em timestamptz;
 alter table crono_obras add column if not exists lote_m2 numeric(10,2);
 alter table crono_obras add column if not exists lotes int check (lotes > 0);
 alter table crono_obras add column if not exists finalizada_por text;
+-- projeto do Todoist desta obra (nome do projeto, ex.: OBRA JABUTI GARDEN); vazio = compras desta obra não vão para o Todoist
+alter table crono_obras add column if not exists todoist_projeto text;
 
 -- Se já existir uma tabela crono_status de outra versão (sem as colunas ou a chave esperadas),
 -- ela é renomeada para crono_status_antigo (os dados ficam guardados) e a tabela certa é criada.
@@ -321,6 +323,27 @@ create table if not exists listas_compra (
 alter table listas_compra add column if not exists comprada_em timestamptz;
 alter table listas_compra add column if not exists comprada_por text;
 alter table listas_compra add column if not exists fornecedor text not null default '';
+-- TODOIST: cada lista marcada como comprada entra nesta fila; o banco envia ao Todoist (ver o fim do arquivo)
+create table if not exists todoist_fila (
+  id bigint generated always as identity primary key,
+  lista_id bigint,
+  obra text not null,
+  projeto text not null,                 -- nome do projeto no Todoist (do cadastro da obra)
+  titulo text not null,
+  descricao text not null default '',
+  criado_em timestamptz not null default now(),
+  enviado_em timestamptz,
+  task_id text,
+  tentativas int not null default 0,
+  erro text
+);
+create table if not exists todoist_destinos (       -- projeto e seção já encontrados no Todoist (evita procurar toda vez)
+  projeto text primary key,
+  project_id text not null,
+  section_id text not null,
+  atualizado_em timestamptz not null default now()
+);
+alter table todoist_destinos enable row level security;   -- sem regras: o site não lê nem altera
 
 -- ----------------------------------------------------------------------------
 -- 4b-2) FORNECEDORES E COTAÇÕES (menu Obras › Cotações)
@@ -835,6 +858,7 @@ alter table loc_pedido_itens enable row level security;
 alter table loc_pagamentos enable row level security;
 alter table vendas enable row level security;
 alter table vendas_emp enable row level security;
+alter table todoist_fila enable row level security;
 alter table orcamentos enable row level security;
 alter table perfis enable row level security;
 
@@ -850,7 +874,7 @@ do $$ declare
     "materiais": "estoque", "movimentos": "estoque", "material_apelidos": "estoque",
     "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "material", "compras_fora": "material",
     "material_precos": "material", "material_entregas": "material",
-    "fornecedores": "material", "cotacoes": "material", "cotacao_fornecedores": "material",
+    "fornecedores": "material", "cotacoes": "material", "cotacao_fornecedores": "material", "todoist_fila": "material",
     "ff_contratos": "fisico", "ff_medicoes": "fisico",
     "vistorias": "vistoria", "entregas_chaves": "entrega", "pendencias": "retrabalhos",
     "docs_obra": "documentacao", "docs_despachante": "documentacao", "docs_extras": "documentacao",
@@ -1461,3 +1485,115 @@ $$;
 revoke all on function vendas_publica(uuid) from public;
 grant execute on function vendas_publica(uuid) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+-- ----------------------------------------------------------------------------
+-- TODOIST (equipe TMC ENGENHARIA): lista de compras marcada como COMPRADA (em Compras ou ao fechar a Cotação)
+-- vira a tarefa "🛒 Receber material — OBRA (lista)" no projeto da obra (Obras › Cadastro › Projeto no Todoist),
+-- na seção "Entregas aguardadas" (criada sozinha se não existir), sem data.
+-- A compra entra na fila (todoist_fila) e o banco envia em até 1 minuto (pg_cron + http); erro = tenta de novo (até 5 vezes).
+-- A chave do Todoist fica no Vault do Supabase (nunca no site):
+--    select vault.create_secret('SUA_CHAVE_DO_TODOIST', 'todoist_token');
+-- Enviar agora (teste): select todoist_processar();     Ver a fila: select * from todoist_fila order by id desc;
+-- Sem a chave, nada é enviado; erro no Todoist nunca atrapalha a compra.
+-- ----------------------------------------------------------------------------
+do $$ begin create extension if not exists http with schema extensions; exception when others then raise notice 'http indisponível: %', sqlerrm; end $$;
+do $$ begin create extension if not exists pg_cron; exception when others then raise notice 'pg_cron indisponível: %', sqlerrm; end $$;
+
+-- 1) compra marcada → entra na fila (só se a obra tiver projeto do Todoist)
+create or replace function todoist_lista_comprada() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare proj text; itens text; rs text := '';
+begin
+  select nullif(trim(todoist_projeto), '') into proj from crono_obras where upper(trim(nome)) = upper(trim(new.obra)) limit 1;
+  if proj is null then return new; end if;
+  select string_agg('• ' || coalesce(i->>'quantidade', '') || ' ' || coalesce(nullif(i->>'unidade', ''), 'UN') || ' — ' || coalesce(i->>'material', ''), E'\n' order by o)
+    into itens from jsonb_array_elements(coalesce(new.itens, '[]'::jsonb)) with ordinality as t(i, o);
+  if coalesce(new.total, 0) > 0 then rs := E'\nTotal: R$ ' || translate(to_char(new.total, 'FM999,999,990.00'), ',.', '.,'); end if;
+  insert into todoist_fila (lista_id, obra, projeto, titulo, descricao) values (new.id, new.obra, proj,
+    '🛒 Receber material — ' || new.obra || ' (' || new.nome || ')',
+    'Compra registrada no sistema TMC em ' || to_char(new.comprada_em at time zone 'America/Fortaleza', 'DD/MM/YYYY "às" HH24:MI')
+    || coalesce(' por ' || nullif(new.comprada_por, ''), '') || E'\nObra: ' || new.obra || E'\nFornecedor: ' || coalesce(nullif(new.fornecedor, ''), '—') || rs
+    || E'\n\nItens (' || jsonb_array_length(coalesce(new.itens, '[]'::jsonb)) || E'):\n' || coalesce(itens, '—'));
+  return new;
+exception when others then return new;   -- nunca atrapalha a compra
+end $$;
+drop trigger if exists todoist_lista_comprada on listas_compra;
+create trigger todoist_lista_comprada after update of comprada_em on listas_compra for each row
+  when (old.comprada_em is null and new.comprada_em is not null) execute function todoist_lista_comprada();
+
+-- 2) chamada à API do Todoist (v1) → { status, json }
+create or replace function todoist_api(p_metodo text, p_caminho text, p_corpo jsonb default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare tk text; r record;
+begin
+  select decrypted_secret into tk from vault.decrypted_secrets where name = 'todoist_token' limit 1;
+  if coalesce(tk, '') = '' then raise exception 'sem a chave do Todoist (todoist_token no Vault)'; end if;
+  perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '15000');
+  select * into r from http((p_metodo, 'https://api.todoist.com/api/v1/' || p_caminho, array[http_header('Authorization', 'Bearer ' || tk)],
+    case when p_corpo is null then null else 'application/json' end, p_corpo::text)::http_request);
+  return jsonb_build_object('status', r.status, 'json', case when r.content ~ '^\s*[\[{]' then r.content::jsonb else to_jsonb(r.content) end);
+end $$;
+-- lista paginada (results + next_cursor) ou lista simples
+create or replace function todoist_lista(p_caminho text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare tudo jsonb := '[]'; r jsonb; cur text; pag int := 0;
+begin
+  loop
+    r := todoist_api('GET', p_caminho || case when cur is null then '' else (case when p_caminho like '%?%' then '&' else '?' end) || 'cursor=' || cur end);
+    if (r->>'status')::int >= 300 then raise exception 'Todoist % em %: %', r->>'status', p_caminho, left((r->'json')::text, 200); end if;
+    if jsonb_typeof(r->'json') = 'array' then return r->'json'; end if;
+    tudo := tudo || coalesce(r->'json'->'results', '[]');
+    cur := r->'json'->>'next_cursor'; pag := pag + 1;
+    exit when cur is null or pag >= 20;
+  end loop;
+  return tudo;
+end $$;
+-- projeto (pelo nome, sem ligar para maiúsculas/acentos) e seção "Entregas aguardadas" (cria se faltar)
+create or replace function todoist_destino(p_projeto text) returns todoist_destinos
+language plpgsql security definer set search_path = public as $$
+declare d todoist_destinos; pid text; sid text; r jsonb; chave text := upper(trim(p_projeto));
+begin
+  select * into d from todoist_destinos where projeto = chave; if found then return d; end if;
+  select x->>'id' into pid from jsonb_array_elements(todoist_lista('projects')) x
+    where upper(translate(trim(x->>'name'), 'áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ', 'aaaaeeiooouc' || 'AAAAEEIOOOUC')) = upper(translate(chave, 'áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ', 'aaaaeeiooouc' || 'AAAAEEIOOOUC'))
+      and coalesce((x->>'is_archived')::boolean, false) = false limit 1;
+  if pid is null then raise exception 'projeto "%" não encontrado no Todoist', p_projeto; end if;
+  select x->>'id' into sid from jsonb_array_elements(todoist_lista('sections?project_id=' || pid)) x
+    where upper(trim(x->>'name')) = 'ENTREGAS AGUARDADAS' limit 1;
+  if sid is null then
+    r := todoist_api('POST', 'sections', jsonb_build_object('name', 'Entregas aguardadas', 'project_id', pid));
+    if (r->>'status')::int >= 300 then raise exception 'não consegui criar a seção: % %', r->>'status', left((r->'json')::text, 200); end if;
+    sid := r->'json'->>'id';
+  end if;
+  insert into todoist_destinos values (chave, pid, sid, now()) on conflict (projeto) do update set project_id = excluded.project_id, section_id = excluded.section_id, atualizado_em = now()
+    returning * into d;
+  return d;
+end $$;
+-- 3) envia o que está na fila (o pg_cron chama a cada minuto; dá para chamar na mão: select todoist_processar();)
+create or replace function todoist_processar() returns text
+language plpgsql security definer set search_path = public as $$
+declare f todoist_fila; d todoist_destinos; r jsonb; ok int := 0; er int := 0;
+begin
+  if not exists (select 1 from vault.decrypted_secrets where name = 'todoist_token') then return 'sem a chave do Todoist'; end if;
+  for f in select * from todoist_fila where enviado_em is null and tentativas < 5 order by id limit 20 for update skip locked loop
+    begin
+      d := todoist_destino(f.projeto);
+      r := todoist_api('POST', 'tasks', jsonb_build_object('content', left(f.titulo, 500), 'description', left(f.descricao, 15000), 'project_id', d.project_id, 'section_id', d.section_id));
+      if (r->>'status')::int in (400, 404) then delete from todoist_destinos where projeto = upper(trim(f.projeto)); end if;   -- projeto/seção apagados: procura de novo
+      if (r->>'status')::int >= 300 then raise exception 'Todoist %: %', r->>'status', left((r->'json')::text, 300); end if;
+      update todoist_fila set enviado_em = now(), task_id = r->'json'->>'id', erro = null, tentativas = tentativas + 1 where id = f.id; ok := ok + 1;
+    exception when others then
+      update todoist_fila set tentativas = tentativas + 1, erro = left(sqlerrm, 500) where id = f.id; er := er + 1;
+    end;
+  end loop;
+  return ok || ' enviada(s), ' || er || ' com erro';
+end $$;
+revoke all on function todoist_api(text, text, jsonb) from public, anon, authenticated;
+revoke all on function todoist_lista(text) from public, anon, authenticated;
+revoke all on function todoist_destino(text) from public, anon, authenticated;
+revoke all on function todoist_processar() from public, anon, authenticated;
+do $$ begin
+  perform cron.unschedule(jobid) from cron.job where jobname = 'todoist';
+  perform cron.schedule('todoist', '* * * * *', 'select todoist_processar()');
+exception when others then raise notice 'pg_cron: %', sqlerrm; end $$;
+
