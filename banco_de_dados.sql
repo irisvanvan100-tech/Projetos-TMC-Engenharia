@@ -344,6 +344,9 @@ create table if not exists todoist_destinos (       -- projeto e seção já enc
   atualizado_em timestamptz not null default now()
 );
 alter table todoist_destinos enable row level security;   -- sem regras: o site não lê nem altera
+alter table todoist_fila add column if not exists req_id bigint;              -- pedido enviado (pg_net), confirmado no minuto seguinte
+alter table todoist_destinos alter column section_id drop not null;           -- seção sendo criada
+alter table todoist_destinos add column if not exists sec_req bigint;
 
 -- ----------------------------------------------------------------------------
 -- 4b-2) FORNECEDORES E COTAÇÕES (menu Obras › Cotações)
@@ -1497,6 +1500,7 @@ notify pgrst, 'reload schema';
 -- Sem a chave, nada é enviado; erro no Todoist nunca atrapalha a compra.
 -- ----------------------------------------------------------------------------
 do $$ begin create extension if not exists http with schema extensions; exception when others then raise notice 'http indisponível: %', sqlerrm; end $$;
+do $$ begin create extension if not exists pg_net; exception when others then raise notice 'pg_net indisponível: %', sqlerrm; end $$;
 do $$ begin create extension if not exists pg_cron; exception when others then raise notice 'pg_cron indisponível: %', sqlerrm; end $$;
 
 -- 1) compra marcada → entra na fila (só se a obra tiver projeto do Todoist)
@@ -1522,34 +1526,36 @@ create trigger todoist_lista_comprada after update of comprada_em on listas_comp
   when (old.comprada_em is null and new.comprada_em is not null) execute function todoist_lista_comprada();
 
 -- 2) chamada à API do Todoist (v1) → { status, json }
--- O corpo vai em JSON; se o Todoist não ler (ARGUMENT_MISSING), tenta como formulário e, por último, no endereço.
-create or replace function todoist_url(t text) returns text language sql immutable as $$
-  select coalesce(string_agg(case when b between 48 and 57 or b between 65 and 90 or b between 97 and 122 or b in (45, 46, 95, 126) then chr(b)
-    else '%' || upper(lpad(to_hex(b), 2, '0')) end, '' order by i), '')
-  from (select i, get_byte(convert_to(t, 'UTF8'), i) as b from generate_series(0, octet_length(convert_to(t, 'UTF8')) - 1) i) x
-$$;
-create or replace function todoist_form(p jsonb) returns text language sql immutable as $$
-  select coalesce(string_agg(key || '=' || todoist_url(value), '&'), '') from jsonb_each_text(p)
-$$;
+-- buscas (GET) pela extensão http: resposta na hora
 create or replace function todoist_api(p_metodo text, p_caminho text, p_corpo jsonb default null) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare tk text; r record; url text := 'https://api.todoist.com/api/v1/' || p_caminho;
+declare tk text; r record;
 begin
   select decrypted_secret into tk from vault.decrypted_secrets where name = 'todoist_token' limit 1;
   if coalesce(tk, '') = '' then raise exception 'sem a chave do Todoist (todoist_token no Vault)'; end if;
   perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '15000');
-  if p_corpo is null then
-    select * into r from http((p_metodo, url, array[http_header('Authorization', 'Bearer ' || trim(tk))], null, null)::http_request);
-  else
-    select * into r from http((p_metodo, url, array[http_header('Authorization', 'Bearer ' || trim(tk))], 'application/json', p_corpo::text)::http_request);
-    if r.status = 400 and r.content like '%ARGUMENT_MISSING%' then
-      select * into r from http((p_metodo, url, array[http_header('Authorization', 'Bearer ' || trim(tk))], 'application/x-www-form-urlencoded', todoist_form(p_corpo))::http_request);
-    end if;
-    if r.status = 400 and r.content like '%ARGUMENT_MISSING%' then
-      select * into r from http((p_metodo, url || (case when url like '%?%' then '&' else '?' end) || todoist_form(p_corpo), array[http_header('Authorization', 'Bearer ' || trim(tk))], null, null)::http_request);
-    end if;
-  end if;
+  select * into r from http(('GET', 'https://api.todoist.com/api/v1/' || p_caminho, array[http_header('Authorization', 'Bearer ' || trim(tk))], null, null)::http_request);
   return jsonb_build_object('status', r.status, 'json', case when r.content ~ '^\s*[\[{]' then r.content::jsonb else to_jsonb(r.content) end);
+end $$;
+-- envios (POST) pelo pg_net: o pedido sai quando a rodada termina; a resposta é lida na rodada seguinte
+create or replace function todoist_post(p_caminho text, p_corpo jsonb) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare tk text;
+begin
+  select decrypted_secret into tk from vault.decrypted_secrets where name = 'todoist_token' limit 1;
+  if coalesce(tk, '') = '' then raise exception 'sem a chave do Todoist (todoist_token no Vault)'; end if;
+  return net.http_post(url := 'https://api.todoist.com/api/v1/' || p_caminho, body := p_corpo,
+    headers := jsonb_build_object('Authorization', 'Bearer ' || trim(tk), 'Content-Type', 'application/json'), timeout_milliseconds := 15000);
+end $$;
+-- resposta de um envio: null = ainda não chegou | { status, json }
+create or replace function todoist_resp(p_req bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare x record;
+begin
+  select status_code, content, error_msg into x from net._http_response where id = p_req;
+  if not found then return null; end if;
+  return jsonb_build_object('status', coalesce(x.status_code, 0), 'json',
+    case when x.content ~ '^\s*[\[{]' then x.content::jsonb else to_jsonb(coalesce(x.content, x.error_msg, 'sem resposta')) end);
 end $$;
 -- lista paginada (results + next_cursor) ou lista simples
 create or replace function todoist_lista(p_caminho text) returns jsonb
@@ -1571,47 +1577,66 @@ create or replace function todoist_destino(p_projeto text) returns todoist_desti
 language plpgsql security definer set search_path = public as $$
 declare d todoist_destinos; pid text; sid text; r jsonb; chave text := upper(trim(p_projeto));
 begin
-  select * into d from todoist_destinos where projeto = chave; if found then return d; end if;
+  select * into d from todoist_destinos where projeto = chave;
+  if found and d.section_id is not null then return d; end if;
+  if found and d.sec_req is not null then                      -- seção pedida na rodada anterior
+    r := todoist_resp(d.sec_req);
+    if r is null then return d; end if;                         -- ainda não respondeu
+    if (r->>'status')::int between 200 and 299 then
+      update todoist_destinos set section_id = r->'json'->>'id', sec_req = null, atualizado_em = now() where projeto = chave returning * into d; return d;
+    end if;
+    delete from todoist_destinos where projeto = chave;
+    raise exception 'não consegui criar a seção: % %', r->>'status', left((r->'json')::text, 200);
+  end if;
+  delete from todoist_destinos where projeto = chave;
   select x->>'id' into pid from jsonb_array_elements(todoist_lista('projects')) x
     where upper(translate(trim(x->>'name'), 'áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ', 'aaaaeeiooouc' || 'AAAAEEIOOOUC')) = upper(translate(chave, 'áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ', 'aaaaeeiooouc' || 'AAAAEEIOOOUC'))
       and coalesce((x->>'is_archived')::boolean, false) = false limit 1;
   if pid is null then raise exception 'projeto "%" não encontrado no Todoist', p_projeto; end if;
   select x->>'id' into sid from jsonb_array_elements(todoist_lista('sections?project_id=' || pid)) x
     where upper(trim(x->>'name')) = 'ENTREGAS AGUARDADAS' limit 1;
-  if sid is null then
-    r := todoist_api('POST', 'sections', jsonb_build_object('name', 'Entregas aguardadas', 'project_id', pid));
-    if (r->>'status')::int >= 300 then raise exception 'não consegui criar a seção: % %', r->>'status', left((r->'json')::text, 200); end if;
-    sid := r->'json'->>'id';
-  end if;
-  insert into todoist_destinos values (chave, pid, sid, now()) on conflict (projeto) do update set project_id = excluded.project_id, section_id = excluded.section_id, atualizado_em = now()
+  insert into todoist_destinos (projeto, project_id, section_id, sec_req) values (chave, pid, sid,
+    case when sid is null then todoist_post('sections', jsonb_build_object('name', 'Entregas aguardadas', 'project_id', pid)) end)
     returning * into d;
   return d;
 end $$;
 -- 3) envia o que está na fila (o pg_cron chama a cada minuto; dá para chamar na mão: select todoist_processar();)
 create or replace function todoist_processar() returns text
 language plpgsql security definer set search_path = public as $$
-declare f todoist_fila; d todoist_destinos; r jsonb; ok int := 0; er int := 0;
+declare f todoist_fila; d todoist_destinos; r jsonb; ok int := 0; env int := 0; er int := 0; esp int := 0;
 begin
   begin if not exists (select 1 from vault.decrypted_secrets where name = 'todoist_token') then return 'sem a chave do Todoist'; end if;
   exception when others then return 'sem o cofre (Vault) do Supabase'; end;
   for f in select * from todoist_fila where enviado_em is null and tentativas < 5 order by id limit 20 for update skip locked loop
     begin
+      if f.req_id is not null then                               -- tarefa enviada na rodada anterior: confere a resposta
+        r := todoist_resp(f.req_id);
+        if r is null then esp := esp + 1; continue; end if;
+        if (r->>'status')::int between 200 and 299 then
+          update todoist_fila set enviado_em = now(), task_id = r->'json'->>'id', erro = null where id = f.id; ok := ok + 1; continue;
+        end if;
+        if (r->>'status')::int in (400, 404) then delete from todoist_destinos where projeto = upper(trim(f.projeto)); end if;
+        update todoist_fila set req_id = null where id = f.id;
+        raise exception 'Todoist %: %', r->>'status', left((r->'json')::text, 300);
+      end if;
       d := todoist_destino(f.projeto);
-      r := todoist_api('POST', 'tasks', jsonb_build_object('content', left(f.titulo, 500), 'description', left(f.descricao, 15000), 'project_id', d.project_id, 'section_id', d.section_id));
-      if (r->>'status')::int in (400, 404) then delete from todoist_destinos where projeto = upper(trim(f.projeto)); end if;   -- projeto/seção apagados: procura de novo
-      if (r->>'status')::int >= 300 then raise exception 'Todoist %: %', r->>'status', left((r->'json')::text, 300); end if;
-      update todoist_fila set enviado_em = now(), task_id = r->'json'->>'id', erro = null, tentativas = tentativas + 1 where id = f.id; ok := ok + 1;
+      if d.section_id is null then esp := esp + 1; continue; end if;   -- seção sendo criada: na próxima rodada
+      update todoist_fila set req_id = todoist_post('tasks', jsonb_build_object('content', left(f.titulo, 500), 'description', left(f.descricao, 15000),
+        'project_id', d.project_id, 'section_id', d.section_id)), tentativas = tentativas + 1 where id = f.id;
+      env := env + 1;
     exception when others then
       update todoist_fila set tentativas = tentativas + 1, erro = left(sqlerrm, 500) where id = f.id; er := er + 1;
     end;
   end loop;
-  return ok || ' enviada(s), ' || er || ' com erro';
+  return ok || ' confirmada(s), ' || env || ' enviada(s) agora, ' || esp || ' aguardando, ' || er || ' com erro';
 end $$;
 revoke all on function todoist_api(text, text, jsonb) from public, anon, authenticated;
-update todoist_fila set tentativas = 0, erro = null where enviado_em is null;   -- compras que ficaram com erro: tenta de novo
+update todoist_fila set tentativas = 0, erro = null, req_id = null where enviado_em is null and (erro is not null or tentativas >= 5);   -- compras que ficaram com erro: tenta de novo
 revoke all on function todoist_lista(text) from public, anon, authenticated;
 revoke all on function todoist_destino(text) from public, anon, authenticated;
 revoke all on function todoist_processar() from public, anon, authenticated;
+revoke all on function todoist_post(text, jsonb) from public, anon, authenticated;
+revoke all on function todoist_resp(bigint) from public, anon, authenticated;
 do $$ begin
   perform cron.unschedule(jobid) from cron.job where jobname = 'todoist';
   perform cron.schedule('todoist', '* * * * *', 'select todoist_processar()');
