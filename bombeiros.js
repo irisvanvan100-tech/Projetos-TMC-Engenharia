@@ -6,14 +6,14 @@
 // Carrega DEPOIS do terceirizados.js (usa T, terDe, capT, registrarT, editor, perfil, SETORES).
 // ============================================================
 const ETAPAS_B = [   // [nome, %, [setor, item, parte da etapa]...]
-  ['Contrapiso', 19, [['INSTALAÇÕES', 'INFRA HIDRÁULICA + DADOS PARA CONTRAPISO', 1]]],
+  ['Contrapiso', 20, [['INSTALAÇÕES', 'INFRA HIDRÁULICA + DADOS PARA CONTRAPISO', 1]]],
   ['Laje', 8, [['ESTRUTURA E ALVENARIA - TÉRREO', 'MONTAGEM DE LAJE', 0.5], ['ESTRUTURA E ALVENARIA - SUPERIOR', 'MONTAGEM DE LAJE SUPERIOR', 0.5]]],
   ['Infra elétrica', 20, [['INSTALAÇÕES', 'INFRA ELÉTRICA APTOS + CAIXINHAS', 1]]],
   ['Infra hidráulica e gás', 24, [['INSTALAÇÕES', 'INFRA HIDRÁULICA APTOS', 20 / 24], ['INSTALAÇÕES', 'INFRA GÁS', 4 / 24]]],
   ['Muros / guarita', 10, [['INSTALAÇÕES', 'INFRA ELÉTRICA MUROS', 1]]],
-  ["Caixa d'água", 10, [['INSTALAÇÕES', "CAIXAS D'ÁGUA", 1]]],
+  ["Caixa d'água", 11, [['INSTALAÇÕES', "CAIXAS D'ÁGUA", 1]]],
   ['Louças e metais', 5, [['ACABAMENTOS', 'INSTALAÇÃO DE LOUÇAS E METAIS', 1]]],
-  ['Verificações', 4, [['VERIFICAÇÕES', 'ÁGUA', 0.5], ['VERIFICAÇÕES', 'ENERGIA', 0.5]]]
+  ['Verificações', 2, [['VERIFICAÇÕES', 'ÁGUA', 0.5], ['VERIFICAÇÕES', 'ENERGIA', 0.5]]]
 ];
 const APTS_B = ['101', '102', '201', '202'], NIV_B = { A: 25, B: 50, C: 75, D: 100 };
 const BB = { obra: null, contrato: null, pags: [], st: {}, carregando: false, erro: null, ed: false };
