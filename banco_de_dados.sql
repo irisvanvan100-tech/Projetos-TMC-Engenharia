@@ -1012,6 +1012,10 @@ create policy "compras ve movimentos" on movimentos for select to authenticated 
 drop policy if exists "compras ve andamento" on crono_status;
 create policy "compras ve andamento" on crono_status for select to authenticated using ((select pode_ver_modulo('material')));   -- avisos de compra
 create policy "compras lanca entradas" on movimentos for insert to authenticated with check (tipo = 'E' and (select pode_editar_modulo('material')));
+-- só o administrador apaga lançamentos do estoque (o estoquista lança, mas não apaga). Entregas apagadas em Compras
+-- continuam tirando a entrada sozinhas (a função do gatilho roda como dono do banco).
+drop policy if exists "so admin apaga movimentos" on movimentos;
+create policy "so admin apaga movimentos" on movimentos as restrictive for delete to authenticated using ((select eh_admin()));
 create policy "material ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('material')));    -- obra da entrega de material
 create policy "prestacao ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('prestacao')));  -- obra do lançamento da Prestação de contas
 create policy "vendas ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('vendas')));          -- obras entregues e blocos

@@ -27,6 +27,14 @@ select,input{padding:10px;border-radius:10px;border:1px solid var(--borda);width
 .chips{display:flex;gap:6px;overflow:auto;padding-bottom:4px;margin:6px 0}
 .chips button{white-space:nowrap;border:1px solid var(--oliva);background:#fff;color:var(--oliva);border-radius:20px;padding:7px 12px;cursor:pointer}
 .chips button.on{background:var(--oliva);color:#fff}
+.hTab{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#f1efe8;border-radius:12px;padding:4px;margin:8px 0}
+.hTab button{border:0;background:transparent;border-radius:9px;padding:9px;font:inherit;font-weight:600;color:#6e7468;cursor:pointer}
+.hTab button span{font-size:12px;font-weight:500;background:#0000000d;border-radius:10px;padding:1px 7px;margin-left:4px}
+.hTab button.on{background:#fff;box-shadow:0 1px 3px #0002}.hTab button.on.e{color:#2f7a3f}.hTab button.on.s{color:#b4532a}
+tr.hDia td{background:#f7f5ef;font-size:12px;font-weight:700;color:#6e7468;text-transform:capitalize;padding:6px 8px}
+.hBusca{display:flex;gap:6px;align-items:center}.hBusca input{flex:1;min-width:0}
+.hPdf{border:1px solid var(--borda,#e3dfd4);background:#fff;color:#6e7468;border-radius:8px;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}.hPdf:hover{color:var(--oliva);border-color:var(--oliva)}
+.hRes{background:#f3f6ef;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:6px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
 td.n,th.n{text-align:right;white-space:nowrap}
@@ -286,7 +294,7 @@ async function salvaMov() {
   const mat = materiais.find(x => x.nome.toLowerCase() === nome.toLowerCase());
   if (!mat) return toast(nome ? 'Material não cadastrado. Use "+ Novo material" primeiro.' : 'Escolha o material.');
   if (!(q > 0)) return toast('Informe a quantidade.');
-  const r = await gravarMovimentos([{ mat: mat.nome, q, preco: $('mp').value }], 'btnSalvar', 'Salvar');
+  const r = await gravarMovimentos([{ mat: mat.nome, q, preco: $('mp')?.value || '' }], 'btnSalvar', 'Salvar');
   if (r) { toast(`${r.tipo === 'E' ? 'Entrada' : 'Saída'} salva em ${r.obra}.`); render(); }
 }
 async function salvaLista() {
@@ -415,6 +423,7 @@ async function novoMat() {
 }
 async function delMov(id) {
   const m = movs.find(x => x.id === id);
+  if (!perfil?.admin) return toast('Só o administrador pode excluir lançamentos do estoque.');
   if (!await confirmar(`Excluir o lançamento "${m.tipo === 'E' ? 'Entrada' : 'Saída'} de ${num(m.quantidade)} × ${m.material}"?`)) return;
   try {
     ok(await sb.from('movimentos').delete().eq('id', id));
@@ -443,7 +452,7 @@ function formLanc() {
   <input id="mq" inputmode="decimal" placeholder="Quantidade">` : `<label class="muted" for="ml">Um item por linha, com a quantidade no começo ou no fim. Ex.: <i>10 laje</i> • <i>cano 25 - 6</i> • <i>cabo 2,5 azul 100</i></label>
   <textarea id="ml" placeholder="10 laje&#10;cano 25mm 6&#10;joelho 25 - 20&#10;cabo 2,5 azul 100">${esc(st.lista || '')}</textarea>
   <button class="btn sec" id="btnIdent">🔎 Identificar materiais</button><div id="conf"></div>`}
-  <div id="ent" class="oculto"><div class="row">${st.modo === 'um' ? '<input id="mp" inputmode="decimal" placeholder="Preço unitário R$">' : ''}<input id="mnf" placeholder="Nº da nota"></div><input id="mfo" placeholder="Fornecedor">
+  <div id="ent" class="oculto"><div class="row">${st.modo === 'um' && veR() ? '<input id="mp" inputmode="decimal" placeholder="Preço unitário R$">' : ''}<input id="mnf" placeholder="Nº da nota"></div><input id="mfo" placeholder="Fornecedor">
   <label class="muted" for="mf">Foto da nota fiscal (opcional)</label><input id="mf" type="file" accept="image/*" capture="environment"></div>
   ${st.modo === 'um' ? '<button class="btn" id="btnSalvar">Salvar</button>' : '<button class="btn" id="btnSalvarLista">Salvar todos</button>'}</div>`;
 }
@@ -460,10 +469,12 @@ function desenhaConf() {
       ${sug.length ? `<optgroup label="Parecidos">${sug.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}</optgroup>` : ''}
       <optgroup label="Todos os materiais">${materiais.map(m => `<option value="${esc(m.nome)}">${esc(m.nome)}</option>`).join('')}</optgroup></select>
     <div class="row"><input class="q" data-ci="${i}" data-campo="q" inputmode="decimal" placeholder="Qtd." value="${c.q ?? ''}" aria-label="Quantidade da linha ${i + 1}">
-    ${ent ? `<input data-ci="${i}" data-campo="preco" inputmode="decimal" placeholder="Preço un. R$" value="${esc(c.preco)}" aria-label="Preço da linha ${i + 1}">` : ''}
+    ${ent && veR() ? `<input data-ci="${i}" data-campo="preco" inputmode="decimal" placeholder="Preço un. R$" value="${esc(c.preco)}" aria-label="Preço da linha ${i + 1}">` : ''}
     <button class="pq" data-novomat="${i}" title="Cadastrar como material novo">+ Novo</button><button class="pq" data-tiralinha="${i}" aria-label="Tirar linha ${i + 1}">✕</button></div></div>`;
   }).join('');
 }
+// Valores em R$: só quem cuida de dinheiro (admin, Compras, Orçamentos, Físico-financeiro). O estoquista vê só quantidades.
+const veR = () => !!perfil?.admin || ['material', 'orcamentos', 'fisico'].some(k => (perfil?.[k] || 'nenhum') !== 'nenhum');
 function linhasSaldo() {
   const b = st.busca.toLowerCase();
   const lista = materiais.filter(m => (st.cat === 'TODAS' || m.categoria === st.cat) && m.nome.toLowerCase().includes(b));
@@ -471,10 +482,11 @@ function linhasSaldo() {
   const linhas = lista.map(m => {
     const r = resumo[m.nome], s = r ? r.saldo : 0, p = medio(m.nome), v = r ? r.emEstoque : 0; total += v;
     return `<tr><td>${esc(bonito(m.nome))}<div class="muted">${esc(bonito(m.categoria))}${m.comprimento ? ` • peça de ${metros(m.comprimento)} m` : m.unidade ? ' • ' + esc(m.unidade) : ''}</div>${perfil?.admin ? `<div class="adm"><button class="pq" data-ren="${esc(m.nome)}" type="button">✏️ Renomear</button><button class="pq" data-unid="${esc(m.nome)}" type="button">📏 Unidade</button><button class="pq" data-apaga="${esc(m.nome)}" type="button">🗑 Apagar</button></div>` : ''}</td><td class="n ${s < 0 ? 'neg' : ''}">${num(s)}</td>
-      <td class="n">${v ? '<b>' + brl(v) + '</b>' : s > 0 && p == null ? '<span class="muted">sem preço</span>' : '–'}${p != null ? '<div class="muted">méd. ' + brl(p) + '/un</div>' : ''}</td></tr>`;
+      ${!veR() ? '' : `<td class="n">${v ? '<b>' + brl(v) + '</b>' : s > 0 && p == null ? '<span class="muted">sem preço</span>' : '–'}${p != null ? '<div class="muted">méd. ' + brl(p) + '/un</div>' : ''}</td>`}</tr>`;
   }).join('');
   if (!linhas) return '<tr><td colspan="3" class="muted">Nenhum material encontrado.</td></tr>';
   const filtrado = st.cat !== 'TODAS' || st.busca;
+  if (!veR()) return linhas;
   return linhas + `<tr class="tot"><td colspan="2"><b>Valor ${filtrado ? 'desta lista' : 'total em estoque'}</b></td><td class="n"><b>${brl(total)}</b></td></tr>`;
 }
 function rS() {
@@ -484,6 +496,12 @@ function rS() {
   const semPreco = materiais.filter(m => (resumo[m.nome]?.saldo ?? 0) > 0 && medio(m.nome) == null).length;
   const porCat = {}; materiais.forEach(m => { const v = resumo[m.nome]?.emEstoque || 0; if (v) porCat[m.categoria] = (porCat[m.categoria] || 0) + v; });
   const cats3 = Object.entries(porCat).sort((a, b) => ordemCat(a[0], b[0]));
+  if (!veR()) return formLanc() + `<div class="resumo"><div>Materiais com saldo<b>${comSaldo}</b></div><div>Saldo negativo<b class="${neg ? 'neg' : ''}">${neg}</b></div></div>
+  <div class="card"><label class="muted" for="fo">Mostrar estoque de</label>${selObras('fo', 'Todas as obras (soma)', st.obraFiltro)}
+  <input id="busca" placeholder="🔍 Buscar material" value="${esc(st.busca)}" autocomplete="off">
+  <div class="chips">${cats.map(c => `<button class="${c === st.cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c === 'TODAS' ? 'Todas' : bonito(c))}</button>`).join('')}</div>
+  <button class="btn sec editor" id="btnNovoMat">+ Novo material</button>
+  <table><thead><tr><th>Material</th><th class="n">Saldo</th></tr></thead><tbody id="tabSaldo">${linhasSaldo()}</tbody></table></div>`;
   return formLanc() + `<div class="valor"><span>Valor do estoque${st.obraFiltro ? ' • ' + esc(st.obraFiltro) : ' • todas as obras'}</span><b>${brl(valorEst)}</b>
     ${semPreco ? `<small>⚠️ ${semPreco} ${semPreco === 1 ? 'material com saldo não tem' : 'materiais com saldo não têm'} preço de compra e ${semPreco === 1 ? 'não entra' : 'não entram'} no valor.</small>` : ''}
     ${cats3.length > 1 ? `<details><summary>Por categoria</summary><table>${cats3.map(([c, v]) => `<tr><td>${esc(c)}</td><td class="n">${brl(v)}</td><td class="n muted">${(v / valorEst * 100).toFixed(0)}%</td></tr>`).join('')}</table></details>` : ''}</div>
@@ -494,11 +512,54 @@ function rS() {
   <button class="btn sec editor" id="btnNovoMat">+ Novo material</button>
   <table><thead><tr><th>Material</th><th class="n">Saldo</th><th class="n">Valor</th></tr></thead><tbody id="tabSaldo">${linhasSaldo()}</tbody></table></div>`;
 }
+// Histórico separado: ⬆️ Entradas (o que chegou) e ⬇️ Saídas (o que foi usado), agrupado por dia, com busca de material
+const diaDe = d => { const x = new Date(d), h = new Date(), on = new Date(h - 864e5); const k = x.toDateString();
+  return k === h.toDateString() ? 'Hoje' : k === on.toDateString() ? 'Ontem' : x.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }); };
+function linhasHist() {
+  const t = st.hist || 'E', q = semAcento(st.buscaH || '').toUpperCase(), daObra = movs.filter(m => !st.obraFiltro || m.obra === st.obraFiltro),
+    acha = m => !q || semAcento(m.material).toUpperCase().includes(q), l = daObra.filter(m => m.tipo === t && acha(m)).sort((a, b) => a.criado_em < b.criado_em ? 1 : -1).slice(0, 300);
+  let dia = '', h = '';
+  l.forEach(m => { const d = diaDe(m.criado_em); if (d !== dia) { dia = d; h += `<tr class="hDia"><td colspan="3">${esc(d)}</td></tr>`; }
+    h += `<tr><td><b>${num(m.quantidade)}</b> × ${esc(m.material)}${!st.obraFiltro ? `<div class="muted"><b>${m.obra ? esc(m.obra) : 'sem obra'}</b></div>` : ''}
+    <div class="muted">${new Date(m.criado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${m.usuario ? ' • ' + esc(m.usuario) : ''}${m.fornecedor ? ' • ' + esc(m.fornecedor) : ''}${m.nota ? ' • ' + esc(m.nota) : ''}${+m.preco && veR() ? ' • ' + brl(m.preco) + '/un' : ''}</div></td>
+    <td>${m.foto ? `<button class="pq" data-foto="${esc(m.foto)}">🧾 Nota</button>` : ''}</td>${perfil?.admin ? `<td><button class="pq" data-del="${m.id}" aria-label="Excluir">🗑</button></td>` : ''}</tr>`; });
+  const soma = tp => daObra.filter(m => m.tipo === tp && acha(m)).reduce((a, m) => a + +m.quantidade, 0);
+  const res = q ? `<div class="hRes">Com “${esc(st.buscaH)}”: entrou <b>${num(soma('E'))}</b> • saiu <b>${num(soma('S'))}</b> • saldo <b>${num(soma('E') - soma('S'))}</b></div>` : '';
+  return res + `<table>${h || `<tr><td class="muted">${q ? 'Nada encontrado.' : t === 'E' ? 'Nenhuma entrada ainda.' : 'Nenhuma saída ainda.'}</td></tr>`}</table>`;
+}
+// PDF do histórico que está na tela (Entradas ou Saídas, da obra escolhida e com a busca)
+async function pdfHist() {
+  const t = st.hist || 'E', ent = t === 'E', din = ent && veR(), q = semAcento(st.buscaH || '').toUpperCase(),
+    l = movs.filter(m => m.tipo === t && (!st.obraFiltro || m.obra === st.obraFiltro) && (!q || semAcento(m.material).toUpperCase().includes(q))).sort((a, b) => a.criado_em < b.criado_em ? 1 : -1);
+  if (!l.length) return toast('Nada para colocar no PDF.');
+  const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), M = 12, un = n => unidadeMat(materiais.find(x => x.nome === n));
+  try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
+  doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text(ent ? 'ENTRADAS DE MATERIAL' : 'SAÍDAS DE MATERIAL', 52, 17);
+  doc.setFontSize(10); doc.setFont(undefined, 'normal');
+  doc.text(`Obra: ${st.obraFiltro || 'Todas as obras'}${st.buscaH ? ` • Material: ${st.buscaH}` : ''}`, 52, 23);
+  doc.text(`${l.length} ${l.length === 1 ? 'lançamento' : 'lançamentos'} • de ${fmtData(l.at(-1).criado_em.slice(0, 10))} a ${fmtData(l[0].criado_em.slice(0, 10))} • gerado em ${new Date().toLocaleDateString('pt-BR')}`, 52, 28);
+  const dt = m => new Date(m.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), r = { halign: 'right' },
+    tot = l.reduce((a, m) => a + m.quantidade * (+m.preco || 0), 0);
+  const head = [['Data', ...(st.obraFiltro ? [] : ['Obra']), 'Material', { content: 'Qtd', styles: r }, 'Un', ...(ent ? ['Fornecedor / nota'] : []), ...(din ? [{ content: 'Preço/un', styles: r }, { content: 'Total', styles: r }] : []), 'Lançado por']];
+  const body = l.map(m => [dt(m), ...(st.obraFiltro ? [] : [m.obra || '']), m.material, { content: num(m.quantidade), styles: r }, un(m.material),
+    ...(ent ? [[m.fornecedor, m.nota].filter(Boolean).join(' • ')] : []), ...(din ? [{ content: +m.preco ? brl(m.preco) : '', styles: r }, { content: +m.preco ? brl(m.quantidade * m.preco) : '', styles: r }] : []), m.usuario || '']);
+  // rodapé: com busca soma a quantidade (mesmo material); nas entradas soma o valor
+  const nCol = head[0].length, fr = Array(nCol).fill(''); fr[0] = 'TOTAL';
+  if (q) fr[st.obraFiltro ? 2 : 3] = { content: num(l.reduce((a, m) => a + +m.quantidade, 0)), styles: r };
+  if (din && tot) fr[nCol - 2] = { content: brl(tot), styles: r };
+  const foot = q || (din && tot) ? [fr] : undefined;
+  doc.autoTable({ startY: 38, margin: { left: M, right: M }, styles: { fontSize: 8, cellPadding: 1.5 }, headStyles: { fillColor: ent ? [63, 122, 79] : [180, 83, 42] },
+    head, body, foot, footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold' }, showFoot: 'lastPage',
+    didDrawPage: () => { doc.setFontSize(7); doc.setTextColor(110); doc.text(`TMC Engenharia • Estoque • ${ent ? 'Entradas' : 'Saídas'} • página ${doc.getNumberOfPages()}`, M, 290); doc.setTextColor(20); } });
+  doc.save(nomeArquivo(ent ? 'entradas' : 'saidas', st.obraFiltro || 'todas_obras', st.buscaH || '', hojeISO()));
+}
 function rM() {
-  const lista = movs.filter(m => !st.obraFiltro || m.obra === st.obraFiltro).slice().reverse().slice(0, 200);
-  return formLanc() + `<div class="card"><label class="muted" for="fo">Mostrar estoque de</label>${selObras('fo', 'Todas as obras (soma)', st.obraFiltro)}<b>Últimos lançamentos</b><table>${lista.map(m => `<tr><td>${m.tipo === 'E' ? '⬆️' : '⬇️'} ${num(m.quantidade)} × ${esc(m.material)}${!st.obraFiltro ? `<div class="muted"><b>${m.obra ? esc(m.obra) : 'sem obra'}</b></div>` : ''}
-    <div class="muted">${fmtDH(m.criado_em)}${m.usuario ? ' • ' + esc(m.usuario) : ''}${m.fornecedor ? ' • ' + esc(m.fornecedor) : ''}${m.nota ? ' • NF ' + esc(m.nota) : ''}${+m.preco ? ' • ' + brl(m.preco) + '/un' : ''}</div></td>
-    <td>${m.foto ? `<button class="pq" data-foto="${esc(m.foto)}">🧾 Nota</button>` : ''}</td><td class="editor"><button class="pq" data-del="${m.id}" aria-label="Excluir">🗑</button></td></tr>`).join('') || '<tr><td class="muted">Nada lançado ainda.</td></tr>'}</table></div>`;
+  const daObra = movs.filter(m => !st.obraFiltro || m.obra === st.obraFiltro), nE = daObra.filter(m => m.tipo === 'E').length, t = st.hist || 'E';
+  return formLanc() + `<div class="card"><label class="muted" for="fo">Mostrar estoque de</label>${selObras('fo', 'Todas as obras (soma)', st.obraFiltro)}
+    <b style="display:block;margin-top:10px">Histórico</b>
+    <div class="hTab" role="tablist"><button type="button" role="tab" data-hist="E" aria-selected="${t === 'E'}" class="${t === 'E' ? 'on e' : ''}">⬆️ Entradas <span>${nE}</span></button><button type="button" role="tab" data-hist="S" aria-selected="${t === 'S'}" class="${t === 'S' ? 'on s' : ''}">⬇️ Saídas <span>${daObra.length - nE}</span></button></div>
+    <div class="hBusca"><input id="buscaH" placeholder="🔍 Buscar material no histórico" value="${esc(st.buscaH || '')}" autocomplete="off"><button type="button" class="hPdf" id="btnPdfH" title="Baixar PDF ${t === 'E' ? 'das entradas' : 'das saídas'}" aria-label="Baixar PDF ${t === 'E' ? 'das entradas' : 'das saídas'}">📄 PDF</button></div>
+    <div id="hist">${linhasHist()}</div></div>`;
 }
 // Modelo do bloco: só o administrador vê e altera (o banco também só deixa o admin alterar)
 const veModelo = () => !!perfil?.admin;
@@ -518,6 +579,8 @@ $('mod').onclick = () => { $('mod').classList.add('oculto'); $('modimg').src = '
 $('app').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.cat) { st.cat = b.dataset.cat; render(); }
+  else if (b.dataset.hist) { st.hist = b.dataset.hist; render(); }
+  else if (b.id === 'btnPdfH') pdfHist().catch(x => toast('Não foi possível gerar o PDF: ' + msg(x)));
   else if (b.dataset.foto) verFoto(b.dataset.foto);
   else if (b.dataset.del) delMov(+b.dataset.del);
   else if (b.id === 'btnNovoMat') novoMat();
@@ -543,6 +606,7 @@ $('app').addEventListener('change', e => {
   if (e.target.id === 'fo') { st.obraFiltro = e.target.value; mem.gravar('obra', st.obraFiltro); calcula(); render(); }
 });
 $('app').addEventListener('input', e => {
+  if (e.target.id === 'buscaH') { st.buscaH = e.target.value; $('hist').innerHTML = linhasHist(); return; }
   if (e.target.id === 'busca') { st.busca = e.target.value; $('tabSaldo').innerHTML = linhasSaldo(); }
 });
 
