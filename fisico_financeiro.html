@@ -49,6 +49,17 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .par .barra{margin-top:3px}
 .st{font-size:12px;font-weight:700;border-radius:20px;padding:2px 9px;white-space:nowrap}
 .st.mal{background:var(--alertaclaro);color:var(--alerta)}.st.bem{background:var(--okclaro);color:var(--ok)}.st.zero{background:#f0ece3;color:var(--suave)}
+.form2{display:grid;grid-template-columns:200px 1fr;gap:8px}
+.chM{display:flex;flex-wrap:wrap;gap:6px}
+.chE{border:1px solid var(--linha,#ddd8cc);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
+.chE:hover{border-color:var(--oliva,#5f6f55)}.chE[aria-pressed=true]{background:var(--oliva,#5f6f55);border-color:var(--oliva,#5f6f55);color:#fff}
+.chE[aria-pressed=true]::before{content:'✓ '}.chE.acima:not([aria-pressed=true]){border-color:#e5b3ad}
+.selM{display:grid;gap:4px;margin-top:10px}.selM:empty{display:none}
+.linM{display:grid;grid-template-columns:1fr 150px auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;background:#f3f6ef}
+.linM .en b{font-size:14px}.linM .en small{display:block;font-size:12px;color:#6e7468}.linM .ev{text-align:right;padding:6px 10px}
+.totM{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:15px}
+.etLin{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;padding:1px 0}.etLin span:first-child{flex:1}.etLin .pq{padding:0 6px}
+@media (max-width:620px){.form2{grid-template-columns:1fr}.linM{grid-template-columns:1fr 120px auto}.totM{flex-direction:column;align-items:stretch}}
 .form{display:grid;grid-template-columns:1fr 1.4fr 1.4fr 1fr auto;gap:8px;align-items:end}
 .dica{margin:8px 0 0;font-size:13px}
 .pq{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:5px 9px;cursor:pointer}
@@ -153,17 +164,24 @@ function rPainel(F) {
     <p class="mini" style="margin:8px 0 0">🟢 obra na frente do pagamento • 🔴 pagamento na frente da obra • Cada etapa pode receber até o valor que já foi executado nela.</p></div>`;
 }
 
+// Medição (folha de pagamento): pode ter várias etapas, cada uma com o seu valor. No banco, cada etapa é uma linha
+// de ff_medicoes com a mesma data e descrição (a folha); a lista mostra a folha junta, com o total.
+const grupoMed = l => { const g = []; l.forEach(m => { const k = m.data + '|' + m.descricao, x = g.find(y => y.k === k); if (x) x.ls.push(m); else g.push({ k, data: m.data, descricao: m.descricao, usuario: m.usuario, ls: [m] }); }); return g; };
 function rMedicoes(F) {
-  const l = medsObra();
-  return `${editor ? `<div class="caixa"><h2>Nova medição</h2><div class="form">
+  const l = medsObra(), g = grupoMed(l);
+  return `${editor ? `<div class="caixa"><h2>Nova medição</h2><div class="form2">
       <div><label class="mini" for="mData">Data</label><input type="date" id="mData" value="${hojeISO()}"></div>
-      <div><label class="mini" for="mDesc">Descrição</label><input id="mDesc" placeholder="Ex.: FOLHA ${l.length + 1}"></div>
-      <div><label class="mini" for="mEtapa">Etapa</label><select id="mEtapa">${FF_ETAPAS.map((e, i) => `<option value="${i}">${esc(e.nome)}</option>`).join('')}</select></div>
-      <div><label class="mini" for="mValor">Valor (R$)</label><input id="mValor" inputmode="decimal" placeholder="0,00"></div>
-      <button class="btn" id="btnMed" type="button">Lançar</button></div><p class="dica" id="mDica"></p></div>` : ''}
-    <div class="caixa"><h2>Medições pagas</h2>${l.length ? `<div class="rolar"><table><thead><tr><th>Nº</th><th>Data</th><th>Descrição</th><th>Etapa</th><th class="r">Valor</th><th class="editor"></th></tr></thead>
-      <tbody>${l.map((m, i) => `<tr><td>${i + 1}</td><td>${fmtData(m.data)}</td><td>${esc(m.descricao)}<div class="mini">${m.usuario ? esc(m.usuario) : ''}</div></td><td>${esc(FF_ETAPAS[m.etapa]?.nome || '')}</td><td class="r num">${reais(m.valor)}</td>
-        <td class="editor r"><button class="pq" data-del="${m.id}" type="button" aria-label="Excluir medição">🗑</button></td></tr>`).join('')}</tbody>
+      <div><label class="mini" for="mDesc">Descrição</label><input id="mDesc" placeholder="Ex.: FOLHA ${g.length + 1}"></div></div>
+      <p class="mini" style="margin:12px 0 6px"><b>Etapas desta medição</b> — toque nas etapas pagas nesta folha:</p>
+      <div class="chM">${FF_ETAPAS.map((e, i) => { const x = F.etapas[i], livre = x.exec - x.pago;
+        return `<button type="button" class="chE${F.total && livre < 0 ? ' acima' : ''}" data-mck="${i}" aria-pressed="false" title="${F.total ? `Obra ${pct(x.fis)} • pago ${reais(x.pago)}` : ''}">${esc(e.nome)}</button>`; }).join('')}</div>
+      <div class="selM" id="selM"></div>
+      <div class="totM"><span id="mResumo">Nenhuma etapa marcada.</span><button class="btn" id="btnMed" type="button" disabled>Lançar medição</button></div><p class="dica" id="mDica"></p></div>` : ''}
+    <div class="caixa"><h2>Medições pagas</h2>${g.length ? `<div class="rolar"><table><thead><tr><th>Nº</th><th>Data</th><th>Descrição</th><th>Etapas</th><th class="r">Valor</th><th class="editor"></th></tr></thead>
+      <tbody>${g.map((x, i) => `<tr><td>${i + 1}</td><td>${fmtData(x.data)}</td><td>${esc(x.descricao)}<div class="mini">${x.usuario ? esc(x.usuario) : ''}</div></td>
+        <td>${x.ls.map(m => `<div class="etLin"><span>${esc(FF_ETAPAS[m.etapa]?.nome || '')}</span><span class="num">${reais(m.valor)}</span>${editor ? `<button class="pq" data-del="${m.id}" type="button" aria-label="Excluir esta etapa da medição" title="Excluir só esta etapa">✕</button>` : ''}</div>`).join('')}</td>
+        <td class="r num"><b>${reais(x.ls.reduce((a, m) => a + +m.valor, 0))}</b></td>
+        <td class="editor r">${x.ls.length > 1 ? `<button class="pq" data-delg="${x.ls.map(m => m.id).join(',')}" type="button" aria-label="Excluir a medição inteira" title="Excluir a medição inteira">🗑</button>` : `<button class="pq" data-del="${x.ls[0].id}" type="button" aria-label="Excluir medição">🗑</button>`}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="4"><b>Total recebido</b></td><td class="r"><b class="num">${reais(F.pago)}</b></td><td class="editor"></td></tr>
       ${F.total ? `<tr><td colspan="4">Total a receber</td><td class="r num">${reais(F.total - F.pago)}</td><td class="editor"></td></tr>` : ''}</tfoot></table></div>`
       : '<p class="mini" style="margin:0">Nenhuma medição lançada nesta obra.</p>'}</div>`;
@@ -194,25 +212,44 @@ function render() {
 function go(t) { st.tela = t; document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.tela === t)); render(); }
 
 // ===== MEDIÇÕES =====
+// etapas marcadas e o valor de cada uma
+const marcadasMed = () => [...document.querySelectorAll('[data-mval]')].map(c => ({ etapa: +c.dataset.mval, valor: lerValor(c.value) }));
+// tocar numa etapa: entra (ou sai) da lista de valores logo abaixo
+function alternaEtapa(b) {
+  const i = +b.dataset.mck, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on);
+  if (!on) document.querySelector(`[data-lin="${i}"]`)?.remove();
+  else { const F = calc(), x = F.etapas[i], livre = x.exec - x.pago, d = document.createElement('div'); d.className = 'linM'; d.dataset.lin = i;
+    d.innerHTML = `<div class="en"><b>${esc(FF_ETAPAS[i].nome)}</b><small>${F.total ? (livre >= 0 ? `pode até ${reais(livre)}` : `<span style="color:var(--alerta)">já pago ${reais(-livre)} a mais</span>`) : ''}</small></div>
+      <input class="ev" data-mval="${i}" inputmode="decimal" placeholder="R$ 0,00" aria-label="Valor de ${esc(FF_ETAPAS[i].nome)}"><button class="pq" type="button" data-mtira="${i}" aria-label="Tirar ${esc(FF_ETAPAS[i].nome)}">✕</button>`;
+    const prox = [...$('selM').children].find(r => +r.dataset.lin > i); $('selM').insertBefore(d, prox || null); d.querySelector('input').focus(); }
+  dicaMedicao();
+}
 function dicaMedicao() {
-  const F = calc(), e = F.etapas[+$('mEtapa').value];
-  if (!F.total) { $('mDica').innerHTML = 'ℹ️ Cadastre o contrato para o app avisar quando o pagamento passar da obra.'; return; }
-  $('mDica').innerHTML = `💡 <b>${esc(e.nome)}</b>: obra ${pct(e.fis)} executada = ${reais(e.exec)}; já pago ${reais(e.pago)}. ` +
-    (e.exec >= e.pago ? `Pode lançar até <b>${reais(e.exec - e.pago)}</b> sem passar da obra.` : `<b style="color:var(--alerta)">Já foi pago ${reais(e.pago - e.exec)} a mais.</b>`);
+  const F = calc(), l = marcadasMed(), tot = l.reduce((a, x) => a + (x.valor > 0 ? x.valor : 0), 0), passa = l.filter(x => F.total && x.valor > 0 && F.etapas[x.etapa].pago + x.valor > F.etapas[x.etapa].exec + 0.5);
+  $('mResumo').innerHTML = l.length ? `${l.length} ${l.length === 1 ? 'etapa' : 'etapas'} • total <b class="num">${reais(tot)}</b>` : 'Nenhuma etapa marcada.';
+  $('btnMed').disabled = !l.length; $('btnMed').textContent = l.length ? `Lançar medição (${reais(tot)})` : 'Lançar medição';
+  $('mDica').innerHTML = !F.total ? 'ℹ️ Cadastre o contrato para o app avisar quando o pagamento passar da obra.'
+    : passa.length ? `<b style="color:var(--alerta)">⚠️ Passa do que a obra executou: ${passa.map(x => esc(FF_ETAPAS[x.etapa].nome)).join(', ')}.</b>` : '';
 }
 async function salvarMedicao() {
-  const valor = lerValor($('mValor').value), etapa = +$('mEtapa').value, data = $('mData').value, descricao = $('mDesc').value.trim();
-  if (!(valor > 0)) return toast('Coloque o valor da medição.');
+  const l = marcadasMed(), data = $('mData').value, descricao = $('mDesc').value.trim();
+  if (!l.length) return toast('Marque pelo menos uma etapa.');
+  const semValor = l.find(x => !(x.valor > 0)); if (semValor) return toast(`Coloque o valor de ${FF_ETAPAS[semValor.etapa].nome}.`);
   if (!data) return toast('Coloque a data.');
-  const F = calc(), e = F.etapas[etapa];
-  if (F.total && e.pago + valor > e.exec + 0.5 &&
-      !await confirmar(`Atenção: com esta medição, ${e.nome} fica com ${reais(e.pago + valor - e.exec)} pagos a mais do que a obra executou.\n\nLançar mesmo assim?`)) return;
+  const F = calc(), passa = l.filter(x => F.total && F.etapas[x.etapa].pago + x.valor > F.etapas[x.etapa].exec + 0.5), tot = l.reduce((a, x) => a + x.valor, 0);
+  if (passa.length && !await confirmar(`Atenção: com esta medição, ${passa.map(x => `${F.etapas[x.etapa].nome} fica com ${reais(F.etapas[x.etapa].pago + x.valor - F.etapas[x.etapa].exec)} pagos a mais`).join('; ')} do que a obra executou.\n\nLançar mesmo assim?`)) return;
   const b = $('btnMed'); b.disabled = true;
   try {
-    const [m] = ok(await sb.from('ff_medicoes').insert({ obra: st.obra, data, descricao, etapa, valor, usuario: perfil.nome }).select());
-    medicoes.push(m); registrar(`${st.obra}: medição ${descricao || ''} de ${reais(valor)} em ${e.nome}`);
-    toast('Medição lançada.'); render();
+    const ms = ok(await sb.from('ff_medicoes').insert(l.map(x => ({ obra: st.obra, data, descricao, etapa: x.etapa, valor: x.valor, usuario: perfil.nome }))).select());
+    medicoes.push(...ms); registrar(`${st.obra}: medição ${descricao || ''} de ${reais(tot)} — ${l.map(x => `${F.etapas[x.etapa].nome} ${reais(x.valor)}`).join(', ')}`);
+    toast(`Medição lançada: ${l.length} ${l.length === 1 ? 'etapa' : 'etapas'}, ${reais(tot)}.`); render();
   } catch (x) { toast('Não foi possível lançar: ' + msg(x)); b.disabled = false; }
+}
+async function excluirGrupo(ids) {
+  const ms = medicoes.filter(m => ids.includes(m.id)); if (!ms.length) return;
+  if (!await confirmar(`Excluir a medição ${ms[0].descricao || ''} inteira (${ms.length} etapas, ${reais(ms.reduce((a, m) => a + +m.valor, 0))})?`)) return;
+  try { ok(await sb.from('ff_medicoes').delete().in('id', ids)); medicoes = medicoes.filter(m => !ids.includes(m.id));
+    registrar(`${st.obra}: medição ${ms[0].descricao || ''} excluída (${ms.length} etapas)`); toast('Medição excluída.'); render(); } catch (x) { toast('Não foi possível excluir: ' + msg(x)); }
 }
 async function excluirMedicao(id) {
   const m = medicoes.find(x => x.id === id); if (!m || !await confirmar(`Excluir a medição ${m.descricao || ''} de ${reais(m.valor)}?`)) return;
@@ -253,11 +290,13 @@ $('selObra').onchange = async e => {
 $('app').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'btnMed') salvarMedicao();
+  else if (b.dataset.mck !== undefined) alternaEtapa(b);
+  else if (b.dataset.mtira !== undefined) alternaEtapa(document.querySelector(`[data-mck="${b.dataset.mtira}"]`));
   else if (b.id === 'btnContrato') salvarContrato();
   else if (b.dataset.del) excluirMedicao(+b.dataset.del);
+  else if (b.dataset.delg) excluirGrupo(b.dataset.delg.split(',').map(Number));
 });
-$('app').addEventListener('change', e => { if (e.target.id === 'mEtapa') dicaMedicao(); });
-$('app').addEventListener('input', e => { if (e.target.dataset.peso !== undefined || e.target.id === 'cValor') somaPesos(); });
+$('app').addEventListener('input', e => { if (e.target.dataset.peso !== undefined || e.target.id === 'cValor') somaPesos(); if (e.target.dataset.mval !== undefined) dicaMedicao(); });
 
 (async () => {
   ({ perfil, editor } = await TMC.iniciarPagina('fisico', carregar));
