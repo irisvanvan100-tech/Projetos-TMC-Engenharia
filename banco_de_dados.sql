@@ -755,6 +755,16 @@ alter table vendas add column if not exists sinal_tabela numeric(14,2);     -- s
 alter table vendas add column if not exists tipologia text;                 -- vazio = 101/102 Térreo, 201/202 Superior
 alter table vendas add column if not exists area numeric(8,2);              -- vazio = área padrão do empreendimento
 alter table vendas add column if not exists reservado_ate date;             -- reserva vencida: o sino do Início avisa
+-- Vendas › Vendas (a planilha de vendas): pagamento de cada unidade vendida. Total a receber = entradas + financiamento + taxa.
+alter table vendas add column if not exists entrada1 numeric(14,2);
+alter table vendas add column if not exists entrada2 numeric(14,2);
+alter table vendas add column if not exists entrada3 numeric(14,2);
+alter table vendas add column if not exists financiamento numeric(14,2);
+alter table vendas add column if not exists taxa numeric(14,2);
+alter table vendas add column if not exists contrato_ok boolean not null default false;      -- contrato assinado
+alter table vendas add column if not exists recebido boolean not null default false;         -- dinheiro recebido ("ok" da planilha)
+alter table vendas add column if not exists valor_lim_credito boolean not null default false; -- valor da venda = limite de crédito aprovado
+alter table vendas add column if not exists obs_pagto text not null default '';               -- ex.: "descontar 1 mil da comissão do corretor"
 -- Dados do empreendimento para a tabela dos corretores: cabeçalho, observações, logo, fotos e plantas (espaço de arquivos "vendas", público)
 -- token = código do link dos corretores (sem login, só leitura, sem dados de comprador)
 create table if not exists vendas_emp (
@@ -773,6 +783,7 @@ create table if not exists vendas_emp (
   atualizado_em timestamptz not null default now(),
   atualizado_por text
 );
+alter table vendas_emp add column if not exists blocos_letra boolean not null default false;   -- blocos com letra (BLOCO A, B, C…)
 create table if not exists orcamentos (
   id bigint generated always as identity primary key,
   nome text not null,

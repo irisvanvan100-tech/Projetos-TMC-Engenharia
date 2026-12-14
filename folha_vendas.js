@@ -7,7 +7,8 @@ const fvSit = v => v?.vendido || v?.status === 'vend' ? 'vend' : v?.status || 'd
 const fvTip = (v, a) => v?.tipologia || (a.startsWith('1') ? 'Térreo' : 'Superior');
 const fvArea = (v, emp) => +v?.area || +emp?.area_padrao || 0;
 const fvFoto = p => p ? `${TMC_CONFIG.SUPABASE_URL}/storage/v1/object/public/vendas/${p.split('/').map(encodeURIComponent).join('/')}` : '';
-const fvBloco = (emp, obra, b) => `${String(emp?.nome_blocos || bonito(obra)).toUpperCase()} ${String(b).padStart(2, '0')}`;
+// nome do bloco na tabela: "JABUTI PARK 01" ou, com letras, "BLOCO A"
+const fvBloco = (emp, obra, b) => `${String(emp?.nome_blocos || (emp?.blocos_letra ? 'BLOCO' : bonito(obra))).toUpperCase()} ${emp?.blocos_letra ? String.fromCharCode(64 + b) : String(b).padStart(2, '0')}`;
 const fvR = n => +n ? (+n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : '';
 // contagem por situação ({ disp, res, vend, breve })
 function fvContar(blocos, porUn) {

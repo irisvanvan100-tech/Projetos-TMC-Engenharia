@@ -81,6 +81,26 @@ main{max-width:1240px;margin:0 auto;padding:16px 20px 70px}
 .cb .a b{font-size:15px;color:var(--tinta)}.cb .a .pill{float:right;font-size:10.5px;padding:1px 7px}
 .cb .edc,.cb .blm{padding:12px;border-top:2px solid var(--marca);background:var(--sup)}
 body.view .soEd{display:none!important}
+.hero.hv{grid-template-columns:1fr auto}
+.vtb{font-size:13px}.vtb th,.vtb td{padding:6px 6px;white-space:nowrap}.vtb td small{display:inline;margin-left:3px}.vtb td.c{text-align:center}.vtb td.tot{font-weight:800;color:var(--tinta)}
+.vtb .vbh td{background:#808080;color:#fff;font-weight:800;letter-spacing:.04em;text-align:center;padding:6px}
+.vtb .vsub td{background:var(--sup2);font-weight:700;color:var(--suave)}.vtb tfoot td{background:#efe8dc;font-weight:800;font-size:14px;padding:9px 6px}
+.vtb tr[data-vu]{cursor:pointer}.vtb tr[data-vu]:hover td{filter:brightness(.97)}.vtb tr[aria-current="true"] td{box-shadow:inset 0 2px 0 var(--marca),inset 0 -2px 0 var(--marca)}
+.vtb tr.ved>td{background:#fff;border:2px solid var(--marca);border-top:0;padding:12px;white-space:normal}
+.vedit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:end}
+.vfundo{position:fixed;inset:0;background:#1d221a66;z-index:40}.vmodal{position:fixed;z-index:41;left:50%;top:50%;transform:translate(-50%,-50%);width:min(820px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto;background:var(--sup);border-radius:16px;padding:16px;box-shadow:0 20px 60px #0004}
+.vmodal h3{margin:0 0 10px;font-size:17px;color:var(--tinta)}
+.vedit label{display:block;font-size:12px;font-weight:600;color:var(--tinta);margin:0 0 3px}
+.vedit input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--linha);border-radius:8px;font:inherit;background:var(--sup);color:var(--tinta)}
+.vedit .l2{grid-column:span 2}.vedit .tudo{grid-column:1/-1}.cks{display:flex;gap:16px;flex-wrap:wrap}.ckv{display:flex!important;align-items:center;gap:6px;font-size:14px!important;font-weight:600}
+.ckv input{width:18px;height:18px}.totV{grid-column:span 3;text-align:right}.totV small{display:block;color:var(--suave);font-size:12px}.totV b{font-size:20px;color:var(--tinta)}
+.seg [aria-pressed="true"][data-vsit=res]{background:var(--res)}.seg [aria-pressed="true"][data-vsit=vend]{background:var(--vend)}.seg [aria-pressed="true"][data-vsit=disp]{background:var(--disp)}
+.vcards{display:flex;flex-direction:column;gap:12px}.vbl h4{margin:0 0 6px;background:#808080;color:#fff;border-radius:8px;padding:7px 10px;display:flex;justify-content:space-between}
+.vcard{display:block;width:100%;text-align:left;border:1px solid var(--linha);border-radius:10px;padding:9px 10px;margin:0 0 6px;font:inherit;color:var(--texto);background:var(--sup);cursor:pointer}
+.vcard.vend{background:var(--vend-f)}.vcard.res{background:var(--res-f)}.vcard .pill{float:right}.vcard b{display:block;color:var(--tinta)}.vcard small{display:block;color:var(--suave);font-size:12px}.vcard .vt{font-size:16px;margin-top:3px}
+.vcard[aria-current="true"]{box-shadow:inset 0 0 0 2px var(--marca)}.vcards .vedit{border:2px solid var(--marca);border-radius:10px;padding:10px;margin:-4px 0 8px;background:var(--sup)}
+.kp>div{min-width:0}.kp i{white-space:nowrap}
+@media (max-width:700px){.kp b{font-size:17px}.kp i{display:block;margin:0}.vedit{grid-template-columns:1fr 1fr}.totV{grid-column:1/-1}.hero.hv{grid-template-columns:1fr}}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}.tb{min-width:720px}.lay>*{min-width:0}
 @media (max-width:1280px){.lay{grid-template-columns:1fr}.lay aside{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}}
 @media (max-width:900px){.kp{grid-template-columns:repeat(3,1fr)}}
@@ -102,7 +122,7 @@ body.view .soEd{display:none!important}
   <button id="btnSair" type="button">Sair</button>
 </header>
 <main>
-  <nav class="abas" role="tablist"><button type="button" role="tab" aria-selected="true">📋 Disponibilidade</button><button type="button" role="tab" disabled>💰 Vendas<small>em breve</small></button><button type="button" role="tab" disabled>📊 Contabilidade<small>em breve</small></button></nav>
+  <nav class="abas" role="tablist" id="abasV"><button type="button" role="tab" data-aba="disp" aria-selected="true">📋 Disponibilidade</button><button type="button" role="tab" data-aba="vendas" aria-selected="false">💰 Vendas</button><button type="button" role="tab" disabled>📊 Contabilidade<small>em breve</small></button></nav>
   <div id="emps" class="emps"></div>
   <div id="app"></div>
 </main>
@@ -110,14 +130,14 @@ body.view .soEd{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=20261207d"></script>
 <script src="comum.js?v=20261211a"></script>
-<script src="folha_vendas.js?v=20261210a"></script>
+<script src="folha_vendas.js?v=20261214a"></script>
 <script>
 // Vendas › Disponibilidade: a tabela de vendas de cada empreendimento (obra do Cronograma, em obra ou entregue), igual à planilha
 // que vai para os corretores. Cada unidade: disponível / reservada (corretor e prazo) / vendida (comprador) / em breve,
 // com venda, laudo, sinal, tipologia e área. PDF, imagem e link dos corretores saem da mesma tabela (folha_vendas.js).
 let perfil, editor = false, obras = [], vendas = [], emps = [];
 const mem = memoria('tmc_vend_');
-const st = { obra: new URLSearchParams(location.search).get('obra') || mem.ler('obra'), un: null, rasc: null, bloco: null, filtro: 'todas', cfg: false };
+const st = { obra: new URLSearchParams(location.search).get('obra') || mem.ler('obra'), aba: new URLSearchParams(location.search).get('aba') || mem.ler('aba', 'disp'), un: null, rasc: null, bloco: null, filtro: 'todas', cfg: false };
 const registrar = texto => sb.from('historico').insert({ modulo: 'vendas', usuario: perfil.nome, texto }).then(() => {}, () => {});
 const lerReais = v => { v = String(v ?? '').trim(); if (!v) return null; return lerNum(!v.includes(',') && /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '') : v); };
 const reais = v => v == null || v === '' ? '' : (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -178,6 +198,7 @@ function editorHTML(o, u, a) {
     ${r.sit === 'res' ? `<h4>Reserva</h4>${txt('corretor', 'Corretor / imobiliária', 'placeholder="Quem reservou"', 'l2')}<div><label for="e_reservado_ate">Reservado até</label><input id="e_reservado_ate" type="date" data-f="reservado_ate" value="${r.reservado_ate || ''}"></div>` : ''}
     ${r.sit === 'vend' ? `<h4>Venda</h4>${din('preco_venda', 'Preço de venda (de fato)')}<div><label for="e_vendido_em">Data da venda</label><input id="e_vendido_em" type="date" data-f="vendido_em" value="${r.vendido_em || ''}" max="${hojeISO()}"></div>
       ${txt('comprador', 'Comprador', 'placeholder="Nome completo (pode completar depois)" autocapitalize="words"', 'l2')}${txt('cpf', 'CPF', 'inputmode="numeric" placeholder="000.000.000-00"')}${txt('telefone', 'Telefone', 'inputmode="tel" placeholder="(85) 9…"')}
+      <p class="dica" style="grid-column:1/-1;margin:0">Entradas, financiamento, taxa e contrato ficam na aba <b>💰 Vendas</b>.</p>
       ${txt('corretor', 'Corretor / imobiliária', '', 'l2')}<div><label for="e_comissao_pct">Comissão (%)</label><input id="e_comissao_pct" data-f="comissao_pct" inputmode="decimal" value="${+r.comissao_pct ? String(r.comissao_pct).replace('.', ',') : ''}" placeholder="ex.: 5"></div>` : ''}
     <div class="acts">${v.vendido ? `<a class="bt peq esq" href="vistoria.html?obra=${encodeURIComponent(o.nome)}&unid=${encodeURIComponent(u)}">📋 Vistoria desta unidade</a>` : ''}<button type="button" class="bt" data-ac="fecha">Cancelar</button><button type="button" class="bt pri" data-ac="salva">Salvar</button></div></div>`;
 }
@@ -226,6 +247,7 @@ function cfgHTML(o, e) {
   const f = (k, rot, ph = '') => `<div><label for="c_${k}">${rot}</label><input id="c_${k}" value="${esc(e[k] ?? '')}" placeholder="${esc(ph)}"></div>`;
   return `<section class="cx" style="margin-top:14px"><h3>✏️ Dados do empreendimento <button type="button" class="bt peq" data-ac="cfgFecha">Fechar</button></h3>
     <div class="cfg">${f('nome_blocos', 'Nome dos blocos na tabela', bonito(o.nome).toUpperCase() + ' (vira "… 01", "… 02")')}${f('bairro', 'Bairro')}${f('cidade', 'Cidade', 'Ex.: Itaitinga – CE')}${f('loteamento', 'Loteamento')}${f('entrega', 'Entrega', 'Ex.: Outubro 2027')}
+      <div><label for="c_letra">Blocos na tabela</label><select id="c_letra"><option value="0" ${e.blocos_letra ? '' : 'selected'}>Com número (… 01, 02, 03)</option><option value="1" ${e.blocos_letra ? 'selected' : ''}>Com letra (BLOCO A, B, C)</option></select></div>
       <div><label for="c_area">Área padrão das unidades (m²)</label><input id="c_area" inputmode="decimal" value="${e.area_padrao != null ? String(e.area_padrao).replace('.', ',') : ''}" placeholder="Ex.: 58"></div>
       <div class="tudo"><label for="c_obs">Observações (uma por linha)</label><textarea id="c_obs" placeholder="Reservas ou vendas: apenas mediante pagamento de sinal + contrato&#10;Localização: Rua … – Quadra …&#10;Tabela poderá sofrer alterações de preços e prazos&#10;Aptos com 2 quartos + 1 WC&#10;Documentação grátis">${esc(e.obs || '')}</textarea></div>
       <div class="tudo" style="display:flex;justify-content:flex-end"><button type="button" class="bt pri" data-ac="cfgSalva">Salvar dados</button></div>
@@ -240,6 +262,8 @@ function render() {
   const o = ob();
   if (!o) { $('app').innerHTML = '<div class="cx vazio">Nenhuma obra cadastrada ainda. As obras de <a href="obras.html"><b>Obras › Cadastro</b></a> aparecem aqui para venda.</div>'; return; }
   const e = empDe(o.nome), pu = porUn(o.nome), c = fvContar(o.blocos, pu);
+  document.querySelectorAll('#abasV [data-aba]').forEach(b => b.setAttribute('aria-selected', b.dataset.aba === st.aba));
+  if (st.aba === 'vendas') { $('app').innerHTML = rVendas(o, e, pu); return; }
   $('app').innerHTML = topo(o, e, c, pu) + (st.cfg && editor ? cfgHTML(o, e) : '') + `<div class="lay"${st.cfg ? ' style="margin-top:14px"' : ''}>${tabela(o, e, pu)}${lateral(e, c)}</div>` + plantasHTML(e);
 }
 cel.addEventListener('change', () => { lerEditor(); render(); });
@@ -325,7 +349,8 @@ async function novoLink() {
 }
 
 // ===== EVENTOS =====
-$('emps').onclick = e => { const b = e.target.closest('[data-obra]'); if (b) { st.obra = b.dataset.obra; st.un = st.rasc = st.bloco = null; st.cfg = false; st.filtro = 'todas'; mem.gravar('obra', st.obra); render(); } };
+$('abasV').onclick = e => { const b = e.target.closest('[data-aba]'); if (!b || b.disabled) return; st.aba = b.dataset.aba; st.un = st.rasc = null; vst.un = vst.rasc = null; mem.gravar('aba', st.aba); render(); };
+$('emps').onclick = e => { const b = e.target.closest('[data-obra]'); if (b) { st.obra = b.dataset.obra; st.un = st.rasc = st.bloco = null; vst.un = vst.rasc = null; st.cfg = false; st.filtro = 'todas'; mem.gravar('obra', st.obra); render(); } };
 $('app').addEventListener('input', e => { if (e.target.id === 'e_cpf') e.target.value = mascaraCpf(e.target.value); });
 $('app').addEventListener('change', async e => {
   const s = e.target.dataset.sobe; if (s && e.target.files.length) { try { await sobe(s, e.target.files); } catch (err) { toast('Não foi possível enviar: ' + msg(err)); } }
@@ -373,7 +398,7 @@ $('app').addEventListener('click', async e => {
       const area = $('c_area').value.trim() ? lerNum($('c_area').value) : null; if (area != null && !(area > 0)) return toast('Área inválida. Exemplo: 58');
       const e2 = empDe(st.obra), plantas = (e2.plantas || []).map((p, i) => ({ ...p, titulo: document.querySelector(`[data-tit="${i}"]`)?.value.trim() || p.titulo }));
       b.disabled = true;
-      await salvarEmp({ nome_blocos: $('c_nome_blocos').value.trim(), bairro: $('c_bairro').value.trim(), cidade: $('c_cidade').value.trim(), loteamento: $('c_loteamento').value.trim(), entrega: $('c_entrega').value.trim(), area_padrao: area, obs: $('c_obs').value.trim(), plantas }, 'dados do empreendimento atualizados').finally(() => { b.disabled = false; });
+      await salvarEmp({ nome_blocos: $('c_nome_blocos').value.trim(), bairro: $('c_bairro').value.trim(), cidade: $('c_cidade').value.trim(), loteamento: $('c_loteamento').value.trim(), entrega: $('c_entrega').value.trim(), area_padrao: area, obs: $('c_obs').value.trim(), plantas, blocos_letra: $('c_letra').value === '1' }, 'dados do empreendimento atualizados').finally(() => { b.disabled = false; });
       st.cfg = false; render(); return toast('Dados do empreendimento salvos.');
     }
     if (d.tira) return await tira(d.tira);
@@ -385,5 +410,6 @@ $('app').addEventListener('click', async e => {
   render(); TMC.mostrarPagina();
 })().catch(TMC.falhaAoAbrir);
 </script>
+<script src="vendas_vendas.js?v=20261214a"></script>
 </body>
 </html>
