@@ -382,6 +382,7 @@ alter table todoist_destinos enable row level security;   -- sem regras: o site 
 alter table todoist_fila add column if not exists req_id bigint;              -- pedido enviado (pg_net), confirmado no minuto seguinte
 alter table todoist_destinos alter column section_id drop not null;           -- seção sendo criada
 alter table todoist_destinos add column if not exists sec_req bigint;
+alter table todoist_fila add column if not exists entrega_id bigint;          -- entrega de material (Compras › Entregas)
 
 -- ----------------------------------------------------------------------------
 -- 4b-2) FORNECEDORES E COTAÇÕES (menu Obras › Cotações)
@@ -1598,6 +1599,28 @@ end $$;
 drop trigger if exists todoist_lista_comprada on listas_compra;
 create trigger todoist_lista_comprada after update of comprada_em on listas_compra for each row
   when (old.comprada_em is null and new.comprada_em is not null) execute function todoist_lista_comprada();
+
+-- 1b) entrega de material registrada (Compras › Entregas) → uma tarefa por entrega em "Entregas aguardadas" (você conclui no Todoist)
+create or replace function todoist_entrega() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare proj text; un text; brl text := ''; q text;
+begin
+  select nullif(trim(todoist_projeto), '') into proj from crono_obras where upper(trim(nome)) = upper(trim(new.obra)) limit 1;
+  if proj is null then return new; end if;
+  q := regexp_replace(translate(to_char(new.quantidade, 'FM999,999,990.99'), ',.', '.,'), ',$', '');   -- 2 / 1,5 / 1.000
+  un := coalesce(nullif(new.unidade, ''), 'carrada'); if new.quantidade <> 1 and un in ('carrada', 'saco', 'milheiro', 'lata') then un := un || 's'; end if;
+  if new.preco > 0 then brl := E'\nValor: R$ ' || translate(to_char(new.quantidade * new.preco, 'FM999,999,990.00'), ',.', '.,')
+    || ' (R$ ' || translate(to_char(new.preco, 'FM999,999,990.00'), ',.', '.,') || ' por ' || coalesce(nullif(new.unidade, ''), 'carrada') || ')'; end if;
+  insert into todoist_fila (entrega_id, obra, projeto, titulo, descricao) values (new.id, new.obra, proj,
+    '🚚 ' || new.fornecedor || ' — ' || q || ' ' || un || ' de ' || new.material || ' (' || new.obra || ')',
+    'Entrega nº ' || new.id || ' registrada no sistema TMC em ' || to_char(new.criado_em at time zone 'America/Fortaleza', 'DD/MM/YYYY "às" HH24:MI')
+    || coalesce(' por ' || nullif(new.criado_por, ''), '') || E'\nObra: ' || new.obra || E'\nFornecedor: ' || new.fornecedor
+    || E'\nMaterial: ' || q || ' ' || un || ' de ' || new.material || brl || coalesce(E'\nObs.: ' || nullif(trim(new.observacao), ''), ''));
+  return new;
+exception when others then return new;   -- nunca atrapalha a entrega
+end $$;
+drop trigger if exists todoist_entrega on material_entregas;
+create trigger todoist_entrega after insert on material_entregas for each row execute function todoist_entrega();
 
 -- 2) chamada à API do Todoist (v1) → { status, json }
 -- buscas (GET) pela extensão http: resposta na hora
