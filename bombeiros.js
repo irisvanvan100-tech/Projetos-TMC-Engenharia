@@ -1,6 +1,6 @@
 // ============================================================
 // FOLHA DE PONTO › Terceirizados › 🔧 Bombeiros
-// Contrato por obra (bombeiro + valor por apto). O valor do apto se divide em 8 etapas (percentuais fixos abaixo).
+// Contrato por obra (bombeiro + valor por apto). O valor do apto se divide em 9 etapas (percentuais fixos abaixo).
 // Cada etapa é LIBERADA em dinheiro quando o item do Cronograma chega a D (100%) naquele apto.
 // "Registrar pagamento" paga tudo o que está liberado e ainda não foi pago (só Irisvan e Tiago; o banco confere).
 // Carrega DEPOIS do terceirizados.js (usa T, terDe, capT, registrarT, editor, perfil, SETORES).
@@ -9,7 +9,8 @@ const ETAPAS_B = [   // [nome, %, [setor, item, parte da etapa]...]
   ['Contrapiso', 20, [['INSTALAÇÕES', 'INFRA HIDRÁULICA + DADOS PARA CONTRAPISO', 1]]],
   ['Laje', 8, [['ESTRUTURA E ALVENARIA - TÉRREO', 'MONTAGEM DE LAJE', 0.5], ['ESTRUTURA E ALVENARIA - SUPERIOR', 'MONTAGEM DE LAJE SUPERIOR', 0.5]]],
   ['Infra elétrica', 20, [['INSTALAÇÕES', 'INFRA ELÉTRICA APTOS + CAIXINHAS', 1]]],
-  ['Infra hidráulica e gás', 24, [['INSTALAÇÕES', 'INFRA HIDRÁULICA APTOS', 20 / 24], ['INSTALAÇÕES', 'INFRA GÁS', 4 / 24]]],
+  ['Infra hidráulica', 20, [['INSTALAÇÕES', 'INFRA HIDRÁULICA APTOS', 1]]],
+  ['Gás', 4, [['INSTALAÇÕES', 'INFRA GÁS', 1]]],
   ['Muros / guarita', 10, [['INSTALAÇÕES', 'INFRA ELÉTRICA MUROS', 1]]],
   ["Caixa d'água", 11, [['INSTALAÇÕES', "CAIXAS D'ÁGUA", 1]]],
   ['Louças e metais', 5, [['ACABAMENTOS', 'INSTALAÇÃO DE LOUÇAS E METAIS', 1]]],
@@ -62,7 +63,7 @@ function rBomb() {
       ${editor ? `<div class="bblin"><div><label for="bbT">Bombeiro</label><select id="bbT"><option value="">Escolha…</option>${bombs.map(t => `<option value="${t.id}" ${t.id === ct?.terceirizado_id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></div>
         <div><label for="bbV">Valor por apartamento</label><input id="bbV" inputmode="decimal" value="${reaisB(valor)}"></div><div style="flex:0 0 auto"><button type="button" data-bac="salvaCt">Salvar contrato</button>${ct ? ' <button type="button" class="sec" data-bac="cancelaCt">Cancelar</button>' : ''}</div></div>
         ${bombs.length ? '' : '<p class="nota">Cadastre o bombeiro em <b>Serviços › + Novo terceirizado</b> com a função BOMBEIRO.</p>'}
-        <p class="nota">${o.blocos * 4} aptos × valor por apto. O valor se divide nas 8 etapas: ${ETAPAS_B.map(([n, p]) => `${n} ${p}%`).join(' • ')}.</p>`
+        <p class="nota">${o.blocos * 4} aptos × valor por apto. O valor se divide nas 9 etapas: ${ETAPAS_B.map(([n, p]) => `${n} ${p}%`).join(' • ')}.</p>`
         : '<p class="nota">Esta obra ainda não tem contrato de bombeiro.</p>'}</div>`;
   const cel = celulasB(o.blocos, valor), tot = valor * o.blocos * 4, lib = cel.flat().reduce((a, x) => a + x.lib, 0), pago = BB.pags.reduce((a, p) => a + +p.valor, 0);
   const aPagar = cel.flat().reduce((a, x) => a + x.aPagar, 0);
