@@ -149,6 +149,41 @@ create table if not exists terceiro_pendencias (
 );
 create index if not exists terceiro_servicos_obra_idx on terceiro_servicos (obra);
 create index if not exists terceiro_pendencias_serv_idx on terceiro_pendencias (servico_id);
+-- Terceirizados › 🔧 Bombeiros: contrato por obra (bombeiro + valor por apto). As 8 etapas e os percentuais ficam no site (bombeiros.js);
+-- cada etapa é liberada em dinheiro quando o item do Cronograma chega a D (100%) naquele apto. Pagamentos guardam o que foi pago (itens).
+create table if not exists bombeiro_contratos (
+  obra text primary key,
+  terceirizado_id uuid references terceirizados on delete set null,
+  valor_apto numeric(12,2) not null default 2500 check (valor_apto >= 0),
+  atualizado_em timestamptz not null default now(),
+  atualizado_por text
+);
+create table if not exists bombeiro_pagamentos (
+  id bigint generated always as identity primary key,
+  obra text not null,
+  terceirizado_id uuid,
+  valor numeric(12,2) not null check (valor >= 0),
+  itens jsonb not null default '[]',          -- partes pagas: "apto|etapa|parte"
+  descricao text not null default '',
+  pago_em timestamptz not null default now(),
+  pago_por text
+);
+create index if not exists bombeiro_pagamentos_obra_idx on bombeiro_pagamentos (obra);
+-- pagar (ou desfazer) o bombeiro: só o admin e quem tem paga_entregas (Irisvan e Tiago); o nome de quem pagou é gravado pelo banco
+create or replace function bombeiro_pagamento_quem() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false) then
+    raise exception 'Só o Irisvan e o Tiago podem registrar pagamentos do bombeiro.';
+  end if;
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null then new.pago_por := coalesce((select nome from perfis where id = auth.uid()), new.pago_por); end if;
+    return new;
+  end if;
+  return old;
+end $$;
+drop trigger if exists bombeiro_pagamento_quem on bombeiro_pagamentos;
+create trigger bombeiro_pagamento_quem before insert or delete on bombeiro_pagamentos for each row execute function bombeiro_pagamento_quem();
 
 -- ----------------------------------------------------------------------------
 -- 3) CRONOGRAMA (andamento por obra / bloco / apartamento)
@@ -889,6 +924,8 @@ alter table loc_pedido_itens enable row level security;
 alter table loc_pagamentos enable row level security;
 alter table vendas enable row level security;
 alter table vendas_emp enable row level security;
+alter table bombeiro_contratos enable row level security;
+alter table bombeiro_pagamentos enable row level security;
 alter table todoist_fila enable row level security;
 alter table orcamentos enable row level security;
 alter table perfis enable row level security;
@@ -899,7 +936,7 @@ do $$ declare
   -- tabela -> módulo que dá acesso
   acesso constant jsonb := '{
     "quinzenas": "folha", "funcionarios_quinzena": "folha", "pontos": "folha", "funcionarios": "folha",
-    "terceirizados": "folha", "terceiro_servicos": "folha", "terceiro_pendencias": "folha",
+    "terceirizados": "folha", "terceiro_servicos": "folha", "terceiro_pendencias": "folha", "bombeiro_contratos": "folha", "bombeiro_pagamentos": "folha",
     "obras": "prestacao", "categorias": "prestacao", "lancamentos": "prestacao", "caixa": "prestacao", "comprovantes": "prestacao",
     "crono_obras": "cronograma", "crono_status": "cronograma", "crono_pesos": "cronograma", "crono_pesos_obra": "cronograma",
     "materiais": "estoque", "movimentos": "estoque", "material_apelidos": "estoque",
@@ -957,7 +994,8 @@ create policy "orcamentos ve entregas" on material_entregas for select to authen
 create policy "orcamentos ve locacoes" on loc_itens for select to authenticated using ((select pode_ver_modulo('orcamentos')));
 create policy "locacoes ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('locacoes')));   -- obra do pedido de locação
 create policy "documentacao ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('documentacao')));   -- lista de obras da Documentação
-create policy "folha ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('folha')));        -- terceirizados: obra e blocos
+create policy "folha ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('folha')));
+create policy "folha ve andamento" on crono_status for select to authenticated using ((select pode_ver_modulo('folha')));   -- Bombeiros: etapa liberada pelo Cronograma        -- terceirizados: obra e blocos
 create policy "estoque ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('estoque')));      -- campo "obra" do lançamento
 create policy "fisico ve obras" on crono_obras for select to authenticated using ((select pode_ver_modulo('fisico')));      -- físico-financeiro usa o andamento
 create policy "fisico ve andamento" on crono_status for select to authenticated using ((select pode_ver_modulo('fisico')));

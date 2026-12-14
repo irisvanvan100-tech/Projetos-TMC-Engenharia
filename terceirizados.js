@@ -8,7 +8,7 @@
 const FUNCOES_TERC = ['BOMBEIRO', 'GESSEIRO', 'CARPINTEIRO', 'CERAMISTA', 'INSTALADOR DE ESQUADRIAS'];
 const PCT_T = { A: 25, B: 50, C: 75, D: 100 }, APTOS_T = ['101', '102', '201', '202'];
 const memT = memoria('tmc_terc_');
-const T = { obra: memT.ler('obra'), funcao: 'TODOS', obras: [], ter: [], serv: [], pend: [], erro: null, carregado: false, salvar: null };
+const T = { obra: memT.ler('obra'), sub: memT.ler('sub', 'serv'), funcao: 'TODOS', obras: [], ter: [], serv: [], pend: [], erro: null, carregado: false, salvar: null };
 
 const DBT = {
   carregar: () => Promise.all([
@@ -89,6 +89,8 @@ function desenharTerc() {
   const el = $('telaTerc');
   if (T.erro) { el.innerHTML = `<div class="vazio">Não foi possível abrir os terceirizados. Rode o <b>banco_de_dados.sql</b> novo no Supabase.<br><small>${esc(T.erro)}</small></div>`; return; }
   if (!T.obras.some(o => o.nome === T.obra)) T.obra = T.obras[0]?.nome || '';
+  const sub = `<div class="tsub"><button type="button" data-tsub="serv" aria-pressed="${T.sub !== 'bomb'}">Serviços</button><button type="button" data-tsub="bomb" aria-pressed="${T.sub === 'bomb'}">🔧 Bombeiros</button></div>`;
+  if (T.sub === 'bomb' && typeof rBomb === 'function') { el.innerHTML = sub + rBomb(); return; }
   const daObra = T.serv.filter(s => s.obra === T.obra);
   const l = daObra.filter(s => T.funcao === 'TODOS' || terDe(s.terceirizado_id).funcao === T.funcao)
     .sort((a, b) => a.bloco - b.bloco || a.apto.localeCompare(b.apto) || terDe(a.terceirizado_id).funcao.localeCompare(terDe(b.terceirizado_id).funcao));
@@ -96,7 +98,7 @@ function desenharTerc() {
   const nAnd = daObra.filter(s => s.nivel !== 'D').length, aPagar = daObra.filter(s => s.nivel === 'D' && !s.pago_em);
   const nPend = daObra.reduce((a, s) => a + pendAbertas(s).length, 0);
   const somaPagar = aPagar.reduce((a, s) => a + (+s.valor || 0), 0);
-  el.innerHTML = `
+  el.innerHTML = sub + `
   <div class="tbarra"><select id="tObra" aria-label="Obra">${T.obras.map(o => `<option ${o.nome === T.obra ? 'selected' : ''}>${esc(o.nome)}</option>`).join('') || '<option value="">Nenhuma obra no Cronograma</option>'}</select>
     ${editor ? '<button id="tNovoServ" type="button">+ Novo serviço</button><button id="tNovoTerc" class="sec" type="button">+ Novo terceirizado</button>' : ''}</div>
   <div class="hres"><div>Em andamento<b>${nAnd}</b></div><div>A pagar<b>${aPagar.length}</b>${somaPagar ? `<small>${brl(somaPagar)}</small>` : ''}</div><div class="${nPend ? 'rpend' : ''}">Pendências<b>${nPend}</b></div></div>
