@@ -977,6 +977,9 @@ alter table perfis enable row level security;
 create policy "ver proprio perfil" on perfis for select to authenticated using (id = (select auth.uid()));
 
 -- Materiais do Estoque: editores cadastram; renomear e apagar só o administrador
+-- Modelo do bloco: todos que usam leem (Estoque, Compras, Orçamentos); só o administrador altera
+drop policy "alterar modelo_bloco" on modelo_bloco;
+create policy "admin altera modelo" on modelo_bloco for all to authenticated using ((select eh_admin())) with check ((select eh_admin()));
 drop policy "alterar materiais" on materiais;
 create policy "cadastrar materiais" on materiais for insert to authenticated with check ((select pode_editar_modulo('estoque')));
 create policy "admin altera materiais" on materiais for update to authenticated using ((select eh_admin())) with check ((select eh_admin()));

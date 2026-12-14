@@ -500,8 +500,11 @@ function rM() {
     <div class="muted">${fmtDH(m.criado_em)}${m.usuario ? ' • ' + esc(m.usuario) : ''}${m.fornecedor ? ' • ' + esc(m.fornecedor) : ''}${m.nota ? ' • NF ' + esc(m.nota) : ''}${+m.preco ? ' • ' + brl(m.preco) + '/un' : ''}</div></td>
     <td>${m.foto ? `<button class="pq" data-foto="${esc(m.foto)}">🧾 Nota</button>` : ''}</td><td class="editor"><button class="pq" data-del="${m.id}" aria-label="Excluir">🗑</button></td></tr>`).join('') || '<tr><td class="muted">Nada lançado ainda.</td></tr>'}</table></div>`;
 }
+// Modelo do bloco: só o administrador vê e altera (o banco também só deixa o admin alterar)
+const veModelo = () => !!perfil?.admin;
 function render() {
   const ml = $('ml'); if (ml) st.lista = ml.value;
+  document.querySelector('[data-tela="p"]').hidden = !veModelo(); if (st.tela === 'p' && !veModelo()) st.tela = 's';
   if (aoVivo) copia.gravarDepois('estoque', perfil, guardar);     // mantém a cópia com os últimos lançamentos
   if (!obras.length) { $('app').innerHTML = '<div class="card">Nenhuma obra cadastrada. As obras são cadastradas em <b>Obras › Cadastro</b>.</div>'; return; }
   $('app').innerHTML = { s: rS, m: rM, p: rP }[st.tela]();
