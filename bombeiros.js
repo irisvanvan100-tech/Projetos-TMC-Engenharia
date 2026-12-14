@@ -33,16 +33,20 @@ async function carregarBomb() {
   BB.carregando = false; desenharTerc();
 }
 // situação de cada apto (coluna c do Cronograma) em cada etapa
+// situação de cada apto (coluna c do Cronograma) em cada etapa. PAGA PELO ANDAMENTO: A 25%, B 50%, C 75%, D 100% do valor da parte.
+// Cada pagamento guarda, por parte, até quanto foi pago ("apto|etapa|parte:75"); o próximo paga só a diferença.
 function celulasB(blocos, valor) {
-  const pagos = new Set(BB.pags.flatMap(p => p.itens || [])), out = [];
+  const pagoAte = {}, out = [];
+  BB.pags.forEach(p => (p.itens || []).forEach(k => { const [ch, f] = String(k).split(':'), v = f == null ? 100 : +f; if (v > (pagoAte[ch] || 0)) pagoAte[ch] = v; }));
   for (let c = 0; c < blocos * 4; c++) out.push(ETAPAS_B.map(([, pct], e) => {
-    let lib = 0, pago = 0, partesD = 0, maior = null, chaves = [];
+    let lib = 0, pago = 0, menor = 100, chaves = [];
     PARTES_B[e].forEach((pt, k) => {
-      const nv = BB.st[pt.si + '|' + pt.ii + '|' + c], v = valor * pct / 100 * pt.peso, chave = `${c}|${e}|${k}`;
-      if (nv === 'D') { partesD++; lib += v; if (pagos.has(chave)) pago += v; else chaves.push({ chave, v }); }
-      else if (nv && (!maior || NIV_B[nv] > NIV_B[maior])) maior = nv;
+      const nv = BB.st[pt.si + '|' + pt.ii + '|' + c], f = NIV_B[nv] || 0, v = valor * pct / 100 * pt.peso, chave = `${c}|${e}|${k}`, pf = pagoAte[chave] || 0;
+      lib += v * f / 100; pago += v * Math.min(pf, f) / 100; if (f < menor) menor = f;
+      if (f > pf) chaves.push({ chave: chave + ':' + f, v: v * (f - pf) / 100 });
     });
-    return { lib, pago, aPagar: lib - pago, chaves, todas: partesD === PARTES_B[e].length, algum: partesD > 0, andamento: maior };
+    const nivel = PARTES_B[e].length === 1 ? (BB.st[PARTES_B[e][0].si + '|' + PARTES_B[e][0].ii + '|' + c] || null) : null;
+    return { lib, pago, aPagar: chaves.reduce((a, x) => a + x.v, 0), chaves, todas: menor === 100, algum: lib > 0, nivel, pct: Math.round(lib / (valor * pct / 100) * 100) };
   }));
   return out;
 }
@@ -66,8 +70,9 @@ function rBomb() {
   for (let b = 1; b <= o.blocos; b++) {
     tb += `<tr><td class="bh" colspan="${ETAPAS_B.length + 2}">BLOCO ${b}</td></tr>`;
     APTS_B.forEach((ap, a) => { const c = (b - 1) * 4 + a, l = cel[c];
-      tb += `<tr><td>Apto ${ap}</td>${l.map(x => `<td>${x.todas ? (x.aPagar < 0.005 ? '<span class="c pg">✓ pago</span>' : `<span class="c ok">✓ ${brlC(x.aPagar)}</span>`)
-        : x.algum ? `<span class="c ok" title="Parte liberada">½ ${brlC(x.lib)}${x.aPagar < 0.005 ? ' pago' : ''}</span>` : `<span class="c ${x.andamento ? 'and' : 'no'}">${x.andamento ? x.andamento + ' ' + NIV_B[x.andamento] + '%' : '—'}</span>`}</td>`).join('')}
+      tb += `<tr><td>Apto ${ap}</td>${l.map(x => `<td>${!x.algum ? '<span class="c no">—</span>'
+        : x.aPagar >= 0.005 ? `<span class="c ok" title="${x.pct}% da etapa liberado">✓ ${brlC(x.aPagar)}${x.todas ? '' : `<small>${x.pct}%</small>`}</span>`
+        : `<span class="c pg">✓ pago${x.todas ? '' : ` ${x.pct}%`}</span>`}</td>`).join('')}
         <td class="tot">${brl(l.reduce((s, x) => s + x.lib, 0))}</td></tr>`; });
   }
   const faltaIdx = PARTES_B.flat().filter(p => p.ii < 0).map(p => p.nome);
@@ -75,10 +80,10 @@ function rBomb() {
     <div class="bbcab">🔧 <b>${esc(terc?.nome || 'Bombeiro não escolhido')}</b> • ${brl(valor)} por apto • ${o.blocos * 4} aptos</div>
     <div class="bbkp"><div style="--c:#5f6f55"><small>Contrato</small><b>${brl(tot)}</b></div><div style="--c:#2e8b4e"><small>Liberado pelo cronograma</small><b>${brl(lib)}</b><i>${tot ? Math.round(lib / tot * 100) : 0}% do contrato</i></div>
       <div style="--c:#2a6fdb"><small>Já pago</small><b>${brl(pago)}</b><i>${BB.pags.length} ${BB.pags.length === 1 ? 'pagamento' : 'pagamentos'}</i></div><div style="--c:#d99a00"><small>A pagar agora</small><b>${brl(aPagar)}</b><i>liberado e não pago</i></div></div>
-    ${aPagar >= 0.01 ? `<div class="trel"><span>💰 <b>${brl(aPagar)} liberados</b> para o bombeiro (etapas que chegaram a 100% no Cronograma e ainda não foram pagas).</span>${podePagarB() ? '<button type="button" data-bac="pagar">💰 Registrar pagamento</button>' : ''}</div>` : ''}
-    <div class="bbcx"><b>Etapas por apartamento</b><p class="nota" style="margin:2px 0 8px">Cada etapa é liberada quando o item do Cronograma chega a <b>D (100%)</b> naquele apto.</p>
+    ${aPagar >= 0.01 ? `<div class="trel"><span>💰 <b>${brl(aPagar)} liberados</b> para o bombeiro (andamento do Cronograma que ainda não foi pago).</span>${podePagarB() ? '<button type="button" data-bac="pagar">💰 Registrar pagamento</button>' : ''}</div>` : ''}
+    <div class="bbcx"><b>Etapas por apartamento</b><p class="nota" style="margin:2px 0 8px">O dinheiro é liberado pelo andamento do Cronograma em cada apto: <b>A 25% • B 50% • C 75% • D 100%</b> do valor da etapa.</p>
       <div class="bbtw"><table class="bbt"><thead><tr><th>Unidade</th>${ETAPAS_B.map(([n, p]) => `<th>${n}<small>${p}% • ${brlC(valor * p / 100)}</small></th>`).join('')}<th>Liberado</th></tr></thead><tbody>${tb}</tbody></table></div>
-      <div class="bbleg"><span><span class="c ok">✓ R$</span> liberado</span><span><span class="c pg">✓ pago</span> já pago</span><span><span class="c and">B 50%</span> em andamento</span><span><span class="c no">—</span> não começou</span><span>½ = parte liberada (ex.: só a laje do térreo)</span></div>
+      <div class="bbleg"><span><span class="c ok">✓ R$</span> liberado</span><span><span class="c pg">✓ pago</span> já pago</span><span><span class="c ok">✓ R$<small>75%</small></span> liberado pelo andamento</span><span><span class="c no">—</span> não começou</span></div>
       ${faltaIdx.length ? `<p class="nota">⚠️ Itens não encontrados no Cronograma: ${faltaIdx.map(esc).join(', ')}.</p>` : ''}</div>
     <div class="bbcx"><b>💰 Pagamentos ao bombeiro</b>${BB.pags.length ? BB.pags.slice().reverse().map((p, i) => `<div class="bbh"><span>${dataDe(p.pago_em)}</span><span>${esc(p.descricao)}<small> • marcado por ${esc(p.pago_por || '—')}</small></span><b>${brl(p.valor)}</b>${i === 0 && perfil?.admin ? `<button type="button" class="sec pq" data-bac="desfaz" data-id="${p.id}" title="Desfazer o último pagamento">↩</button>` : ''}</div>`).join('') : '<p class="nota">Nenhum pagamento registrado.</p>'}</div>`;
 }
@@ -95,7 +100,7 @@ async function pdfMedicaoB() {
   const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), M = 12;
   try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
   doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('MEDIÇÃO DO BOMBEIRO', 52, 17); doc.setFontSize(10); doc.setFont(undefined, 'normal');
-  doc.text(`Obra: ${o.nome} • Bombeiro: ${terDe(ct.terceirizado_id).nome}`, 52, 23); doc.text(`${brl(+ct.valor_apto)} por apto • etapas liberadas pelo Cronograma (100%) e ainda não pagas • ${new Date().toLocaleDateString('pt-BR')}`, 52, 28, { maxWidth: 146 });
+  doc.text(`Obra: ${o.nome} • Bombeiro: ${terDe(ct.terceirizado_id).nome}`, 52, 23); doc.text(`${brl(+ct.valor_apto)} por apto • valor liberado pelo andamento do Cronograma (A 25%, B 50%, C 75%, D 100%) e ainda não pago • ${new Date().toLocaleDateString('pt-BR')}`, 52, 28, { maxWidth: 146 });
   doc.autoTable({ startY: 38, margin: { left: M, right: M }, styles: { fontSize: 9, cellPadding: 1.8 }, headStyles: { fillColor: [122, 139, 111] },
     head: [['Etapa', 'Aptos (bloco-apto)', { content: 'Valor', styles: { halign: 'right' } }]], body: linhas.map(r => [r.etapa, r.aptos.join(', '), brl(r.v)]),
     foot: [[{ content: 'TOTAL A PAGAR', colSpan: 2, styles: { halign: 'right' } }, brl(total)]], footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold' }, columnStyles: { 2: { halign: 'right', cellWidth: 30 } } });
