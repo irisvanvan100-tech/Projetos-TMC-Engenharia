@@ -1511,7 +1511,7 @@ language sql stable security definer set search_path = public as $$
         'sinal_tabela', case when not v.vendido and v.status <> 'breve' then v.sinal_tabela end)) from vendas v where v.obra = e.obra), '[]'::jsonb),
     'atualizado', greatest(e.atualizado_em, (select max(v.atualizado_em) from vendas v where v.obra = e.obra)))
   from vendas_emp e join crono_obras o on o.nome = e.obra
-  where e.token = p_token
+  where e.token = p_token and o.finalizada_em is not null   -- só obra entregue está à venda
 $$;
 revoke all on function vendas_publica(uuid) from public;
 grant execute on function vendas_publica(uuid) to anon, authenticated;

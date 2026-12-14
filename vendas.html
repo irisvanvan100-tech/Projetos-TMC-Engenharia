@@ -132,7 +132,7 @@ body.view .soEd{display:none!important}
 <script src="comum.js?v=20261211a"></script>
 <script src="folha_vendas.js?v=20261214a"></script>
 <script>
-// Vendas › Disponibilidade: a tabela de vendas de cada empreendimento (obra do Cronograma, em obra ou entregue), igual à planilha
+// Vendas › Disponibilidade: a tabela de vendas de cada empreendimento (só obra ENTREGUE: entra sozinha ao finalizar a obra), igual à planilha
 // que vai para os corretores. Cada unidade: disponível / reservada (corretor e prazo) / vendida (comprador) / em breve,
 // com venda, laudo, sinal, tipologia e área. PDF, imagem e link dos corretores saem da mesma tabela (folha_vendas.js).
 let perfil, editor = false, obras = [], vendas = [], emps = [];
@@ -152,16 +152,16 @@ const vencida = v => fvSit(v) === 'res' && v.reservado_ate && v.reservado_ate < 
 
 async function carregar() {
   [obras, vendas, emps] = await Promise.all([
-    todos(() => sb.from('crono_obras').select('nome,blocos,endereco,finalizada_em').order('nome')),
+    todos(() => sb.from('crono_obras').select('nome,blocos,endereco,finalizada_em').not('finalizada_em', 'is', null).order('nome')),   // só obra ENTREGUE entra para venda
     todos(() => sb.from('vendas').select('*')),
     todos(() => sb.from('vendas_emp').select('*')).catch(() => [])]);
-  obras.sort((a, b) => (a.finalizada_em ? 1 : 0) - (b.finalizada_em ? 1 : 0) || a.nome.localeCompare(b.nome));   // em obra primeiro, depois as entregues
+  obras.sort((a, b) => String(b.finalizada_em).localeCompare(String(a.finalizada_em)));   // entregue mais recente primeiro
 }
 
 // ===== EMPREENDIMENTOS (todas as obras do Cronograma) =====
 function botoesEmps() {
   $('emps').innerHTML = obras.map(o => { const c = fvContar(o.blocos, porUn(o.nome));
-    return `<button type="button" data-obra="${esc(o.nome)}" aria-pressed="${o.nome === st.obra}"><b>${esc(bonito(o.nome, true))}</b><small>${o.finalizada_em ? 'Entregue' : 'Em obra'} • ${c.vend} de ${o.blocos * 4} vendidas</small></button>`; }).join('');
+    return `<button type="button" data-obra="${esc(o.nome)}" aria-pressed="${o.nome === st.obra}"><b>${esc(bonito(o.nome, true))}</b><small>Entregue em ${fmtData(String(o.finalizada_em).slice(0, 10))} • ${c.vend} de ${o.blocos * 4} vendidas</small></button>`; }).join('');
 }
 // ===== CABEÇALHO E NÚMEROS =====
 function topo(o, e, c, pu) {
@@ -257,10 +257,10 @@ function cfgHTML(o, e) {
     </div></section>`;
 }
 function render() {
-  if (!obras.some(o => o.nome === st.obra)) { st.obra = obras.find(o => !o.finalizada_em)?.nome || obras[0]?.nome || ''; st.un = null; }
+  if (!obras.some(o => o.nome === st.obra)) { st.obra = obras[0]?.nome || ''; st.un = null; }
   botoesEmps();
   const o = ob();
-  if (!o) { $('app').innerHTML = '<div class="cx vazio">Nenhuma obra cadastrada ainda. As obras de <a href="obras.html"><b>Obras › Cadastro</b></a> aparecem aqui para venda.</div>'; return; }
+  if (!o) { $('app').innerHTML = '<div class="cx vazio">Nenhuma obra entregue ainda.<br>A obra entra para venda sozinha quando for finalizada em <a href="obras.html"><b>Obras › Andamento</b></a> (🏁 Finalizar obra).</div>'; return; }
   const e = empDe(o.nome), pu = porUn(o.nome), c = fvContar(o.blocos, pu);
   document.querySelectorAll('#abasV [data-aba]').forEach(b => b.setAttribute('aria-selected', b.dataset.aba === st.aba));
   if (st.aba === 'vendas') { $('app').innerHTML = rVendas(o, e, pu); return; }
