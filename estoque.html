@@ -544,7 +544,7 @@ $('app').addEventListener('input', e => {
 });
 
 (async () => {
-  await TMC.abrirComCopia('estoque', { carregar, guardar, restaurar, desenhar: (r, vivo) => { ({ perfil, editor } = r); aoVivo = vivo; render(); } });
+  await TMC.abrirComCopia('estoque', { carregar, guardar, restaurar, desenhar: (r, vivo) => { ({ perfil, editor } = r); aoVivo = vivo; if (location.hash === '#m' && st.tela !== 'm') { st.tela = 'm'; document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.tela === 'm')); } render(); } });   // #m = atalho do Início para Movimentos
 })().catch(TMC.falhaAoAbrir);
 </script>
 </body>

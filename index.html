@@ -185,6 +185,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <script src="setores.js?v=20261215a"></script>
 <script src="fisico.js?v=20261207d"></script>
 <script src="inicio_folha.js?v=20261215a"></script>
+<script src="inicio_estoque.js?v=20261215a"></script>
 <script>
 // ===== LOGIN =====
 let soSenha = false;
@@ -496,10 +497,11 @@ async function rotear() {
     if (!(await TMC.sessao())) return tela('login');
     // abre na hora com a cópia guardada no aparelho; os números se atualizam em seguida
     c = await copia.ler('inicio');
-    if (c && TMC.modulos(c.perfil).join() !== 'folha') { P = c.perfil; mods = TMC.modulos(P); obras = c.dados.obras; D = c.dados.D; escolheObra(); mostrarPainel(); avisoCopia('🔄 Atualizando…'); }
+    if (c && !['folha', 'estoque'].includes(TMC.modulos(c.perfil).join())) { P = c.perfil; mods = TMC.modulos(P); obras = c.dados.obras; D = c.dados.D; escolheObra(); mostrarPainel(); avisoCopia('🔄 Atualizando…'); }
     P = await TMC.perfil(); mods = TMC.modulos(P);
     if (!mods.length) return tela('semAcesso');
-    if (mods.length === 1 && mods[0] === 'folha') return inicioFolha();          // só a Folha de ponto: Início próprio com os gráficos da folha e dos terceirizados
+    if (mods.length === 1 && mods[0] === 'folha') return inicioFolha();
+    if (mods.length === 1 && mods[0] === 'estoque') return inicioEstoque();      // estoquista: Início com os gráficos do estoque          // só a Folha de ponto: Início próprio com os gráficos da folha e dos terceirizados
     if (mods.length === 1) return location.replace(TMC.MODULOS[mods[0]].pagina);
     abrirPainel();
   } catch (e) {
