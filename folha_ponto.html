@@ -250,6 +250,7 @@ async function iniciar() {
   const lista = DB.quinzenas(); lista.catch(() => {});      // busca as quinzenas junto com a conferência de acesso
   ({ perfil, editor } = await TMC.iniciarPagina('folha'));
   TMC.mostrarPagina();
+  if (location.hash === '#terc') aba('terc');                 // atalho do Início: abre direto em Terceirizados
   await carregarQuinzenas(null, lista);
 }
 
