@@ -160,6 +160,7 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
 .fres li{display:flex;justify-content:space-between;list-style:none;padding:2px 0;border-bottom:1px dotted #d9d2c3}
 .fass{margin-top:auto;padding-top:40px;display:grid;grid-template-columns:1fr 1fr;gap:40px}
 .fass div{border-top:1px solid #1c1c1c;padding-top:4px;text-align:center;font-size:10.5px;color:#555}
+.pagoPor{display:block;margin-top:3px;font-size:12.5px;color:#2f6e3c!important;line-height:1.35}.pagoPor b{font-weight:700}
 </style>
 <link rel="stylesheet" href="tema.css?v=20261207d">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
@@ -360,13 +361,14 @@ function render() {
   const lista = doFiltro(daObra()).filter(x => st.status === 'todas' || (st.status === 'pagas') === !!x.pago_em);
   $('resumo').innerHTML = `<div><small>A pagar${st.fornecedor ? ' • ' + esc(st.fornecedor) : ''}</small><b>${brl(somaValor(apagar))}</b></div><div><small>Entregas a pagar</small><b>${apagar.length}</b></div>`;
   $('lista').innerHTML = lista.map(x => `<div class="ent">${x.pago_em ? '<span class="vazio-ck"></span>' : `<input type="checkbox" data-sel="${x.id}" ${st.sel.has(x.id) ? 'checked' : ''} aria-label="Incluir no PDF">`}
-    <div class="t"><b>${num(x.quantidade)} × ${esc(x.material)}</b><small>${data(x.criado_em)} às ${hora(x.criado_em)} • ${esc(x.fornecedor)}${x.criado_por ? ' • ' + esc(x.criado_por) : ''}</small>${x.observacao ? `<i>📝 ${esc(x.observacao)}</i>` : ''}</div>
+    <div class="t"><b>${num(x.quantidade)} × ${esc(x.material)}</b><small>${data(x.criado_em)} às ${hora(x.criado_em)} • ${esc(x.fornecedor)}${x.criado_por ? ' • ' + esc(x.criado_por) : ''}</small>${x.observacao ? `<i>📝 ${esc(x.observacao)}</i>` : ''}${x.pago_em ? `<small class="pagoPor">💰 Marcada como paga por <span style="font-weight:700">${esc(x.pago_por || "—")}</span> em ${data(x.pago_em)} às ${hora(x.pago_em)}</small>` : ''}</div>
     <div class="v"><b>${brl(valor(x))}</b><small>${brl(x.preco)}/${esc(unid(x))}</small><br><span class="pill ${x.pago_em ? 'pago' : 'apagar'}">${x.pago_em ? 'paga em ' + data(x.pago_em) : 'a pagar'}</span>
       ${x.pago_em ? '' : `<br><button class="del editor" data-del="${x.id}" type="button" aria-label="Excluir entrega">🗑</button>`}</div></div>`).join('')
     || `<p class="vazio">Nenhuma entrega ${st.status === 'pagas' ? 'paga' : st.status === 'apagar' ? 'a pagar' : ''} em ${esc(st.obra)}.</p>`;
   $('precos').innerHTML = precos.map(p => `<span>${esc(p.material)}</span>${editor ? `<input inputmode="decimal" data-preco="${esc(p.material)}" value="${num(p.preco)}" aria-label="Preço de ${esc(p.material)}">` : `<b>${brl(p.preco)}</b>`}`).join('');
   const sel = selecionadas();
   $('gerar').disabled = !sel.length;
+  $('pagar').hidden = !(perfil?.admin || perfil?.paga_entregas);   // marcar como pagas: só quem paga (Irisvan e Tiago)
   mostraAba(); desenhaTotais();
   $('gerar').textContent = sel.length ? `📄 Gerar PDF para pagamento • ${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'} • ${brl(somaValor(sel))}` : '📄 Marque as entregas a pagar para gerar o PDF';
 }
@@ -464,6 +466,7 @@ $('baixar').onclick = async () => {
   b.disabled = false; b.textContent = '⬇ Baixar PDF';
 };
 $('pagar').onclick = () => {
+  if (!(perfil?.admin || perfil?.paga_entregas)) return toast('Só o Irisvan e o Tiago podem marcar entregas como pagas.');
   const sel = selecionadas();
   $('pagarTxt').innerHTML = `Marcar <b>${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'}</b> de ${esc(st.obra)} como pagas, no total de <b>${brl(somaValor(sel))}</b>?<br><br>Use depois que o fornecedor confirmou e você fez o pagamento.`;
   abrirJanela($('ovPagar'));
@@ -474,6 +477,8 @@ $('pagarSim').onclick = async () => {
   try {
     ok(await sb.from('material_entregas').update({ pago_em: agora, pago_por: perfil.nome }).in('id', sel.map(x => x.id)));
     sel.forEach(x => { x.pago_em = agora; x.pago_por = perfil.nome; st.sel.delete(x.id); });
+    const forn = [...new Set(sel.map(x => x.fornecedor))].join(', ');
+    sb.from('historico').insert({ modulo: 'material', usuario: perfil.nome, texto: `Entregas pagas: ${sel.length} ${sel.length === 1 ? 'entrega' : 'entregas'} de ${st.obra} (${forn}) — ${brl(somaValor(sel))} — marcadas por ${perfil.nome}` }).then(() => {}, () => {});
     fecharJanela($('ovPagar')); fecharJanela($('ov')); render(); toast(`${sel.length} ${sel.length === 1 ? 'entrega marcada' : 'entregas marcadas'} como paga.`);
   } catch (e) { toast('Não foi possível marcar: ' + msg(e)); }
   b.disabled = false;

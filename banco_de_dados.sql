@@ -452,6 +452,21 @@ begin
   end if;
   return null;
 end $$;
+-- Marcar entrega como paga (ou desfazer): só o admin e quem tem paga_entregas (Irisvan e Tiago). O nome de quem marcou é gravado pelo banco.
+create or replace function entrega_pagamento_quem() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.pago_em is distinct from old.pago_em and auth.uid() is not null
+     and not coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false) then
+    raise exception 'Só o Irisvan e o Tiago podem marcar entregas como pagas.';
+  end if;
+  if new.pago_em is not null and old.pago_em is null and auth.uid() is not null then
+    new.pago_por := coalesce((select nome from perfis where id = auth.uid()), new.pago_por);
+  end if;
+  return new;
+end $$;
+drop trigger if exists entrega_pagamento_quem on material_entregas;
+create trigger entrega_pagamento_quem before update of pago_em on material_entregas for each row execute function entrega_pagamento_quem();
 drop trigger if exists entrega_no_estoque on material_entregas;
 create trigger entrega_no_estoque after insert or update or delete on material_entregas
   for each row execute function entrega_no_estoque();
@@ -790,6 +805,8 @@ end $$;
 
 -- administrador do sistema: só ele renomeia ou apaga materiais do Estoque
 alter table perfis add column if not exists admin boolean not null default false;
+-- quem pode marcar as entregas de material como pagas (Compras › Entregas): o admin e quem tiver paga_entregas = true
+alter table perfis add column if not exists paga_entregas boolean not null default false;
 
 create or replace function novo_usuario() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -977,11 +994,11 @@ create policy "entrega le vistorias" on storage.objects for select to authentica
 --    Níveis: 'nenhum' | 'ver' | 'editar'. Ajuste e rode este bloco de novo quando quiser.
 -- ----------------------------------------------------------------------------
 update perfis set nome = 'Irisvan',   folha = 'editar', prestacao = 'editar', cronograma = 'editar', estoque = 'editar',
-                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', locacoes = 'editar', orcamentos = 'editar', vendas = 'editar', admin = true where lower(email) = lower('irisvan.van100@gmail.com');
+                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', locacoes = 'editar', orcamentos = 'editar', vendas = 'editar', admin = true, paga_entregas = true where lower(email) = lower('irisvan.van100@gmail.com');
 update perfis set nome = 'Antônio',   folha = 'ver',    prestacao = 'nenhum'  where lower(email) = lower('antonio@tmc.com');
 update perfis set nome = 'Tatiane',   folha = 'editar', prestacao = 'nenhum'  where lower(email) = lower('tatiane@tmc.com');
 update perfis set nome = 'Tiago',     folha = 'editar', prestacao = 'ver', cronograma = 'editar', estoque = 'editar',
-                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', locacoes = 'editar', orcamentos = 'editar', vendas = 'editar', admin = false where lower(email) = lower('tiago@tmc.com');   -- edita tudo, menos a Prestação de Contas (só vê); admin é só o Irisvan
+                      retrabalhos = 'editar', vistoria = 'editar', entrega = 'editar', material = 'editar', fisico = 'editar', documentacao = 'editar', locacoes = 'editar', orcamentos = 'editar', vendas = 'editar', admin = false, paga_entregas = true where lower(email) = lower('tiago@tmc.com');   -- edita tudo, menos a Prestação de Contas (só vê); admin é só o Irisvan
 update perfis set nome = 'Dona Clea', folha = 'nenhum', prestacao = 'ver'     where lower(email) = lower('donaclea@tmc.com');
 -- Exemplos para liberar os módulos novos (tire o "--" do começo e ajuste):
 -- update perfis set cronograma = 'ver'                       where lower(email) = lower('antonio@tmc.com');   -- chefe só acompanha
