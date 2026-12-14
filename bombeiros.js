@@ -7,7 +7,7 @@
 // ============================================================
 const ETAPAS_B = [   // [nome, %, [setor, item, parte da etapa]...]
   ['Contrapiso', 20, [['INSTALAÇÕES', 'INFRA HIDRÁULICA + DADOS PARA CONTRAPISO', 1]]],
-  ['Laje', 8, [['ESTRUTURA E ALVENARIA - TÉRREO', 'MONTAGEM DE LAJE', 0.5], ['ESTRUTURA E ALVENARIA - SUPERIOR', 'MONTAGEM DE LAJE SUPERIOR', 0.5]]],
+  ['Laje', 8, [['INSTALAÇÕES', 'INFRA ELÉTRICA DA LAJE (ELETRODUTOS E CAIXAS DE LAJE)', 1]]],   // eletrodutos e caixas de laje (não é a montagem da laje)
   ['Infra elétrica', 20, [['INSTALAÇÕES', 'INFRA ELÉTRICA APTOS + CAIXINHAS', 1]]],
   ['Infra hidráulica', 20, [['INSTALAÇÕES', 'INFRA HIDRÁULICA APTOS', 1]]],
   ['Gás', 4, [['INSTALAÇÕES', 'INFRA GÁS', 1]]],
