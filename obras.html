@@ -150,8 +150,8 @@ function render() {
   [['andamento', 'pAnd'], ['entregues', 'pEnt'], ['cadastro', 'pCad'], ['orcamentos', 'pOrc']].forEach(([k, id]) => $(id).hidden = k !== aba);
   if (aba === 'andamento') rAndamento();
   else if (aba === 'entregues') rEntregues();
-  else if (aba === 'cadastro') moldura('pCad', 'cronograma.html?tela=o&embed=1');
-  else moldura('pOrc', 'orcamentos.html?embed=1' + (Q.get('orc') ? '&orc=' + encodeURIComponent(Q.get('orc')) : ''));
+  else if (aba === 'cadastro') moldura('pCad', 'cronograma.html?tela=o&embed=1&v=20261216h');
+  else moldura('pOrc', 'orcamentos.html?embed=1&v=20261216h' + (Q.get('orc') ? '&orc=' + encodeURIComponent(Q.get('orc')) : ''));
   document.querySelectorAll('nav.lat .sub a').forEach(a => { const q = a.getAttribute('href').split('?')[1] || ''; if (a.getAttribute('href').startsWith('obras.html')) a.classList.toggle('on', aba === 'andamento' ? !q : q === 'aba=' + aba); });
 }
 $('abasO').addEventListener('click', e => {
