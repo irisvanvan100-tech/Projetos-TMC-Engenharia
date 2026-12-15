@@ -327,16 +327,19 @@ async function pdfCotacao(c, f) {
   return { blob: doc.output('blob'), nome: nomeArquivo('cotacao', c.obra, f.nome) };
 }
 // Envia o PDF: no celular abre o "compartilhar" com o arquivo (escolhe o WhatsApp); no computador baixa o PDF e abre a conversa do fornecedor para anexar
-async function enviarPdf(x) {
+// No computador (Mac/Windows) a janela do WhatsApp é aberta NA HORA do clique (w): depois de gerar o PDF o navegador (Safari) bloqueia a janela nova.
+const celular = () => /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+async function enviarPdf(x, w) {
   const c = cotAtual(), f = fornDe(x.fornecedor_id), { blob, nome } = await pdfCotacao(c, f), arq = new File([blob], nome, { type: 'application/pdf' });
   const txt = `Olá${f.contato ? ' ' + f.contato : ''}! Aqui é da TMC Engenharia. Segue em PDF o pedido de cotação de ${c.itens.length} itens para a obra ${c.obra}${c.prazo_resposta ? `, com resposta até ${fmtData(c.prazo_resposta)}` : ''}. Por favor, mande o preço de cada item, o prazo, o frete e a forma de pagamento. Obrigado!`;
   let foi = false;
-  if (navigator.canShare?.({ files: [arq] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+  if (!w && navigator.canShare?.({ files: [arq] }) && celular()) {
     try { await navigator.share({ files: [arq], text: txt }); foi = true; } catch (e) { if (e.name === 'AbortError') return; }
   }
   if (!foi) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    if (f.telefone) window.open(`https://wa.me/${zap(f.telefone)}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+    const url = `https://web.whatsapp.com/send?phone=${zap(f.telefone)}&text=${encodeURIComponent(txt)}`;
+    if (f.telefone) { if (w) { try { w.opener = null; } catch (e) {} w.location.href = url; } else window.open(url, '_blank'); }
     toast(f.telefone ? 'PDF baixado. Na conversa do WhatsApp que abriu, anexe o PDF (📎) e envie.' : 'PDF baixado. Envie para o fornecedor (ele não tem WhatsApp cadastrado).', 'ok');
   }
   if (!x.enviado_em) { const t = new Date().toISOString(); x.enviado_em = t; sb.from('cotacao_fornecedores').update({ enviado_em: t }).eq('id', x.id).then(() => {}, () => {}); }
@@ -435,7 +438,10 @@ $('app').addEventListener('click', async e => {
     if (d.tudo) { const c = cotAtual(), x = convDe(c.id).find(v => v.fornecedor_id === +d.tudo); st.esc[c.id] = Object.fromEntries(c.itens.filter(i => precoDe(x, i.material) != null).map(i => [i.material, +d.tudo])); st.val[c.id] = {}; return render(); }
     if (d.lanca) { st.resp = st.resp === +d.lanca ? null : +d.lanca; st.pdf = null; return render(); }
     if (d.salvaresp) { b.disabled = true; await salvarResposta(+d.salvaresp).finally(() => b.disabled = false); return; }
-    if (d.pdfenv) { b.disabled = true; await enviarPdf(convs.find(v => v.id === +d.pdfenv)).finally(() => b.disabled = false); return; }
+    if (d.pdfenv) {
+      const x = convs.find(v => v.id === +d.pdfenv), w = !celular() && fornDe(x.fornecedor_id).telefone ? window.open('about:blank', '_blank') : null;   // abre já, no clique
+      b.disabled = true; await enviarPdf(x, w).catch(err => { w?.close(); throw err; }).finally(() => b.disabled = false); return;
+    }
     if (d.copia || d.env) {
       const x = convs.find(v => v.id === +(d.copia || d.env));
       if (!x.enviado_em) { const t = new Date().toISOString(); x.enviado_em = t; sb.from('cotacao_fornecedores').update({ enviado_em: t }).eq('id', x.id).then(() => {}, () => {}); }   // marca "enviado" já no toque
