@@ -1598,18 +1598,20 @@ do $$ begin create extension if not exists pg_cron; exception when others then r
 -- 1) compra marcada → entra na fila (só se a obra tiver projeto do Todoist)
 create or replace function todoist_lista_comprada() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare proj text; itens text; rs text := '';
+declare proj text; itens jsonb; forns text; linhas text;
 begin
   select nullif(trim(todoist_projeto), '') into proj from crono_obras where upper(trim(nome)) = upper(trim(new.obra)) limit 1;
   if proj is null then return new; end if;
-  select string_agg('• ' || coalesce(i->>'quantidade', '') || ' ' || coalesce(nullif(i->>'unidade', ''), 'UN') || ' — ' || coalesce(i->>'material', ''), E'\n' order by o)
-    into itens from jsonb_array_elements(coalesce(new.itens, '[]'::jsonb)) with ordinality as t(i, o);
-  if coalesce(new.total, 0) > 0 then rs := E'\nTotal: R$ ' || translate(to_char(new.total, 'FM999,999,990.00'), ',.', '.,'); end if;
+  -- comprada pela cotação: itens e fornecedores escolhidos lá (a cotação é fechada antes de marcar a lista)
+  select c.compra->'itens' into itens from cotacoes c where c.lista_id = new.id and c.status = 'fechada' and c.compra is not null order by c.fechada_em desc limit 1;
+  itens := coalesce(itens, new.itens, '[]'::jsonb);
+  select string_agg(distinct f, ', ') into forns from (select nullif(trim(i->>'fornecedor'), '') f from jsonb_array_elements(itens) i) x where f is not null;
+  forns := coalesce(forns, nullif(trim(new.fornecedor), ''));
+  select string_agg('• ' || regexp_replace(translate(to_char(coalesce((i->>'quantidade')::numeric, 0), 'FM999,999,990.99'), ',.', '.,'), ',$', '')
+      || ' ' || coalesce(nullif(i->>'unidade', ''), 'UN') || ' ' || coalesce(i->>'material', ''), E'\n' order by o)
+    into linhas from jsonb_array_elements(itens) with ordinality as t(i, o) where coalesce((i->>'quantidade')::numeric, 0) > 0;
   insert into todoist_fila (lista_id, obra, projeto, titulo, descricao) values (new.id, new.obra, proj,
-    '🛒 Receber material — ' || new.obra || ' (' || new.nome || ')',
-    'Compra registrada no sistema TMC em ' || to_char(new.comprada_em at time zone 'America/Fortaleza', 'DD/MM/YYYY "às" HH24:MI')
-    || coalesce(' por ' || nullif(new.comprada_por, ''), '') || E'\nObra: ' || new.obra || E'\nFornecedor: ' || coalesce(nullif(new.fornecedor, ''), '—') || rs
-    || E'\n\nItens (' || jsonb_array_length(coalesce(new.itens, '[]'::jsonb)) || E'):\n' || coalesce(itens, '—'));
+    '🛒 Receber' || coalesce(' de ' || forns, '') || ' — ' || initcap(new.obra), coalesce(linhas, '—'));
   return new;
 exception when others then return new;   -- nunca atrapalha a compra
 end $$;
