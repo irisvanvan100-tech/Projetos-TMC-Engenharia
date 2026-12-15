@@ -126,9 +126,7 @@ function abrePrevia(dados) {
   $('cNome').value = dados.nome; $('cPrecos').checked = dados.comPrecos; $('cGuardar').hidden = !dados.daSelecao || !editor;
   $('cGuardar').textContent = cp.listaId ? '💾 Atualizar lista' : '💾 Guardar lista';
   const lista = listas.find(l => l.id === dados.listaId);
-  $('cComprar').hidden = !editor || !!lista?.comprada_em;           // lista já comprada não lança de novo
-  $('cCotar').hidden = $('cComprar').hidden;
-  $('cForn').value = lista?.fornecedor || ''; $('cForn').hidden = $('cComprar').hidden;
+  $('cCotar').hidden = !editor || !!lista?.comprada_em;             // a compra é feita só pela cotação (Compras › Cotações)
   abrirJanela($('ovC')); desenhaFolha();   // abre antes, para a folha saber a largura da tela
 }
 function desenhaFolha() {
@@ -196,38 +194,6 @@ async function guardarLista() {
     toast('Lista guardada.'); fecharJanela($('ovC')); renderC();
   } catch (e) { toast('Não foi possível guardar: ' + msg(e)); }
 }
-// Comprado: os itens entram como ENTRADA no estoque da obra e a lista fica marcada (não lança duas vezes)
-async function marcarComprado() {
-  const d = cp.prev, itens = d.itens.filter(x => +x.quantidade > 0), fornecedor = UP($('cForn').value.trim()), nome = $('cNome').value.trim() || d.nome;
-  if (!itens.length) return toast('A lista não tem itens com quantidade.');
-  // compra repetida: item que já está todo comprado, ou quantidade maior do que o que falta
-  const pl = Object.fromEntries(planejamento().map(x => [x.material, x]));
-  const ja = itens.filter(x => pl[x.material] && pl[x.material].falta <= 0), acima = itens.filter(x => pl[x.material]?.falta > 0 && +x.quantidade > pl[x.material].falta + 1e-9);
-  if ((ja.length || acima.length) && !await confirmar(`⚠️ Atenção, compra repetida:\n${ja.length ? `\n• Já comprados por completo nesta obra (${ja.length}): ${ja.slice(0, 8).map(x => x.material).join(', ')}${ja.length > 8 ? '…' : ''}` : ''}${acima.length ? `\n• Acima do que falta (${acima.length}): ${acima.slice(0, 8).map(x => `${x.material} (falta ${num(pl[x.material].falta)}, na lista ${num(x.quantidade)})`).join(', ')}${acima.length > 8 ? '…' : ''}` : ''}\n\nComprar assim mesmo?`)) return;
-  if (!await confirmar(`Marcar "${nome}" como COMPRADA?\n\nOs ${itens.length} itens entram como entrada no estoque de ${d.obra}${totalItens(itens) ? `, total ${brl(totalItens(itens))}` : ''}.`)) return;
-  const b = $('cComprar'); b.disabled = true;
-  let id, marcou = false;
-  try {
-    id = d.daSelecao ? await gravaLista(nome) : d.listaId;
-    const agora = new Date().toISOString();
-    ok(await sb.from('listas_compra').update({ comprada_em: agora, comprada_por: perfil.nome, fornecedor }).eq('id', id)); marcou = true;
-    const novos = ok(await sb.from('movimentos').insert(itens.map(x => ({ tipo: 'E', material: x.material, quantidade: +x.quantidade, preco: x.preco ?? 0,
-      fornecedor, nota: '', obra: d.obra, usuario: perfil.nome }))).select());
-    movs.push(...novos); novos.forEach(m => { if (+m.preco > 0) ULT[m.material] = +m.preco; });
-    Object.assign(listas.find(l => l.id === id), { comprada_em: agora, comprada_por: perfil.nome, fornecedor });
-    CP.recarregar = true;
-    registrarC(`Lista comprada: ${nome} (${d.obra}, ${itens.length} itens${fornecedor ? ', ' + fornecedor : ''}) — lançada no estoque`);
-    cp.sel = {}; cp.listaId = null; cp.nome = '';
-    const tdp = obras.find(o => mesmaObraC(o.nome, d.obra))?.todoist_projeto;
-    if (tdp) tdFila.push({ lista_id: id, projeto: tdp, enviado_em: null, tentativas: 0, erro: null });
-    toast(`✅ ${itens.length} itens lançados no estoque de ${d.obra}.${tdp ? ` 📋 A tarefa vai para o Todoist (${tdp}) em até 1 minuto.` : ''}`); fecharJanela($('ovC')); renderC();
-  } catch (e) {
-    if (marcou) await sb.from('listas_compra').update({ comprada_em: null, comprada_por: null }).eq('id', id).then(() => {}, () => {});   // nada foi para o estoque: desfaz a marca
-    toast('Não foi possível lançar no estoque: ' + msg(e));
-  }
-  b.disabled = false;
-}
-
 // ----- eventos -----
 const redesenha = () => { const y = scrollY; renderC(); scrollTo(0, y); };
 $('appC').addEventListener('click', async e => {
@@ -294,7 +260,6 @@ $('cPrecos').onchange = () => { cp.comPrecos = $('cPrecos').checked; memC.gravar
 $('cNome').oninput = () => desenhaFolha();
 $('cFechar').onclick = () => fecharJanela($('ovC'));
 $('cGuardar').onclick = guardarLista;
-$('cComprar').onclick = marcarComprado;
 // 📨 Enviar para cotação: guarda a lista (se ainda não foi) e abre a aba Cotações já com ela escolhida
 $('cCotar').onclick = async () => {
   const nome = $('cNome').value.trim() || cp.prev.nome; if (!nome) return toast('Dê um nome para a lista.');

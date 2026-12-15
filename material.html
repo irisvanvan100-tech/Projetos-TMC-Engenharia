@@ -127,7 +127,6 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
 .cbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:794px}
 .cbar #cNome{flex:1;min-width:200px;margin:0;padding:10px;border:1px solid var(--borda);border-radius:6px}
 .cbar .btn{width:auto;margin:0}
-.cbar #cForn{flex:1;min-width:180px;margin:0;padding:10px;border:1px solid var(--borda);border-radius:6px}
 .cbar .comprar{background:#3f8f4f}
 .comprada{font-size:12px;color:#3f8f4f;font-weight:600;margin-top:2px}
 /* folha da lista de compras (A4 em pé, papel branco) */
@@ -244,9 +243,7 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
     <div class="ovnote cbar"><input id="cNome" placeholder="Nome da lista" aria-label="Nome da lista">
       <label class="ck"><input type="checkbox" id="cPrecos"> Mostrar preços no PDF</label>
       <button id="cGuardar" type="button" class="btn">💾 Guardar lista</button>
-      <input id="cForn" placeholder="Fornecedor (opcional)" aria-label="Fornecedor" autocapitalize="characters">
-      <button id="cCotar" type="button" class="btn">📨 Enviar para cotação</button>
-      <button id="cComprar" type="button" class="btn comprar">✅ Marcar como comprado</button></div>
+      <button id="cCotar" type="button" class="btn">📨 Enviar para cotação</button></div>
     <div id="scaleBoxC" style="overflow:hidden;max-width:794px;margin:0 auto"><div class="scaler" id="scalerC"><article class="folhaC" id="paperC"></article></div></div>
   </div>
 </div>
@@ -265,7 +262,7 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
 <script src="comum.js?v=20261216f"></script>
 <script src="setores.js?v=20261215a"></script>
 <script src="fisico.js?v=20261207d"></script>
-<script src="compras.js?v=20261216a"></script>
+<script src="compras.js?v=20261216b"></script>
 <script src="comprados.js?v=20261216a"></script>
 <script>
 const mem = memoria('tmc_mat_');
