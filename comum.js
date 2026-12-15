@@ -377,10 +377,10 @@ if (EMBED) { document.documentElement.classList.add('embed'); document.head.inse
 TMC.MENU = [
   { t: 'Início', ic: 'casa', p: 'index.html', sempre: true },
   { t: 'Obras', ic: 'obra', sub: [
-    { t: 'Andamento', p: 'obras.html', m: 'cronograma' },            // Obras: uma página só, com abas (obras.html?aba=…)
-    { t: 'Entregues', p: 'obras.html?aba=entregues', m: 'cronograma' },
+    { t: 'Orçamentos', p: 'obras.html?aba=orcamentos', m: 'orcamentos' },   // Obras: uma página só, com abas (obras.html?aba=…)
     { t: 'Cadastro', p: 'obras.html?aba=cadastro', m: 'cronograma' },
-    { t: 'Orçamentos', p: 'obras.html?aba=orcamentos', m: 'orcamentos' },
+    { t: 'Andamento', p: 'obras.html', m: 'cronograma' },
+    { t: 'Entregues', p: 'obras.html?aba=entregues', m: 'cronograma' },
     { t: 'Fornecedores', p: 'cotacao.html', m: 'material' }] },
   { t: 'Compras', ic: 'compras', p: 'material.html', m: 'material' },
   { t: 'Estoque', ic: 'estoque', p: 'estoque.html', m: 'estoque' },

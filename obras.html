@@ -68,14 +68,14 @@ body.view .soEditor{display:none}
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=20261207d"></script>
-<script src="comum.js?v=20261216b"></script>
+<script src="comum.js?v=20261216c"></script>
 <script src="setores.js?v=20261215a"></script>
 <script src="fisico.js?v=20261207d"></script>
 <script>
 // OBRAS — uma página só, em abas: Andamento • Entregues (por ano) • Cadastro • Orçamentos.
 // Andamento e Entregues são desenhados aqui; Cadastro e Orçamentos abrem as páginas de sempre dentro da aba (?embed=1),
 // só quando a aba é aberta pela primeira vez (a página fica rápida).
-const Q = new URLSearchParams(location.search), ABAS = [['andamento', 'Em andamento', '🏗️'], ['entregues', 'Entregues', '✅'], ['cadastro', 'Cadastro', '📋'], ['orcamentos', 'Orçamentos', '💰']];
+const Q = new URLSearchParams(location.search), ABAS = [['orcamentos', 'Orçamentos', '💰'], ['cadastro', 'Cadastro', '📋'], ['andamento', 'Em andamento', '🏗️'], ['entregues', 'Entregues', '✅']];   // ordem do caminho da obra
 let aba = Q.get('ver') === 'entregues' ? 'entregues' : ABAS.some(a => a[0] === Q.get('aba')) ? Q.get('aba') : 'andamento';
 let perfil, editor = false, obras = [], st = [], ps = [], docs = null, orcs = [], anoSel = 'todos';
 const veCrono = () => ['ver', 'editar'].includes(perfil?.cronograma), veOrc = () => ['ver', 'editar'].includes(perfil?.orcamentos);
