@@ -11,7 +11,7 @@ const sb = supabase.createClient(TMC_CONFIG.SUPABASE_URL, TMC_CONFIG.SUPABASE_KE
 const TMC = {
   // Módulos do sistema: chave = coluna na tabela "perfis"
   MODULOS: {
-    folha:      { pagina: 'folha_ponto.html',      titulo: 'Folha de Ponto' },
+    folha:      { pagina: 'folha_ponto.html',      titulo: 'Mão de obra' },
     cronograma: { pagina: 'cronograma.html',       titulo: 'Medição' },
     estoque:    { pagina: 'estoque.html',          titulo: 'Estoque' },
     vistoria:   { pagina: 'vistoria.html',         titulo: 'Vistoria' },

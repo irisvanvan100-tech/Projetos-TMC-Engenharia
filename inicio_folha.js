@@ -67,7 +67,7 @@ async function inicioFolha() {
     const bo = {}; pags.forEach(p => bo[p.obra] = (bo[p.obra] || 0) + +p.valor);
     if (Object.keys(bo).length) cards.push(quadro('p', 'Bombeiro: já pago', 'Pagamentos registrados na sub-aba Bombeiros, por obra',
       barras(Object.entries(bo).sort((a, b) => b[1] - a[1]).map(([o, v]) => [curtoObra(o), v, reais(v)]), 'var(--pago)')));
-    cards.push(`<section class="pc p"><h2>Atalhos</h2><p class="sub2">Abrir direto na Folha de ponto</p><p><a class="mais" href="folha_ponto.html">🗓 Folha da quinzena ›</a></p><p><a class="mais" href="folha_ponto.html#terc">🔧 Terceirizados e bombeiros ›</a></p></section>`);
+    cards.push(`<section class="pc p"><h2>Atalhos</h2><p class="sub2">Abrir direto em Mão de obra</p><p><a class="mais" href="folha_ponto.html">🗓 Folha da quinzena ›</a></p><p><a class="mais" href="folha_ponto.html#terc">🔧 Terceirizados e bombeiros ›</a></p></section>`);
     const nG = cards.filter(c => c.includes('class="pc g"')).length, nP = cards.length - nG;
     $('graficos').innerHTML = cards.map(c => c.replace(/^<section class="pc (g|p)"/, (m, t) => `${m} style="--sp:${t === 'g' ? 6 / Math.min(2, nG) : 6 / Math.min(3, nP)}"`)).join(''); $('graficos').hidden = false;
   } catch (e) {
