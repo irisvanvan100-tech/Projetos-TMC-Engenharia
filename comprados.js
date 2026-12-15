@@ -57,7 +57,7 @@ async function rComprados() {
         <div class="cpN"><b>${esc(c.obra)}</b>${c.lista ? (ent ? `<span class="cpT ok" ${editor ? `data-cpdesent="${c.lista.id}" title="Desfazer"` : ''}>✅ entregue ${fmtData(String(ent).slice(0, 10))}</span>` : `<span class="cpT at">🚚 aguardando entrega</span>`) : ''}
           <small>${esc(c.nome)} • ${c.forns.length ? esc(c.forns.join(', ')) : 'sem fornecedor'} • ${c.itens.length} ${c.itens.length === 1 ? 'item' : 'itens'}${c.cotacao ? ' • 📨 por cotação' : ''}${c.por ? ' • ' + esc(c.por) : ''}</small></div>
         <div class="cpV"><b>${brl(c.total)}</b>${ecoTxt(c.eco)}</div>
-        <div class="cpA">${editor && c.lista && !ent ? `<button type="button" class="pq" data-cpent="${c.lista.id}">🚚 Chegou</button>` : ''}${c.cotacao && (perfil?.admin || perfil?.paga_entregas) ? `<button type="button" class="pq" data-cpdesf="${c.chave.slice(1)}" title="Voltar esta compra para a cotação">↩ Voltar p/ cotação</button>` : ''}<button type="button" class="pq" data-cppdf="${c.chave}">📄 PDF</button><button type="button" class="pq" data-cpver="${c.chave}">${ab ? 'Fechar' : 'Ver itens'}</button></div>
+        <div class="cpA">${editor && c.lista && !ent ? `<button type="button" class="pq" data-cpent="${c.lista.id}">🚚 Chegou</button>` : ''}${perfil?.admin || perfil?.paga_entregas ? (c.cotacao ? `<button type="button" class="pq" data-cpdesf="${c.chave.slice(1)}" title="Voltar esta compra para a cotação">↩ Voltar p/ cotação</button>` : `<button type="button" class="pq" data-cpdesl="${c.lista.id}" title="Desfazer: a lista volta para Lista de compras">↩ Desfazer compra</button>`) : ''}<button type="button" class="pq" data-cppdf="${c.chave}">📄 PDF</button><button type="button" class="pq" data-cpver="${c.chave}">${ab ? 'Fechar' : 'Ver itens'}</button></div>
         ${ab ? `<div class="cpI"><table><thead><tr><th>Material</th><th class="n">Qtd</th><th class="n">Base</th><th class="n">Pago</th><th class="n">Total</th><th>Fornecedor</th></tr></thead><tbody>${c.itens.map(i => `<tr><td>${esc(i.material)}</td><td class="n">${num(i.quantidade)} ${esc(i.unidade)}</td><td class="n muted">${i.base != null ? brl(i.base) : '—'}</td><td class="n"><b>${i.preco != null ? brl(i.preco) : '—'}</b></td><td class="n">${i.preco != null ? brl(i.preco * i.quantidade) : '—'}</td><td>${esc(i.fornecedor || '—')}</td></tr>`).join('')}
           ${c.frete ? `<tr><td colspan="4">Frete</td><td class="n">${brl(c.frete)}</td><td></td></tr>` : ''}</tbody></table></div>` : ''}</div>`; }).join('')
       : `<p class="muted">Nenhuma compra ${CP.obra || CP.mes || CP.forn ? 'com estes filtros' : 'ainda'}. Quando uma lista for marcada como comprada (direto ou pela cotação), ela aparece aqui.</p>`}</div>`;
@@ -104,6 +104,13 @@ $('telaComp').addEventListener('click', async e => {
     if (d.cpver) { CP.aberto = CP.aberto === d.cpver ? null : d.cpver; return rComprados(); }
     if (d.cppdf) return await pdfCompra(CP.lista.find(c => c.chave === d.cppdf));
     if (b.id === 'cpPdf') return await pdfPeriodo();
+    if (d.cpdesl) {   // compra marcada direto na lista (sem cotação): sai do estoque e a lista volta a "não comprada"
+      const c = CP.lista.find(x => x.chave === 'L' + d.cpdesl);
+      if (!await confirmar(`Desfazer a compra "${c.nome}" (${c.obra})?\n\n• Os ${c.itens.length} itens saem do estoque da obra (se algum já foi usado, o saldo pode ficar negativo)\n• A lista volta para Lista de compras como não comprada: dá para mandar para cotação\n• Se a tarefa já foi para o Todoist, apague lá`, { botao: 'Desfazer compra', perigo: true })) return;
+      const r = ok(await sb.rpc('desfazer_compra_lista', { p_lista: +d.cpdesl }));
+      sb.from('historico').insert({ modulo: 'material', usuario: perfil.nome, texto: `Compra desfeita: ${c.nome} (${c.obra}) — ${r}` }).then(() => {}, () => {});
+      toast('Compra desfeita: ' + r + '.'); CP.recarregar = true; return rComprados();
+    }
     if (d.cpdesf) {   // ↩ desfaz a compra: sai do estoque, a cotação volta a aberta (com os valores) e a lista a "não comprada"
       const c = CP.lista.find(x => x.chave === 'C' + d.cpdesf);
       if (!await confirmar(`Voltar a compra "${c.nome}" (${c.obra}) para a cotação?\n\n• Os ${c.itens.length} itens saem do estoque da obra (se algum já foi usado, o saldo pode ficar negativo)\n• A cotação volta a ficar aberta, com os valores que você tinha escolhido\n• Se a tarefa já foi para o Todoist, apague lá`, { botao: 'Voltar para cotação', perigo: true })) return;

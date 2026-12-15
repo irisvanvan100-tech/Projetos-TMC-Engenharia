@@ -544,6 +544,28 @@ begin
 end $$;
 revoke all on function desfazer_compra(bigint) from public, anon;
 grant execute on function desfazer_compra(bigint) to authenticated;
+-- ↩ Desfazer compra marcada direto na lista (antes da cotação): tira as entradas lançadas na hora e a lista volta a "não comprada"
+create or replace function desfazer_compra_lista(p_lista bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare l listas_compra; n int; td boolean;
+begin
+  if not coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false) then
+    raise exception 'Só o Irisvan e o Tiago podem desfazer uma compra.';
+  end if;
+  select * into l from listas_compra where id = p_lista for update;
+  if l.id is null or l.comprada_em is null then raise exception 'Esta lista não está como comprada.'; end if;
+  if exists (select 1 from cotacoes where lista_id = l.id and status = 'fechada') then raise exception 'Esta compra foi feita pela cotação: use "Voltar p/ cotação".'; end if;
+  delete from movimentos m where m.tipo = 'E' and m.obra = l.obra and m.nota = '' and m.usuario is not distinct from l.comprada_por
+    and m.material in (select i->>'material' from jsonb_array_elements(l.itens) i)
+    and m.criado_em between l.comprada_em - interval '15 minutes' and l.comprada_em + interval '15 minutes';
+  get diagnostics n = row_count;
+  update listas_compra set comprada_em = null, comprada_por = null, fornecedor = '', entregue_em = null, entregue_por = null where id = l.id;
+  select exists (select 1 from todoist_fila where lista_id = l.id and (enviado_em is not null or req_id is not null)) into td;
+  delete from todoist_fila where lista_id = l.id and enviado_em is null and req_id is null;
+  return n || ' itens tirados do estoque' || case when td then '; a tarefa do Todoist já tinha sido criada (apague lá se quiser)' else '' end;
+end $$;
+revoke all on function desfazer_compra_lista(bigint) from public, anon;
+grant execute on function desfazer_compra_lista(bigint) to authenticated;
 
 drop trigger if exists entrega_no_estoque on material_entregas;
 create trigger entrega_no_estoque after insert or update or delete on material_entregas
