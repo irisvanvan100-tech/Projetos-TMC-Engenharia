@@ -385,7 +385,7 @@ TMC.MENU = [
   { t: 'Compras', ic: 'compras', p: 'material.html', m: 'material' },
   { t: 'Estoque', ic: 'estoque', p: 'estoque.html', m: 'estoque' },
   { t: 'Medições', ic: 'regua', sub: [
-    { t: 'Cronograma', p: 'cronograma.html', m: 'cronograma' },
+    { t: 'Medição', p: 'cronograma.html', m: 'cronograma' },
     { t: 'Físico-financeiro', p: 'fisico_financeiro.html', m: 'fisico' },
     { t: 'Folha de ponto', p: 'folha_ponto.html', m: 'folha' }] },
   { t: 'Entregas', ic: 'chave', sub: [

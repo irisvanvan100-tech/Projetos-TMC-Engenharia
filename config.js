@@ -12,7 +12,7 @@ const TMC = {
   // Módulos do sistema: chave = coluna na tabela "perfis"
   MODULOS: {
     folha:      { pagina: 'folha_ponto.html',      titulo: 'Folha de Ponto' },
-    cronograma: { pagina: 'cronograma.html',       titulo: 'Cronograma' },
+    cronograma: { pagina: 'cronograma.html',       titulo: 'Medição' },
     estoque:    { pagina: 'estoque.html',          titulo: 'Estoque' },
     vistoria:   { pagina: 'vistoria.html',         titulo: 'Vistoria' },
     retrabalhos:{ pagina: 'retrabalhos.html',      titulo: 'Retrabalhos' },

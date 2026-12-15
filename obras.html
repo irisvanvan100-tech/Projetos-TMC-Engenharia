@@ -67,8 +67,8 @@ body.view .soEditor{display:none}
   <section id="pOrc" hidden></section></main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261207d"></script>
-<script src="comum.js?v=20261216c"></script>
+<script src="config.js?v=20261216a"></script>
+<script src="comum.js?v=20261216d"></script>
 <script src="setores.js?v=20261215a"></script>
 <script src="fisico.js?v=20261207d"></script>
 <script>
@@ -110,7 +110,7 @@ function cartao({ o, r }, ENT) {
            <dt>Última marcação</dt><dd>${r.ult ? `${dataTs(r.ult.atualizado_em)}${r.ult.atualizado_por ? ' por ' + esc(r.ult.atualizado_por) : ''}` : 'nenhuma ainda'}</dd>`}
         ${(x => x ? `<dt>Orçamento</dt><dd><a href="obras.html?aba=orcamentos&orc=${x.id}">💰 ${esc(x.nome)}</a></dd>` : '')(orcs.find(x => x.obra_criada === o.nome))}
         ${r.doc ? `<dt>Documentação</dt><dd>${r.doc.atual ? `📄 ${esc(r.doc.atual)}${r.doc.proxima ? ' → ' + esc(r.doc.proxima) : ''}` : '✅ concluída'}</dd>` : ''}</dl>
-      <div class="acoesO">${ENT ? '' : `<a href="cronograma.html" data-obra="${esc(o.nome)}">📏 Cronograma</a>`}
+      <div class="acoesO">${ENT ? '' : `<a href="cronograma.html" data-obra="${esc(o.nome)}">📏 Medição</a>`}
         ${editor ? (ENT ? `<button type="button" class="soEditor" data-reabre="${esc(o.nome)}">↩ Reabrir obra</button>` : `<button type="button" class="fim soEditor" data-fim="${esc(o.nome)}">🏁 Finalizar obra</button>`) : ''}</div></section>`;
 }
 function rAndamento() {
