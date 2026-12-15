@@ -382,8 +382,8 @@ TMC.MENU = [
     { t: 'Andamento', p: 'obras.html', m: 'cronograma' },
     { t: 'Entregues', p: 'obras.html?aba=entregues', m: 'cronograma' },
     { t: 'Fornecedores', p: 'cotacao.html', m: 'material' }] },
-  { t: 'Compras', ic: 'compras', p: 'material.html', m: 'material' },
-  { t: 'Estoque', ic: 'estoque', p: 'estoque.html', m: 'estoque' },
+  { t: 'Compras', ic: 'compras', p: 'material.html', m: 'material', sub: [   // o próprio "Compras" abre a página de compras; Estoque fica embaixo (página própria)
+    { t: 'Estoque', p: 'estoque.html', m: 'estoque' }] },
   { t: 'Medições', ic: 'regua', sub: [
     { t: 'Medição', p: 'cronograma.html', m: 'cronograma' },
     { t: 'Físico-financeiro', p: 'fisico_financeiro.html', m: 'fisico' },
@@ -406,8 +406,8 @@ TMC.menuLateral = function (perfil) {
   const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${icone(x.ic)}</span>` : ''}<span class="tx">${esc(x.t)}</span>${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
   const html = TMC.MENU.map(g => {
     if (!g.sub) return ve(g) ? link(g) : '';
-    const l = g.sub.filter(ve); if (!l.length) return '';
-    return `<div class="grupo"><a href="${l[0].p}" class="${l.some(ativo) ? 'dentro' : ''}"><span class="ic">${icone(g.ic)}</span><span class="tx">${esc(g.t)}</span></a><div class="sub">${l.map(x => link(x)).join('')}</div></div>`;
+    const l = g.sub.filter(ve), pg = g.p && ve(g); if (!l.length && !pg) return '';
+    return `<div class="grupo"><a href="${pg ? g.p : l[0].p}" class="${pg && ativo(g) ? 'on' : l.some(ativo) ? 'dentro' : ''}"><span class="ic">${icone(g.ic)}</span><span class="tx">${esc(g.t)}</span></a><div class="sub">${l.map(x => link(x)).join('')}</div></div>`;
   }).join('');
   document.body.insertAdjacentHTML('afterbegin', `<nav class="lat" aria-label="Menu do sistema"><a class="latMarca" href="index.html"><img class="lg" src="logo.jpg" alt="TMC Engenharia"><img class="mi" src="icone.png" alt=""></a>${html}
     <div class="latPe"><span class="tx">${esc(perfil.nome)}${perfil.admin ? ' (admin)' : ''}</span><button type="button" class="latTema"></button><button type="button" class="latPin"></button><button type="button" class="latSair">Sair</button></div></nav><div class="latFundo"></div>`);
