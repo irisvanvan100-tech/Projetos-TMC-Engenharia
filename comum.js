@@ -345,6 +345,7 @@ const ICONE = {
   estoque: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   regua: '<path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
   chave: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  codigo: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
   ferramenta: '<path d="M14.7 6.3a4 4 0 0 0 5 5L13 18l-3 3-4-4 3-3 6.7-6.7a4 4 0 0 0-1-1"/>',
   doc: '<path d="M14 3H6a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M14 3v5.5h5.5M9 14l2 2 4-4"/>',
   financeiro: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
@@ -396,11 +397,12 @@ TMC.MENU = [
   { t: 'Financeiro', ic: 'financeiro', sub: [{ t: 'Prestação de contas', p: 'prestacao_contas.html', m: 'prestacao' }] },
   { t: 'Vendas', ic: 'vendas', p: 'vendas.html', m: 'vendas' },
   { t: 'Locações', ic: 'locacoes', p: 'locacoes.html', m: 'locacoes' },
+  { t: 'Desenvolvimento', ic: 'codigo', p: 'desenvolvimento.html', dev: true },   // pedidos de melhoria: Irisvan e Tiago
 ];
 TMC.menuLateral = function (perfil) {
   if (!perfil || EMBED) return;
   document.querySelector('nav.lat')?.remove(); document.querySelector('.latFundo')?.remove();
-  const ve = x => x.sempre || (x.novo || x.soAdmin ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
+  const ve = x => x.sempre || (x.dev ? !!(perfil.admin || perfil.paga_entregas) : x.novo || x.soAdmin ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
   const aqui = location.pathname.split('/').pop() || 'index.html', busca = location.search;
   const ativo = x => { const [arq, q] = x.p.split('?'); return arq === aqui && (q ? busca.includes(q) : !/tela=|p=|ver=|aba=/.test(busca)); };
   const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${icone(x.ic)}</span>` : ''}<span class="tx">${esc(x.t)}</span>${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
