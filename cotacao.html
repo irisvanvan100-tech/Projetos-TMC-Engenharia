@@ -49,6 +49,10 @@ table.cmp td.menor{color:var(--ok);font-weight:700}
 table.cmp td.esc{background:var(--ok-f);box-shadow:inset 0 0 0 2px var(--ok)}
 table.cmp td.sem{color:var(--suave)}
 table.cmp tfoot td{font-weight:700;background:var(--sup2)}
+table.cmp td.bs,table.cmp th.bs{color:var(--suave)}table.cmp td.vp{min-width:110px}
+table.cmp td.vp input{width:104px;text-align:right;font-weight:700;padding:6px 8px;border:1.5px solid var(--ok);border-radius:7px;font-size:14px}table.cmp td.vp input.man{border-color:var(--at);background:#fff8e6}
+.eco{color:var(--ok);font-weight:600;font-size:12.5px;white-space:nowrap}.caro{color:#b4532a;font-weight:600;font-size:12.5px;white-space:nowrap}
+.resumoC .g{background:var(--ok-f)}.resumoC .g b{color:var(--ok)}.resumoC .r b{color:#b4532a}
 .resumoC{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
 .resumoC div{flex:1 1 180px;border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
 .resumoC small{display:block;color:var(--suave);font-size:12.5px}.resumoC b{font-size:18px}
@@ -85,8 +89,13 @@ body.view .soEd{display:none!important}
 // Cotações: a lista de compras vai para 3 a 5 fornecedores (link ou WhatsApp). Cada fornecedor responde preço e prazo
 // por item em cotacao_resposta.html (sem login). Aqui aparece o quadro comparativo; ao fechar, cada item entra no
 // estoque da obra com o preço e o fornecedor escolhidos (igual a "Marcar como comprada" das Compras).
+// As cotações ficam em Compras › 📨 Cotações (esta página dentro da aba, ?embed=1). Aberta sozinha (menu Fornecedores),
+// é só o cadastro de fornecedores; link antigo de cotação (?id= / ?lista=) vai para Compras.
+if (!EMBED && /[?&](id|lista)=/.test(location.search)) location.replace('material.html?aba=cotacoes&' + location.search.slice(1));
 let perfil, editor = false, forns = [], cots = [], convs = [], listas = [], obras = [];
-const st = { aba: 'cot', id: +new URLSearchParams(location.search).get('id') || null, nova: !!new URLSearchParams(location.search).get('lista'),
+const lerValC = v => { const t = String(v ?? '').replace(/R\$\s*/i, '').trim(); return /^\d{1,3}(\.\d{3})+$/.test(t) ? +t.replace(/\./g, '') : lerNum(t); };
+const urlCot = q => location.pathname + '?' + (EMBED ? 'embed=1' + (q ? '&' : '') : '') + (q || '');
+const st = { aba: EMBED ? 'cot' : 'forn', val: {}, id: +new URLSearchParams(location.search).get('id') || null, nova: !!new URLSearchParams(location.search).get('lista'),
   lista: +new URLSearchParams(location.search).get('lista') || null, editF: null, resp: null, esc: {} };
 const registrar = texto => sb.from('historico').insert({ modulo: 'material', usuario: perfil.nome, texto }).then(() => {}, () => {});
 const dataBR = ts => ts ? fmtData(String(ts).slice(0, 10)) : '';
@@ -103,7 +112,7 @@ async function carregar() {
     todos(() => sb.from('fornecedores').select('*').order('nome')),
     todos(() => sb.from('cotacoes').select('*').order('criado_em', { ascending: false })),
     todos(() => sb.from('cotacao_fornecedores').select('*').order('id')),
-    todos(() => sb.from('listas_compra').select('id,obra,nome,itens,comprada_em,criado_em').is('comprada_em', null).order('criado_em', { ascending: false })),
+    todos(() => sb.from('listas_compra').select('id,obra,nome,itens,comprada_em,criado_em').order('criado_em', { ascending: false })),
     todos(() => sb.from('crono_obras').select('nome,finalizada_em').order('nome'))]);
 }
 
@@ -123,7 +132,7 @@ function telaLista() {
     : `<div class="cx vazio">Nenhuma cotação ainda.${editor ? ' Toque em <b>+ Nova cotação</b>: escolha uma lista de compras salva e os fornecedores.' : ''}</div>`}`;
 }
 function telaNova() {
-  const l = listas.filter(x => !cots.some(c => c.lista_id === x.id && c.status !== 'cancelada')), sel = l.find(x => x.id === st.lista) || l[0];
+  const l = listas.filter(x => !x.comprada_em && !cots.some(c => c.lista_id === x.id && c.status !== 'cancelada')), sel = l.find(x => x.id === st.lista) || l[0];
   const amanha = new Date(hojeISO() + 'T12:00'); amanha.setDate(amanha.getDate() + 2);
   return `<div class="cx"><h2>Nova cotação</h2><p class="sub">1. Escolha a lista de compras • 2. Marque de 3 a 5 fornecedores • 3. Crie e envie o link para cada um</p>
     ${l.length ? `<div class="lin"><div><label for="nLista">Lista de compras (salva em Compras)</label><select id="nLista">${l.map(x => `<option value="${x.id}" ${x === sel ? 'selected' : ''}>${esc(x.obra)} • ${esc(x.nome)} (${x.itens.length} itens)</option>`).join('')}</select></div>
@@ -135,37 +144,50 @@ function telaNova() {
       : '<p class="dica">Nenhum fornecedor cadastrado. Cadastre na aba <b>🏪 Fornecedores</b>.</p>'}
     <div class="lin" style="margin-top:14px;justify-content:flex-end"><div style="flex:0 0 auto;display:flex;gap:8px"><button type="button" class="bt" data-ac="volta">Cancelar</button>${l.length ? '<button type="button" class="bt pri" data-ac="criar">Criar cotação</button>' : ''}</div></div></div>`;
 }
-// quadro: itens × fornecedores que responderam; menor preço em verde; a escolha fica marcada
+// quadro: itens × fornecedores que responderam; menor preço em verde; a escolha fica marcada.
+// Base = preço do modelo / último pago (da lista). "Valor a pagar" vem do fornecedor escolhido e pode ser trocado à mão.
+const baseDe = (c, i) => i.preco ?? listas.find(l => l.id === c.lista_id)?.itens?.find(x => x.material === i.material)?.preco ?? null;
+const escDe = (c, resp) => c.status !== 'aberta' ? (c.escolhas || {}) : (st.esc[c.id] ??= c.escolhas ? { ...c.escolhas } : recomendado(c, resp));
+const valDe = c => c.status !== 'aberta' ? (c.valores || {}) : (st.val[c.id] ??= { ...(c.valores || {}) });
+function contas(c, resp) {
+  const e = escDe(c, resp), v = valDe(c), its = c.itens.map(i => { const x = resp.find(y => y.fornecedor_id === +e[i.material]), pf = x ? precoDe(x, i.material) : null;
+    const valor = v[i.material] != null ? +v[i.material] : pf; return { ...i, base: baseDe(c, i), pf, valor, forn: x && pf != null ? x.fornecedor_id : null, manual: v[i.material] != null }; });
+  const usados = [...new Set(its.filter(x => x.valor != null && x.forn).map(x => x.forn))], frete = usados.reduce((a, f) => a + +(resp.find(x => x.fornecedor_id === f)?.frete || 0), 0);
+  const tBase = its.reduce((a, x) => a + (x.base != null ? x.base * x.quantidade : 0), 0), tItens = its.reduce((a, x) => a + (x.valor != null ? x.valor * x.quantidade : 0), 0);
+  const eco = its.reduce((a, x) => a + (x.base != null && x.valor != null ? (x.base - x.valor) * x.quantidade : 0), 0), baseCmp = its.reduce((a, x) => a + (x.base != null && x.valor != null ? x.base * x.quantidade : 0), 0);
+  return { e, v, its, usados, frete, tBase, tItens, eco, pct: baseCmp ? eco / baseCmp * 100 : 0 };
+}
+const vsBase = x => x.base == null || x.valor == null ? '<span style="color:var(--suave)">—</span>' : Math.abs(x.valor - x.base) < 0.005 ? '=' : x.valor < x.base
+  ? `<span class="eco">▼ ${num(Math.round((x.base - x.valor) / x.base * 1000) / 10)}%</span>` : `<span class="caro">▲ ${num(Math.round((x.valor - x.base) / x.base * 1000) / 10)}%</span>`;
 function quadro(c, v) {
-  const resp = v.filter(x => x.respondido_em);
-  if (!resp.length) return '<div class="cx vazio">O quadro comparativo aparece quando o primeiro fornecedor responder.</div>';
-  const esc0 = c.escolhas || st.esc[c.id] || (st.esc[c.id] = recomendado(c, resp)), fechada = c.status !== 'aberta';
+  const resp = v.filter(x => x.respondido_em), fechada = c.status !== 'aberta', pode = !fechada && editor;
+  if (!resp.length && !pode) return '<div class="cx vazio">O quadro comparativo aparece quando o primeiro fornecedor responder.</div>';
+  const K = contas(c, resp), esc0 = K.e;
   const tot = Object.fromEntries(resp.map(x => [x.id, c.itens.reduce((a, i) => a + (precoDe(x, i.material) ?? 0) * i.quantidade, 0) + +x.frete]));
-  const linhas = c.itens.map(i => { const ps = resp.map(x => precoDe(x, i.material)).filter(p => p != null), menor = ps.length ? Math.min(...ps) : null;
-    return `<tr><td>${esc(bonito(i.material))}<br><small style="color:var(--suave)">${num(i.quantidade)} ${esc(i.unidade || '')}</small></td>${resp.map(x => { const p = precoDe(x, i.material), r = x.respostas?.[i.material] || {};
+  const linhas = K.its.map(it => { const i = it, ps = resp.map(x => precoDe(x, i.material)).filter(p => p != null), menor = ps.length ? Math.min(...ps) : null;
+    return `<tr><td>${esc(bonito(i.material))}<br><small style="color:var(--suave)">${num(i.quantidade)} ${esc(i.unidade || '')}</small></td><td class="bs">${it.base != null ? brl(it.base) : '—'}</td>${resp.map(x => { const p = precoDe(x, i.material), r = x.respostas?.[i.material] || {};
       const e = +esc0[i.material] === x.fornecedor_id;
-      return p == null ? '<td class="sem">não cotou</td>' : `<td class="pr ${p === menor ? 'menor' : ''} ${e ? 'esc' : ''}" ${fechada || !editor ? '' : `data-esc="${esc(i.material)}|${x.fornecedor_id}" title="Escolher este preço"`}>${brl(p)}<small>${brl(p * i.quantidade)}${r.prazo !== '' && r.prazo != null ? ` • ${r.prazo} ${+r.prazo === 1 ? 'dia' : 'dias'}` : ''}${r.obs ? ' • ' + esc(r.obs) : ''}</small></td>`; }).join('')}</tr>`; }).join('');
-  const escolhido = Object.entries(esc0).reduce((a, [m, f]) => { const x = resp.find(y => y.fornecedor_id === +f), i = c.itens.find(y => y.material === m); if (x && i) a[f] = (a[f] || 0) + precoDe(x, m) * i.quantidade; return a; }, {});
-  const totEsc = Object.entries(escolhido).reduce((a, [f, v2]) => a + v2 + +(resp.find(x => x.fornecedor_id === +f)?.frete || 0), 0);
-  const melhorUm = resp.filter(x => c.itens.every(i => precoDe(x, i.material) != null)).sort((a, b) => tot[a.id] - tot[b.id])[0];
-  // melhor proposta: o mais barato de cada item (dividindo, somando os fretes) × tudo num fornecedor só
-  const mb = maisBarato(c, resp), usados = [...new Set(Object.values(mb))], totDiv = Object.entries(mb).reduce((a, [m, f]) => a + precoDe(resp.find(x => x.fornecedor_id === f), m) * c.itens.find(i => i.material === m).quantidade, 0) + usados.reduce((a, f) => a + +resp.find(x => x.fornecedor_id === f).frete, 0);
-  const completos = resp.filter(x => c.itens.every(i => precoDe(x, i.material) != null)).sort((a, b) => tot[a.id] - tot[b.id]);
-  const umSo = completos[0] && (usados.length > 1 ? tot[completos[0].id] <= totDiv + 0.005 : true);
+      return p == null ? '<td class="sem">não cotou</td>' : `<td class="pr ${p === menor ? 'menor' : ''} ${e ? 'esc' : ''}" ${pode ? `data-esc="${esc(i.material)}|${x.fornecedor_id}" title="Escolher este preço"` : ''}>${brl(p)}<small>${brl(p * i.quantidade)}${r.prazo !== '' && r.prazo != null ? ` • ${r.prazo} ${+r.prazo === 1 ? 'dia' : 'dias'}` : ''}${r.obs ? ' • ' + esc(r.obs) : ''}</small></td>`; }).join('')}
+      <td class="vp">${pode ? `<input data-val="${esc(i.material)}" inputmode="decimal" value="${it.valor != null ? (+it.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}" placeholder="R$" aria-label="Valor a pagar de ${esc(i.material)}" class="${it.manual ? 'man' : ''}">` : it.valor != null ? `<b>${brl(it.valor)}</b>` : '—'}</td>
+      <td class="n">${vsBase(it)}</td><td class="n"><b>${it.valor != null ? brl(it.valor * i.quantidade) : '—'}</b></td></tr>`; }).join('');
+  const completos = resp.filter(x => c.itens.every(i => precoDe(x, i.material) != null)).sort((a, b) => tot[a.id] - tot[b.id]), melhorUm = completos[0];
+  const mb = maisBarato(c, resp), usadosMb = [...new Set(Object.values(mb))], totDiv = Object.entries(mb).reduce((a, [m, f]) => a + precoDe(resp.find(x => x.fornecedor_id === f), m) * c.itens.find(i => i.material === m).quantidade, 0) + usadosMb.reduce((a, f) => a + +resp.find(x => x.fornecedor_id === f).frete, 0);
+  const umSo = completos[0] && (usadosMb.length > 1 ? tot[completos[0].id] <= totDiv + 0.005 : true);
   const melhor = !resp.length ? '' : umSo && completos[0]
     ? `🏆 <b>Melhor proposta: ${esc(fornDe(completos[0].fornecedor_id).nome)}</b>, ${brl(tot[completos[0].id])} com frete${completos[1] ? `, ${brl(tot[completos[1].id] - tot[completos[0].id])} mais barata que ${esc(fornDe(completos[1].fornecedor_id).nome)}` : ''}.`
-    : `🏆 <b>Melhor: dividir entre ${usados.map(f => esc(fornDe(f).nome)).join(' e ')}</b>, ${brl(totDiv)} com frete${completos[0] ? `, ${brl(tot[completos[0].id] - totDiv)} a menos que comprar tudo com ${esc(fornDe(completos[0].fornecedor_id).nome)}` : ''}.`;
-  return `<div class="cx"><h2>Quadro comparativo</h2>${resp.length > 1 || completos.length ? `<p style="background:var(--ok-f);border-radius:10px;padding:10px 12px;margin:6px 0 10px">${melhor}</p>` : ''}<p class="sub">${fechada ? 'Compra fechada com os preços marcados.' : 'Toque num preço para escolher o fornecedor daquele item. Verde = menor preço do item.'}</p>
-    <div class="rolagem"><table class="cmp"><thead><tr><th>Material</th>${resp.map(x => `<th>${esc(fornDe(x.fornecedor_id).nome)}${!fechada && editor ? `<br><button type="button" class="bt peq" data-tudo="${x.fornecedor_id}">Tudo com ele</button>` : ''}</th>`).join('')}</tr></thead>
-    <tbody>${linhas}</tbody><tfoot><tr><td>Frete</td>${resp.map(x => `<td>${brl(+x.frete)}</td>`).join('')}</tr>
-    <tr><td>Total (itens + frete)</td>${resp.map(x => `<td>${brl(tot[x.id])}${c.itens.some(i => precoDe(x, i.material) == null) ? '<br><small style="font-weight:400;color:var(--suave)">faltou item</small>' : ''}</td>`).join('')}</tr>
-    <tr><td>Pagamento</td>${resp.map(x => `<td style="font-weight:400">${esc(x.pagamento || '—')}</td>`).join('')}</tr></tfoot></table></div>
-    <div class="resumoC"><div><small>Total escolhido (itens + frete)</small><b>${brl(totEsc)}</b></div>
-      ${melhorUm ? `<div><small>Tudo num fornecedor só (mais barato)</small><b>${brl(tot[melhorUm.id])}</b><small>${esc(fornDe(melhorUm.fornecedor_id).nome)}</small></div>` : ''}
-      <div><small>Fornecedores na compra</small><b>${Object.keys(escolhido).length === 1 ? esc(fornDe(+Object.keys(escolhido)[0]).nome) : Object.keys(escolhido).length + ' fornecedores'}</b></div></div>
-    ${!fechada && melhorUm && tot[melhorUm.id] < totEsc - 0.005 ? `<p class="dica" style="color:var(--at)">💡 Comprar tudo com <b>${esc(fornDe(melhorUm.fornecedor_id).nome)}</b> sai <b>${brl(totEsc - tot[melhorUm.id])}</b> mais barato por causa do frete. Toque em "Tudo com ele" na coluna dele.</p>` : ''}
-    ${!fechada && editor ? `<div class="lin" style="justify-content:flex-end"><div style="flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bt" data-ac="barato">Escolher o mais barato de cada item</button><button type="button" class="bt ok" data-ac="fechar">✅ Fechar a compra</button></div></div>` : ''}
-    ${fechada ? `<div class="convites" style="margin-top:10px">${Object.keys(escolhido).map(f => { const fo = fornDe(+f); return `<div class="conv"><div class="nm"><b>Pedido para ${esc(fo.nome)}</b><small>${brl(escolhido[f])} em itens</small></div>${fo.telefone ? `<div class="acs"><a class="bt wa peq" target="_blank" rel="noopener" href="https://wa.me/${zap(fo.telefone)}?text=${encodeURIComponent(textoPedido(c, +f))}">Enviar pedido no WhatsApp</a></div>` : ''}</div>`; }).join('')}</div>` : ''}</div>`;
+    : `🏆 <b>Melhor: dividir entre ${usadosMb.map(f => esc(fornDe(f).nome)).join(' e ')}</b>, ${brl(totDiv)} com frete${completos[0] ? `, ${brl(tot[completos[0].id] - totDiv)} a menos que comprar tudo com ${esc(fornDe(completos[0].fornecedor_id).nome)}` : ''}.`;
+  const vazio = n => '<td></td>'.repeat(n);
+  return `<div class="cx"><h2>Quadro comparativo</h2>${resp.length > 1 || completos.length ? `<p style="background:var(--ok-f);border-radius:10px;padding:10px 12px;margin:6px 0 10px">${melhor}</p>` : ''}<p class="sub">${fechada ? 'Compra fechada com os valores abaixo.' : `Toque num preço para escolher o fornecedor do item (verde = menor preço). Em <b>Valor a pagar</b> dá para digitar outro valor${resp.length ? '' : ' — ainda nenhum fornecedor respondeu: use <b>Lançar resposta</b> ou digite o valor combinado'}.`}</p>
+    <div class="rolagem"><table class="cmp"><thead><tr><th>Material</th><th class="bs">Base (modelo)</th>${resp.map(x => `<th>${esc(fornDe(x.fornecedor_id).nome)}${pode ? `<br><button type="button" class="bt peq" data-tudo="${x.fornecedor_id}">Tudo com ele</button>` : ''}</th>`).join('')}<th>Valor a pagar</th><th class="n">vs base</th><th class="n">Total</th></tr></thead>
+    <tbody>${linhas}</tbody>${resp.length ? `<tfoot><tr><td>Frete</td><td></td>${resp.map(x => `<td>${brl(+x.frete)}</td>`).join('')}${vazio(3)}</tr>
+    <tr><td>Total (itens + frete)</td><td class="bs">${brl(K.tBase)}</td>${resp.map(x => `<td>${brl(tot[x.id])}${c.itens.some(i => precoDe(x, i.material) == null) ? '<br><small style="font-weight:400;color:var(--suave)">faltou item</small>' : ''}</td>`).join('')}${vazio(3)}</tr>
+    <tr><td>Pagamento</td><td></td>${resp.map(x => `<td style="font-weight:400">${esc(x.pagamento || '—')}</td>`).join('')}${vazio(3)}</tr></tfoot>` : ''}</table></div>
+    <div class="resumoC"><div><small>Pela base do modelo</small><b>${brl(K.tBase)}</b></div><div><small>Valor a pagar${K.frete ? ' (com frete)' : ''}</small><b>${brl(K.tItens + K.frete)}</b>${K.frete ? `<small>${brl(K.tItens)} + ${brl(K.frete)} de frete</small>` : ''}</div>
+      <div class="${K.eco >= 0 ? 'g' : 'r'}"><small>${K.eco >= 0 ? 'Economia vs base' : 'Acima da base'}</small><b>${brl(Math.abs(K.eco))}</b><small>${num(Math.round(Math.abs(K.pct) * 10) / 10)}% nos itens${K.frete ? ' (sem o frete)' : ''}</small></div></div>
+    ${pode && melhorUm && tot[melhorUm.id] < K.tItens + K.frete - 0.005 && !Object.keys(K.v).length ? `<p class="dica" style="color:var(--at)">💡 Comprar tudo com <b>${esc(fornDe(melhorUm.fornecedor_id).nome)}</b> sai <b>${brl(K.tItens + K.frete - tot[melhorUm.id])}</b> mais barato por causa do frete. Toque em "Tudo com ele" na coluna dele.</p>` : ''}
+    ${pode ? `<div class="lin" style="justify-content:flex-end"><div style="flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap">${resp.length ? '<button type="button" class="bt" data-ac="barato">Mais barato de cada item</button>' : ''}<button type="button" class="bt" data-ac="salvaVal">💾 Salvar valores</button><button type="button" class="bt ok" data-ac="fechar">✅ Marcar como comprado</button></div></div>` : ''}
+    ${fechada ? `<div class="convites" style="margin-top:10px">${K.usados.map(f => { const fo = fornDe(+f), vf = K.its.filter(x => x.forn === f && x.valor != null).reduce((a, x) => a + x.valor * x.quantidade, 0); return `<div class="conv"><div class="nm"><b>Pedido para ${esc(fo.nome)}</b><small>${brl(vf)} em itens</small></div>${fo.telefone ? `<div class="acs"><a class="bt wa peq" target="_blank" rel="noopener" href="https://wa.me/${zap(fo.telefone)}?text=${encodeURIComponent(textoPedido(c, +f))}">Enviar pedido no WhatsApp</a></div>` : ''}</div>`; }).join('')}
+      <div class="conv"><div class="nm"><b>✅ Está em Compras › Comprados</b><small>com o PDF da compra</small></div><div class="acs"><a class="bt peq" href="material.html?aba=comprados" target="_top">Ver em Comprados</a></div></div></div>` : ''}</div>`;
 }
 // escolha sugerida: tudo num fornecedor só quando, com o frete, sai mais barato que dividir; senão, o mais barato de cada item
 function recomendado(c, resp) {
@@ -178,7 +200,8 @@ function maisBarato(c, resp) {
   const e = {}; c.itens.forEach(i => { let m = null; resp.forEach(x => { const p = precoDe(x, i.material); if (p != null && (m == null || p < m.p)) m = { p, f: x.fornecedor_id }; }); if (m) e[i.material] = m.f; }); return e;
 }
 const textoPedido = (c, fid) => { const v = convDe(c.id).find(x => x.fornecedor_id === fid), it = c.itens.filter(i => +c.escolhas?.[i.material] === fid);
-  return `Olá! Pedido confirmado da TMC Engenharia para a obra ${c.obra}:\n` + it.map(i => `• ${num(i.quantidade)} ${i.unidade || ''} ${i.material} — ${brl(precoDe(v, i.material))}`).join('\n') + `\nTotal: ${brl(it.reduce((a, i) => a + precoDe(v, i.material) * i.quantidade, 0) + +v.frete)} (com frete). Obrigado!`; };
+  const pr = i => c.valores?.[i.material] != null ? +c.valores[i.material] : precoDe(v, i.material);
+  return `Olá! Pedido confirmado da TMC Engenharia para a obra ${c.obra}:\n` + it.map(i => `• ${num(i.quantidade)} ${i.unidade || ''} ${i.material} — ${brl(pr(i))}`).join('\n') + `\nTotal: ${brl(it.reduce((a, i) => a + pr(i) * i.quantidade, 0) + +v.frete)} (com frete). Obrigado!`; };
 function telaCot() {
   const c = cotAtual(); if (!c) { st.id = null; return telaLista(); }
   const v = convDe(c.id), aberta = c.status === 'aberta';
@@ -273,11 +296,11 @@ async function criar() {
   const l = listas.find(x => x.id === +$('nLista').value), ids = [...document.querySelectorAll('[name=nForn]:checked')].map(i => +i.value);
   if (!l) return toast('Escolha a lista de compras.');
   if (!ids.length) return toast('Marque pelo menos um fornecedor (o ideal é de 3 a 5).');
-  const itens = l.itens.filter(i => +i.quantidade > 0).map(i => ({ material: i.material, unidade: i.unidade || '', quantidade: +i.quantidade }));
+  const itens = l.itens.filter(i => +i.quantidade > 0).map(i => ({ material: i.material, unidade: i.unidade || '', quantidade: +i.quantidade, preco: i.preco ?? null }));   // preco = base (modelo / último pago)
   const c = ok(await sb.from('cotacoes').insert({ obra: l.obra, nome: l.nome, itens, lista_id: l.id, prazo_resposta: $('nPrazo').value || null, criado_por: perfil.nome }).select().single());
   convs.push(...ok(await sb.from('cotacao_fornecedores').insert(ids.map(f => ({ cotacao_id: c.id, fornecedor_id: f }))).select()));
   cots.unshift(c); registrar(`Cotação criada: ${c.nome} (${c.obra}) para ${ids.length} fornecedores`);
-  st.nova = false; st.id = c.id; history.replaceState(null, '', '?id=' + c.id); render(); toast('Cotação criada. Agora envie o link para cada fornecedor.');
+  st.nova = false; st.id = c.id; history.replaceState(null, '', urlCot('id=' + c.id)); render(); toast('Cotação criada. Agora envie o link para cada fornecedor.');
 }
 async function salvarResposta(id) {
   const x = convs.find(v => v.id === id), c = cotAtual(), respostas = {};
@@ -288,24 +311,29 @@ async function salvarResposta(id) {
   ok(await sb.from('cotacao_fornecedores').update(dados).eq('id', id)); Object.assign(x, dados); delete st.esc[c.id];
   registrar(`Cotação ${c.nome}: resposta de ${fornDe(x.fornecedor_id).nome} lançada${st.pdf?.id === id ? ' (lida do PDF ' + st.pdf.arquivo + ')' : ''}`); st.resp = null; st.pdf = null; render(); toast('Resposta salva.');
 }
+async function salvarValores() {
+  const c = cotAtual(), resp = convDe(c.id).filter(x => x.respondido_em), K = contas(c, resp);
+  ok(await sb.from('cotacoes').update({ escolhas: K.e, valores: K.v }).eq('id', c.id)); Object.assign(c, { escolhas: { ...K.e }, valores: { ...K.v } });
+  registrar(`Cotação ${c.nome}: valores salvos (${brl(K.tItens + K.frete)})`); render(); toast('Valores salvos. A compra ainda não foi marcada como comprada.');
+}
+// ✅ Marcar como comprado: cada item com valor entra no estoque da obra (preço = valor a pagar) e a compra vai para Comprados
 async function fecharCompra() {
-  const c = cotAtual(), resp = convDe(c.id).filter(x => x.respondido_em), e = st.esc[c.id] || maisBarato(c, resp);
-  const itens = c.itens.filter(i => e[i.material] && precoDe(resp.find(x => x.fornecedor_id === +e[i.material]), i.material) != null);
-  if (!itens.length) return toast('Escolha pelo menos um preço no quadro.');
+  const c = cotAtual(), resp = convDe(c.id).filter(x => x.respondido_em), K = contas(c, resp), itens = K.its.filter(x => x.valor > 0);
+  if (!itens.length) return toast('Escolha um preço ou digite o valor a pagar de pelo menos um item.');
   const faltam = c.itens.length - itens.length, porF = {};
-  itens.forEach(i => (porF[e[i.material]] ??= []).push(i));
-  const total = itens.reduce((a, i) => a + precoDe(resp.find(x => x.fornecedor_id === +e[i.material]), i.material) * i.quantidade, 0);
-  if (!await confirmar(`Fechar a compra de ${c.nome}?\n\n${Object.entries(porF).map(([f, l]) => `• ${fornDe(+f).nome}: ${l.length} ${l.length === 1 ? 'item' : 'itens'}`).join('\n')}\n• Total dos itens: ${brl(total)}${faltam ? `\n• ${faltam} ${faltam === 1 ? 'item ficou' : 'itens ficaram'} sem preço e não ${faltam === 1 ? 'entra' : 'entram'}` : ''}\n\nOs itens entram no estoque de ${c.obra} com o preço e o fornecedor escolhidos.`, { botao: 'Fechar a compra', tom: 'ok' })) return;
-  const agora = new Date().toISOString();
-  ok(await sb.from('cotacoes').update({ status: 'fechada', escolhas: e, fechada_em: agora, fechada_por: perfil.nome }).eq('id', c.id).eq('status', 'aberta'));
+  itens.forEach(i => (porF[i.forn ?? 0] ??= []).push(i));
+  const nomeF = f => +f ? fornDe(+f).nome : 'sem fornecedor', total = K.tItens + K.frete;
+  if (!await confirmar(`Marcar ${c.nome} como comprado?\n\n${Object.entries(porF).map(([f, l]) => `• ${nomeF(f)}: ${l.length} ${l.length === 1 ? 'item' : 'itens'}`).join('\n')}\n• Total: ${brl(total)}${K.frete ? ` (com ${brl(K.frete)} de frete)` : ''}\n• ${K.eco >= 0 ? 'Economia' : 'Acima da base'}: ${brl(Math.abs(K.eco))}${faltam ? `\n• ${faltam} ${faltam === 1 ? 'item ficou' : 'itens ficaram'} sem valor e não ${faltam === 1 ? 'entra' : 'entram'}` : ''}\n\nOs itens entram no estoque de ${c.obra} com estes valores.`, { botao: 'Marcar como comprado', tom: 'ok' })) return;
+  const agora = new Date().toISOString(), compra = { itens: itens.map(x => ({ material: x.material, unidade: x.unidade || '', quantidade: x.quantidade, base: x.base, preco: Math.round(x.valor * 100) / 100, fornecedor: x.forn ? UP(fornDe(x.forn).nome) : '' })), frete: K.frete };
+  ok(await sb.from('cotacoes').update({ status: 'fechada', escolhas: K.e, valores: K.v, compra, fechada_em: agora, fechada_por: perfil.nome }).eq('id', c.id).eq('status', 'aberta'));
   try {
-    ok(await sb.from('movimentos').insert(itens.map(i => { const f = +e[i.material]; return { tipo: 'E', material: i.material, quantidade: i.quantidade, preco: precoDe(resp.find(x => x.fornecedor_id === f), i.material),
-      fornecedor: UP(fornDe(f).nome), nota: 'Cotação: ' + c.nome, obra: c.obra, usuario: perfil.nome }; })));
-    if (c.lista_id) await sb.from('listas_compra').update({ comprada_em: agora, comprada_por: perfil.nome, fornecedor: Object.keys(porF).length === 1 ? UP(fornDe(+Object.keys(porF)[0]).nome) : 'VÁRIOS (COTAÇÃO)' }).eq('id', c.lista_id).then(() => {}, () => {});
-  } catch (err) { await sb.from('cotacoes').update({ status: 'aberta', escolhas: null, fechada_em: null, fechada_por: null }).eq('id', c.id); throw err; }
-  Object.assign(c, { status: 'fechada', escolhas: e, fechada_em: agora, fechada_por: perfil.nome });
-  registrar(`Compra fechada pela cotação ${c.nome} (${c.obra}): ${itens.length} itens, ${brl(total)}, ${Object.keys(porF).map(f => fornDe(+f).nome).join(', ')} — lançada no estoque`);
-  render(); toast(`✅ Compra fechada: ${itens.length} itens lançados no estoque de ${c.obra}.`);
+    ok(await sb.from('movimentos').insert(compra.itens.map(x => ({ tipo: 'E', material: x.material, quantidade: x.quantidade, preco: x.preco, fornecedor: x.fornecedor, nota: 'Cotação: ' + c.nome, obra: c.obra, usuario: perfil.nome }))));
+    const fs = Object.keys(porF);
+    if (c.lista_id) await sb.from('listas_compra').update({ comprada_em: agora, comprada_por: perfil.nome, fornecedor: fs.length === 1 ? UP(nomeF(fs[0])) : 'VÁRIOS (COTAÇÃO)' }).eq('id', c.lista_id).then(() => {}, () => {});
+  } catch (err) { await sb.from('cotacoes').update({ status: 'aberta', compra: null, fechada_em: null, fechada_por: null }).eq('id', c.id); throw err; }
+  Object.assign(c, { status: 'fechada', escolhas: K.e, valores: K.v, compra, fechada_em: agora, fechada_por: perfil.nome });
+  registrar(`Compra fechada pela cotação ${c.nome} (${c.obra}): ${itens.length} itens, ${brl(total)}, ${Object.keys(porF).map(nomeF).join(', ')}, ${K.eco >= 0 ? 'economia' : 'acima da base'} ${brl(Math.abs(K.eco))} — lançada no estoque`);
+  render(); toast(`✅ Comprado: ${itens.length} itens no estoque de ${c.obra}. A base (último preço pago) já passa a usar estes valores.`);
 }
 async function salvarForn() {
   const d = { nome: UP($('fNome').value.trim()), telefone: $('fTel').value.trim(), contato: $('fCont').value.trim(), categorias: $('fCat').value.trim(), email: $('fMail').value.trim(), obs: $('fObs').value.trim() };
@@ -329,31 +357,38 @@ $('app').addEventListener('change', async e => {
     e.target.value = ''; return;
   }
   if (e.target.id === 'nLista') { st.lista = +e.target.value; render(); }
+  if (e.target.dataset.val != null) {   // valor a pagar digitado: vazio = volta ao preço do fornecedor escolhido
+    const c = cotAtual(), m = e.target.dataset.val, t = e.target.value.trim(), vv = (st.val[c.id] ??= {}), n = lerValC(t);
+    const resp = convDe(c.id).filter(x => x.respondido_em), x = resp.find(y => y.fornecedor_id === +escDe(c, resp)[m]), pf = x ? precoDe(x, m) : null;
+    if (!t || !(n > 0) || (pf != null && Math.abs(n - pf) < 0.005)) delete vv[m]; else vv[m] = Math.round(n * 100) / 100;
+    render();
+  }
   if (e.target.id === 'addForn' && e.target.value) {
     try { convs.push(...ok(await sb.from('cotacao_fornecedores').insert({ cotacao_id: st.id, fornecedor_id: +e.target.value }).select())); render(); toast('Fornecedor convidado. Envie o link para ele.'); }
     catch (err) { toast('Não foi possível convidar: ' + msg(err)); }
   }
 });
 $('app').addEventListener('click', async e => {
-  const card = e.target.closest('[data-abre]'); if (card) { st.id = +card.dataset.abre; history.replaceState(null, '', '?id=' + st.id); return render(); }
+  const card = e.target.closest('[data-abre]'); if (card) { st.id = +card.dataset.abre; history.replaceState(null, '', urlCot('id=' + st.id)); return render(); }
   const b = e.target.closest('button,a'); if (!b) return;
   const d = b.dataset;
   try {
     if (d.ac === 'nova') { st.nova = true; return render(); }
-    if (d.ac === 'volta') { st.nova = false; st.id = null; st.resp = null; history.replaceState(null, '', location.pathname); return render(); }
+    if (d.ac === 'volta') { st.nova = false; st.id = null; st.resp = null; history.replaceState(null, '', urlCot('')); return render(); }
     if (d.ac === 'criar') { b.disabled = true; await criar().finally(() => b.disabled = false); return; }
     if (d.ac === 'fechaResp') { st.resp = null; st.pdf = null; return render(); }
     if (d.ac === 'salvaF') { b.disabled = true; await salvarForn().finally(() => b.disabled = false); return; }
     if (d.ac === 'limpaF') { st.editF = null; return render(); }
     if (d.editf) { st.editF = +d.editf; render(); return scrollTo(0, 0); }
-    if (d.ac === 'barato') { const c = cotAtual(); st.esc[c.id] = maisBarato(c, convDe(c.id).filter(x => x.respondido_em)); return render(); }
+    if (d.ac === 'barato') { const c = cotAtual(); st.esc[c.id] = maisBarato(c, convDe(c.id).filter(x => x.respondido_em)); st.val[c.id] = {}; return render(); }
     if (d.ac === 'fechar') { b.disabled = true; await fecharCompra().finally(() => b.disabled = false); return; }
+    if (d.ac === 'salvaVal') { b.disabled = true; await salvarValores().finally(() => b.disabled = false); return; }
     if (d.ac === 'cancelar') {
       const c = cotAtual(); if (!await confirmar(`Cancelar a cotação ${c.nome}?\n\nOs fornecedores não conseguem mais responder.`, { botao: 'Cancelar cotação', perigo: true })) return;
       ok(await sb.from('cotacoes').update({ status: 'cancelada' }).eq('id', c.id)); c.status = 'cancelada'; registrar(`Cotação cancelada: ${c.nome}`); return render();
     }
-    if (d.esc) { const [m, f] = d.esc.split('|'), c = cotAtual(); (st.esc[c.id] ??= maisBarato(c, convDe(c.id).filter(x => x.respondido_em)))[m] = +f; return render(); }
-    if (d.tudo) { const c = cotAtual(), x = convDe(c.id).find(v => v.fornecedor_id === +d.tudo); st.esc[c.id] = Object.fromEntries(c.itens.filter(i => precoDe(x, i.material) != null).map(i => [i.material, +d.tudo])); return render(); }
+    if (d.esc) { const [m, f] = d.esc.split('|'), c = cotAtual(); (st.esc[c.id] ??= maisBarato(c, convDe(c.id).filter(x => x.respondido_em)))[m] = +f; if (st.val[c.id]) delete st.val[c.id][m]; return render(); }
+    if (d.tudo) { const c = cotAtual(), x = convDe(c.id).find(v => v.fornecedor_id === +d.tudo); st.esc[c.id] = Object.fromEntries(c.itens.filter(i => precoDe(x, i.material) != null).map(i => [i.material, +d.tudo])); st.val[c.id] = {}; return render(); }
     if (d.lanca) { st.resp = st.resp === +d.lanca ? null : +d.lanca; st.pdf = null; return render(); }
     if (d.salvaresp) { b.disabled = true; await salvarResposta(+d.salvaresp).finally(() => b.disabled = false); return; }
     if (d.copia || d.env) {
@@ -367,6 +402,8 @@ $('app').addEventListener('click', async e => {
   } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
 });
 (async () => {
+  document.querySelector('.abasC').hidden = true;   // dentro de Compras: só as cotações • sozinha (menu Fornecedores): só o cadastro
+  if (!EMBED) $('app').insertAdjacentHTML('beforebegin', '<p class="sub" style="margin:0 0 10px">As cotações agora ficam em <a href="material.html?aba=cotacoes"><b>Compras › 📨 Cotações</b></a>.</p>');
   ({ perfil, editor } = await TMC.iniciarPagina('material', carregar));
   if (!editor) document.body.classList.add('view');
   render(); TMC.mostrarPagina();

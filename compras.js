@@ -110,7 +110,7 @@ function linhaCompra(x) {
 function rListas() {
   return `<div class="card"><b>Listas guardadas</b>${cp.listaId ? ` <button class="pq editor" id="cNova">+ Nova lista</button>` : ''}
     <table>${listas.map(l => `<tr><td><b>${esc(l.nome)}</b><div class="muted">${esc(l.obra)} • ${fmtDH(l.criado_em)} • ${l.itens.length} itens${l.com_precos ? ' • ' + brl(l.total) : ''}</div>${l.comprada_em ? `<div class="comprada">✅ Comprada em ${fmtData(l.comprada_em.slice(0, 10))}${l.fornecedor ? ' • ' + esc(l.fornecedor) : ''} • lançada no estoque</div>${tdSit(l.id)}` : ''}</td>
-      <td class="n">${!l.comprada_em ? `<a class="pq editor" href="cotacao.html?lista=${l.id}" title="Mandar esta lista para fornecedores cotarem">📨 Cotar</a> ` : ''}<button class="pq" data-labrir="${l.id}">Abrir</button> <button class="pq" data-lpdf="${l.id}">📄</button> <button class="pq editor" data-ldel="${l.id}" aria-label="Excluir lista">🗑</button></td></tr>`).join('')
+      <td class="n">${!l.comprada_em ? `<button class="pq editor" data-cotar="${l.id}" title="Mandar esta lista para fornecedores cotarem">📨 Cotar</button> ` : ''}<button class="pq" data-labrir="${l.id}">Abrir</button> <button class="pq" data-lpdf="${l.id}">📄</button> <button class="pq editor" data-ldel="${l.id}" aria-label="Excluir lista">🗑</button></td></tr>`).join('')
       || '<tr><td class="muted">Nenhuma lista guardada ainda.</td></tr>'}</table></div>`;
 }
 // barra fixa com o resumo da seleção
@@ -127,6 +127,7 @@ function abrePrevia(dados) {
   $('cGuardar').textContent = cp.listaId ? '💾 Atualizar lista' : '💾 Guardar lista';
   const lista = listas.find(l => l.id === dados.listaId);
   $('cComprar').hidden = !editor || !!lista?.comprada_em;           // lista já comprada não lança de novo
+  $('cCotar').hidden = $('cComprar').hidden;
   $('cForn').value = lista?.fornecedor || ''; $('cForn').hidden = $('cComprar').hidden;
   abrirJanela($('ovC')); desenhaFolha();   // abre antes, para a folha saber a largura da tela
 }
@@ -214,6 +215,7 @@ async function marcarComprado() {
       fornecedor, nota: '', obra: d.obra, usuario: perfil.nome }))).select());
     movs.push(...novos); novos.forEach(m => { if (+m.preco > 0) ULT[m.material] = +m.preco; });
     Object.assign(listas.find(l => l.id === id), { comprada_em: agora, comprada_por: perfil.nome, fornecedor });
+    CP.recarregar = true;
     registrarC(`Lista comprada: ${nome} (${d.obra}, ${itens.length} itens${fornecedor ? ', ' + fornecedor : ''}) — lançada no estoque`);
     cp.sel = {}; cp.listaId = null; cp.nome = '';
     const tdp = obras.find(o => mesmaObraC(o.nome, d.obra))?.todoist_projeto;
@@ -255,6 +257,7 @@ $('appC').addEventListener('click', async e => {
     const l = listas.find(x => x.id == d.labrir); if (l.obra !== st.obra) { st.obra = l.obra; mem.gravar('obra', st.obra); render(); } cp.obra = l.obra; cp.listaId = l.id; cp.nome = l.nome; cp.comPrecos = l.com_precos;
     cp.sel = Object.fromEntries(l.itens.map(x => [x.material, +x.quantidade])); renderC(); scrollTo(0, 0); toast(`Lista "${l.nome}" aberta.`);
   }
+  else if (d.cotar) irParaCotacao({ lista: d.cotar });
   else if (d.lpdf) { const l = listas.find(x => x.id == d.lpdf); abrePrevia({ obra: l.obra, nome: l.nome, comPrecos: l.com_precos, itens: l.itens, daSelecao: false, listaId: l.id }); }
   else if (d.ldel) {
     const l = listas.find(x => x.id == d.ldel); if (!await confirmar(`Excluir a lista "${l.nome}"?`)) return;
@@ -292,6 +295,12 @@ $('cNome').oninput = () => desenhaFolha();
 $('cFechar').onclick = () => fecharJanela($('ovC'));
 $('cGuardar').onclick = guardarLista;
 $('cComprar').onclick = marcarComprado;
+// 📨 Enviar para cotação: guarda a lista (se ainda não foi) e abre a aba Cotações já com ela escolhida
+$('cCotar').onclick = async () => {
+  const nome = $('cNome').value.trim() || cp.prev.nome; if (!nome) return toast('Dê um nome para a lista.');
+  try { const id = cp.prev.daSelecao ? await gravaLista(nome) : cp.prev.listaId; registrarC(`Lista enviada para cotação: ${nome} (${cp.prev.obra})`); fecharJanela($('ovC')); irParaCotacao({ lista: id }); }
+  catch (e) { toast('Não foi possível guardar a lista: ' + msg(e)); }
+};
 $('cBaixar').onclick = async () => {
   const b = $('cBaixar'); b.disabled = true; b.textContent = 'Gerando…';
   try { await pdfCompras(); } catch (e) { toast('Não foi possível gerar o PDF: ' + msg(e)); }

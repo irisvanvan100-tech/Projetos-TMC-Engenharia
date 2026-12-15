@@ -415,6 +415,10 @@ create table if not exists cotacoes (
   fechada_por text
 );
 create index if not exists cotacoes_idx on cotacoes (criado_em desc);
+alter table cotacoes add column if not exists valores jsonb;        -- {"CIMENTO": 39.9, ...} valor a pagar digitado (quando é diferente do preço do fornecedor)
+alter table cotacoes add column if not exists compra jsonb;         -- foto da compra fechada: [{material, unidade, quantidade, base, preco, fornecedor}], frete
+alter table listas_compra add column if not exists entregue_em timestamptz;   -- Compras › Comprados: material chegou
+alter table listas_compra add column if not exists entregue_por text;
 create table if not exists cotacao_fornecedores (
   id bigint generated always as identity primary key,
   cotacao_id bigint not null references cotacoes on delete cascade,
