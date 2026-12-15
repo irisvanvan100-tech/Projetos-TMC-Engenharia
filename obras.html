@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
-<title>Obras em andamento | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261207d">
+<title>Obras | TMC Engenharia</title>
+<link rel="stylesheet" href="estilo.css?v=20261216a">
 <style>
 main{max-width:1100px;margin:0 auto;padding:18px 20px 60px}
 .resumoO{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
@@ -30,6 +30,22 @@ main{max-width:1100px;margin:0 auto;padding:18px 20px 60px}
 .ob.entregue{border-left:6px solid #3f8f4f}
 .vazioO{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:26px;text-align:center;color:#6b7163}
 body.view .soEditor{display:none}
+.abasO{display:flex;gap:4px;background:#ece8de;border-radius:14px;padding:4px;margin:0 0 16px;overflow-x:auto;scrollbar-width:none}
+.abasO button{flex:1 0 auto;border:0;background:transparent;border-radius:10px;padding:10px 14px;font:inherit;font-size:14.5px;font-weight:600;color:#5d6455;cursor:pointer;white-space:nowrap;display:flex;gap:7px;align-items:center;justify-content:center}
+.abasO button .n{font-size:12px;font-weight:600;background:#0000000f;border-radius:10px;padding:1px 8px}
+.abasO button.on{background:#fff;color:#2f352b;box-shadow:0 1px 4px #0002}.abasO button.on .n{background:#e8efe2;color:#3f6b35}
+.anos{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.anos button{border:1px solid var(--borda);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer;color:#2f352b}
+.anos button small{color:#6b7163;margin-left:4px}.anos button.on{background:#3f8f4f;border-color:#3f8f4f;color:#fff}.anos button.on small{color:#e2f1e4}
+.porAno{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.porAno h3{margin:0 0 8px;font-size:13px;color:#6b7163;text-transform:uppercase;letter-spacing:.03em}
+.barA{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;font-size:13.5px;padding:3px 0;cursor:pointer;border-radius:6px}
+.barA:hover{background:#f6f4ee}.barA i{display:block;height:12px;border-radius:6px;background:#3f8f4f;min-width:4px}.barA.fora i{background:#c9d8bf}
+.barA b{font-weight:600}.barA span{color:#6b7163;font-size:12.5px;white-space:nowrap}
+.frameO{width:100%;border:0;display:block;min-height:70vh;background:transparent}
+.carregaO{padding:30px;text-align:center;color:#6b7163}
+.ob dd a{color:#3f6b35;font-weight:600;text-decoration:none}.ob dd a:hover{text-decoration:underline}
+@media (max-width:620px){.abasO{display:grid;grid-template-columns:1fr 1fr}.abasO button{padding:9px 6px;font-size:14px}}
 </style>
 <link rel="stylesheet" href="tema.css?v=20261207d">
 <script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
@@ -39,34 +55,43 @@ body.view .soEditor{display:none}
 <div id="sistema" class="oculto">
 <header class="topo">
   <img class="marca" src="logo.jpg" loading="lazy" alt="TMC Engenharia">
-  <h1 id="titulo">Obras em andamento</h1>
+  <h1 id="titulo">Obras</h1>
   <span class="quem" id="quem"></span>
   <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
   <button id="btnSair" type="button">Sair</button>
 </header>
-<main><div class="resumoO" id="resumo"></div><div id="lista"></div></main>
+<main><nav class="abasO" id="abasO" role="tablist" aria-label="Obras"></nav>
+  <section id="pAnd" hidden><div class="resumoO" id="resumo"></div><div id="lista"></div></section>
+  <section id="pEnt" hidden></section>
+  <section id="pCad" hidden></section>
+  <section id="pOrc" hidden></section></main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=20261207d"></script>
-<script src="comum.js?v=20261211a"></script>
+<script src="comum.js?v=20261216a"></script>
 <script src="setores.js?v=20261215a"></script>
 <script src="fisico.js?v=20261207d"></script>
 <script>
-// Obras › Andamento: obras ativas (em andamento), com o resumo de cada uma e o botão 🏁 Finalizar.
-// Obras › Entregues (?ver=entregues): obras finalizadas, com a data e quem finalizou (dá para reabrir).
-const ENTREGUES = new URLSearchParams(location.search).get('ver') === 'entregues';
-let perfil, editor = false, obras = [], st = [], ps = [], docs = null;
+// OBRAS — uma página só, em abas: Andamento • Entregues (por ano) • Cadastro • Orçamentos.
+// Andamento e Entregues são desenhados aqui; Cadastro e Orçamentos abrem as páginas de sempre dentro da aba (?embed=1),
+// só quando a aba é aberta pela primeira vez (a página fica rápida).
+const Q = new URLSearchParams(location.search), ABAS = [['andamento', 'Em andamento', '🏗️'], ['entregues', 'Entregues', '✅'], ['cadastro', 'Cadastro', '📋'], ['orcamentos', 'Orçamentos', '💰']];
+let aba = Q.get('ver') === 'entregues' ? 'entregues' : ABAS.some(a => a[0] === Q.get('aba')) ? Q.get('aba') : 'andamento';
+let perfil, editor = false, obras = [], st = [], ps = [], docs = null, orcs = [], anoSel = 'todos';
+const veCrono = () => ['ver', 'editar'].includes(perfil?.cronograma), veOrc = () => ['ver', 'editar'].includes(perfil?.orcamentos);
 const registrar = texto => sb.from('historico').insert({ modulo: 'cronograma', usuario: perfil.nome, texto }).then(() => {}, () => {});
 const dataTs = ts => ts ? fmtData(String(ts).slice(0, 10)) : '';
 const dias = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 864e5));
+const anoDe = ts => String(ts).slice(0, 4);
 const curto = s => { const t = { 'ACABAMENTOS DE ESTRUTURAS E ALVENARIAS': 'Reboco e gesso', 'ÁREAS EXTERNAS - PRÉDIO': 'Áreas externas' }[s] || s.replace('ESTRUTURA E ALVENARIA - ', 'ESTRUTURA '); return t.charAt(0) + t.slice(1).toLowerCase(); };
 
 async function carregar() {
   [obras, st, ps] = await Promise.all([
-    todos(() => sb.from('crono_obras').select('*').order('nome')),
-    todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel,atualizado_por,atualizado_em')),
-    todos(() => sb.from('crono_pesos_obra').select('obra,setor,peso'))]);
-  docs = await todos(() => sb.from('docs_obra').select('obra,doc,status')).catch(() => null);   // só quem vê a Documentação
+    todos(() => sb.from('crono_obras').select('*').order('nome')).catch(() => []),
+    todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel,atualizado_por,atualizado_em')).catch(() => []),
+    todos(() => sb.from('crono_pesos_obra').select('obra,setor,peso')).catch(() => [])]);
+  [docs, orcs] = await Promise.all([todos(() => sb.from('docs_obra').select('obra,doc,status')).catch(() => null),   // só quem vê a Documentação
+    todos(() => sb.from('orcamentos').select('id,nome,obra_criada').not('obra_criada', 'is', null)).catch(() => [])]);   // orçamento ligado (quem vê Orçamentos)
 }
 // andamento da obra (mesma conta do Cronograma) e o primeiro setor que ainda não chegou a 100%
 function resumoObra(o) {
@@ -75,25 +100,68 @@ function resumoObra(o) {
   const i = sp.findIndex(v => v < 100), ult = l.reduce((m, x) => !m || x.atualizado_em > m.atualizado_em ? x : m, null);
   return { pct, etapa: i < 0 ? null : { nome: curto(SETORES[i].nome), pct: sp[i] }, ult, doc: docs ? docsSituacao(docs.filter(d => d.obra === o.nome)) : null };
 }
-function render() {
-  const l = obras.filter(o => !!o.finalizada_em === ENTREGUES).map(o => ({ o, r: resumoObra(o) }));
-  const media = l.length ? l.reduce((a, x) => a + x.r.pct, 0) / l.length : 0, aptos = l.reduce((a, x) => a + x.o.blocos * 4, 0);
-  $('resumo').innerHTML = ENTREGUES
-    ? `<div><small>Obras entregues</small><b>${l.length}</b></div><div><small>Apartamentos entregues</small><b>${aptos}</b></div><div><small>Obras em andamento</small><b>${obras.length - l.length}</b></div>`
-    : `<div><small>Obras em andamento</small><b>${l.length}</b></div><div><small>Apartamentos em obra</small><b>${aptos}</b></div><div><small>Andamento médio</small><b>${media.toFixed(1).replace('.', ',')}%</b></div><div><small>Obras entregues</small><b>${obras.length - l.length}</b></div>`;
-  if (!l.length) { $('lista').innerHTML = `<div class="vazioO">${ENTREGUES ? 'Nenhuma obra entregue ainda. Quando uma obra terminar, use 🏁 Finalizar em Obras › Andamento.' : 'Nenhuma obra em andamento. Cadastre em <a href="cronograma.html?tela=o"><b>Obras › Cadastro</b></a>.'}</div>`; return; }
-  $('lista').innerHTML = `<div class="lobras">${l.sort((a, b) => ENTREGUES ? String(b.o.finalizada_em).localeCompare(String(a.o.finalizada_em)) : b.r.pct - a.r.pct).map(({ o, r }) => `
-    <section class="ob ${ENTREGUES ? 'entregue' : ''}"><div class="topoO"><span class="anelO" style="--p:${r.pct.toFixed(0)}"><span>${r.pct.toFixed(0)}%</span></span>
+// cartão de uma obra (em andamento ou entregue)
+function cartao({ o, r }, ENT) {
+  return `<section class="ob ${ENT ? 'entregue' : ''}"><div class="topoO">${ENT ? '<span class="anelO" style="--p:100"><span style="color:#3f8f4f;font-size:22px">✓</span></span>' : `<span class="anelO" style="--p:${r.pct.toFixed(0)}"><span>${r.pct.toFixed(0)}%</span></span>`}
       <div><h2>${esc(bonito(o.nome, true))}</h2><div class="m">${o.blocos} ${o.blocos === 1 ? 'bloco' : 'blocos'} • ${o.blocos * 4} apartamentos${o.endereco ? '<br>📍 ' + esc(o.endereco) : ''}</div></div></div>
-      <dl>${ENTREGUES
+      <dl>${ENT
         ? `<dt>Entregue em</dt><dd><b>${dataTs(o.finalizada_em)}</b>${o.finalizada_por ? ' por ' + esc(o.finalizada_por) : ''}</dd><dt>Início</dt><dd>${dataTs(o.criado_em)} (${dias(o.criado_em, o.finalizada_em)} dias de obra)</dd>`
         : `<dt>Etapa atual</dt><dd>${r.etapa ? `<b>${esc(r.etapa.nome)}</b> (${Math.round(r.etapa.pct)}%)` : '<b>Todos os setores em 100% ✅</b>'}</dd><dt>Início</dt><dd>${dataTs(o.criado_em)} (há ${dias(o.criado_em, Date.now())} dias)</dd>
            <dt>Última marcação</dt><dd>${r.ult ? `${dataTs(r.ult.atualizado_em)}${r.ult.atualizado_por ? ' por ' + esc(r.ult.atualizado_por) : ''}` : 'nenhuma ainda'}</dd>`}
+        ${(x => x ? `<dt>Orçamento</dt><dd><a href="obras.html?aba=orcamentos&orc=${x.id}">💰 ${esc(x.nome)}</a></dd>` : '')(orcs.find(x => x.obra_criada === o.nome))}
         ${r.doc ? `<dt>Documentação</dt><dd>${r.doc.atual ? `📄 ${esc(r.doc.atual)}${r.doc.proxima ? ' → ' + esc(r.doc.proxima) : ''}` : '✅ concluída'}</dd>` : ''}</dl>
-      <div class="acoesO">${ENTREGUES ? '' : `<a href="cronograma.html" data-obra="${esc(o.nome)}">📏 Cronograma</a>`}
-        ${editor ? (ENTREGUES ? `<button type="button" class="soEditor" data-reabre="${esc(o.nome)}">↩ Reabrir obra</button>` : `<button type="button" class="fim soEditor" data-fim="${esc(o.nome)}">🏁 Finalizar obra</button>`) : ''}</div></section>`).join('')}</div>`;
+      <div class="acoesO">${ENT ? '' : `<a href="cronograma.html" data-obra="${esc(o.nome)}">📏 Cronograma</a>`}
+        ${editor ? (ENT ? `<button type="button" class="soEditor" data-reabre="${esc(o.nome)}">↩ Reabrir obra</button>` : `<button type="button" class="fim soEditor" data-fim="${esc(o.nome)}">🏁 Finalizar obra</button>`) : ''}</div></section>`;
 }
-$('lista').addEventListener('click', async e => {
+function rAndamento() {
+  const l = obras.filter(o => !o.finalizada_em).map(o => ({ o, r: resumoObra(o) })).sort((a, b) => b.r.pct - a.r.pct);
+  const media = l.length ? l.reduce((a, x) => a + x.r.pct, 0) / l.length : 0, aptos = l.reduce((a, x) => a + x.o.blocos * 4, 0);
+  $('resumo').innerHTML = `<div><small>Obras em andamento</small><b>${l.length}</b></div><div><small>Apartamentos em obra</small><b>${aptos}</b></div><div><small>Andamento médio</small><b>${media.toFixed(1).replace('.', ',')}%</b></div>`;
+  $('lista').innerHTML = l.length ? `<div class="lobras">${l.map(x => cartao(x, false)).join('')}</div>`
+    : `<div class="vazioO">Nenhuma obra em andamento.${editor ? ' Cadastre na aba <a href="obras.html?aba=cadastro" target="_self"><b>📋 Cadastro</b></a>.' : ''}</div>`;
+}
+// Entregues: filtro por ano (botões) + resumo do ano + barras com as entregas de cada ano
+function rEntregues() {
+  const tod = obras.filter(o => o.finalizada_em), anos = [...new Set(tod.map(o => anoDe(o.finalizada_em)))].sort().reverse();
+  if (anoSel !== 'todos' && !anos.includes(anoSel)) anoSel = 'todos';
+  const l = tod.filter(o => anoSel === 'todos' || anoDe(o.finalizada_em) === anoSel).map(o => ({ o, r: resumoObra(o) }))
+    .sort((a, b) => String(b.o.finalizada_em).localeCompare(String(a.o.finalizada_em)));
+  if (!tod.length) return $('pEnt').innerHTML = '<div class="vazioO">Nenhuma obra entregue ainda. Quando uma obra terminar, use 🏁 Finalizar obra na aba Em andamento.</div>';
+  const aptos = l.reduce((a, x) => a + x.o.blocos * 4, 0), dm = l.length ? Math.round(l.reduce((a, x) => a + dias(x.o.criado_em, x.o.finalizada_em), 0) / l.length) : 0;
+  const porAno = anos.map(a => { const os = tod.filter(o => anoDe(o.finalizada_em) === a); return { a, n: os.length, ap: os.reduce((s, o) => s + o.blocos * 4, 0) }; }), max = Math.max(1, ...porAno.map(x => x.ap));
+  $('pEnt').innerHTML = `<div class="anos" role="group" aria-label="Ano da entrega"><button type="button" data-ano="todos" class="${anoSel === 'todos' ? 'on' : ''}">Todos<small>${tod.length}</small></button>${porAno.map(x => `<button type="button" data-ano="${x.a}" class="${anoSel === x.a ? 'on' : ''}">${x.a}<small>${x.n}</small></button>`).join('')}</div>
+    <div class="resumoO"><div><small>Obras entregues${anoSel === 'todos' ? '' : ' em ' + anoSel}</small><b>${l.length}</b></div><div><small>Apartamentos entregues</small><b>${aptos}</b></div><div><small>Tempo médio de obra</small><b>${dm} dias</b></div></div>
+    ${porAno.length > 1 ? `<div class="porAno"><h3>Entregas por ano</h3>${porAno.map(x => `<div class="barA ${anoSel !== 'todos' && anoSel !== x.a ? 'fora' : ''}" data-ano="${x.a}" role="button" tabindex="0"><b>${x.a}</b><i style="width:${x.ap / max * 100}%"></i><span>${x.n} ${x.n === 1 ? 'obra' : 'obras'} • ${x.ap} aptos</span></div>`).join('')}</div>` : ''}
+    <div class="lobras">${l.map(x => cartao(x, true)).join('')}</div>`;
+}
+// Cadastro e Orçamentos: a página de sempre dentro da aba, sem menu e sem cabeçalho; a altura acompanha o conteúdo
+function moldura(id, src) {
+  const p = $(id); if (p.querySelector('iframe')) return;
+  p.innerHTML = `<div class="carregaO">Carregando…</div><iframe class="frameO" title="${id === 'pCad' ? 'Cadastro de obras' : 'Orçamentos'}" src="${src}" hidden></iframe>`;
+  const f = p.querySelector('iframe');
+  f.addEventListener('load', () => { p.querySelector('.carregaO')?.remove(); f.hidden = false;
+    try { const d = f.contentDocument, ajusta = () => f.style.height = Math.max(d.documentElement.scrollHeight, 400) + 'px'; new ResizeObserver(ajusta).observe(d.body); ajusta(); } catch (e) {} });
+}
+function render() {
+  const vis = ABAS.filter(([k]) => k === 'orcamentos' ? veOrc() : veCrono());
+  if (!vis.some(a => a[0] === aba)) aba = vis[0][0];
+  const n = { andamento: obras.filter(o => !o.finalizada_em).length, entregues: obras.filter(o => o.finalizada_em).length };
+  $('abasO').innerHTML = vis.map(([k, t, ic]) => `<button type="button" role="tab" data-aba="${k}" aria-selected="${k === aba}" class="${k === aba ? 'on' : ''}">${ic} ${t}${n[k] != null ? `<span class="n">${n[k]}</span>` : ''}</button>`).join('');
+  [['andamento', 'pAnd'], ['entregues', 'pEnt'], ['cadastro', 'pCad'], ['orcamentos', 'pOrc']].forEach(([k, id]) => $(id).hidden = k !== aba);
+  if (aba === 'andamento') rAndamento();
+  else if (aba === 'entregues') rEntregues();
+  else if (aba === 'cadastro') moldura('pCad', 'cronograma.html?tela=o&embed=1');
+  else moldura('pOrc', 'orcamentos.html?embed=1' + (Q.get('orc') ? '&orc=' + encodeURIComponent(Q.get('orc')) : ''));
+  document.querySelectorAll('nav.lat .sub a').forEach(a => { const q = a.getAttribute('href').split('?')[1] || ''; if (a.getAttribute('href').startsWith('obras.html')) a.classList.toggle('on', aba === 'andamento' ? !q : q === 'aba=' + aba); });
+}
+$('abasO').addEventListener('click', e => {
+  const b = e.target.closest('[data-aba]'); if (!b) return;
+  aba = b.dataset.aba; history.replaceState(null, '', aba === 'andamento' ? 'obras.html' : 'obras.html?aba=' + aba); render();
+});
+$('pEnt').addEventListener('click', e => { const b = e.target.closest('[data-ano]'); if (b) { anoSel = b.dataset.ano === anoSel && b.classList.contains('barA') ? 'todos' : b.dataset.ano; rEntregues(); } else cliqueObra(e); });
+$('pEnt').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.ano) e.target.click(); });
+$('lista').addEventListener('click', e => cliqueObra(e));
+async function cliqueObra(e) {
   const a = e.target.closest('a[data-obra]'); if (a) { memoria('tmc_').gravar('obra', a.dataset.obra); return; }   // abre o Cronograma já nesta obra
   const b = e.target.closest('[data-fim],[data-reabre]'); if (!b || !editor) return;
   const o = obras.find(x => x.nome === (b.dataset.fim || b.dataset.reabre)), r = resumoObra(o);
@@ -104,12 +172,12 @@ $('lista').addEventListener('click', async e => {
     const r2 = ok(await sb.from('crono_obras').update(dados).eq('nome', o.nome).select());
     if (!r2.length) return toast('O banco não deixou alterar (precisa poder editar o Cronograma).');
     Object.assign(o, dados); registrar(b.dataset.fim ? `Obra finalizada (entregue): ${o.nome}` : `Obra reaberta: ${o.nome}`);
-    render(); toast(b.dataset.fim ? `${o.nome} foi para Obras › Entregues.` : `${o.nome} voltou para as obras em andamento.`);
+    render(); toast(b.dataset.fim ? `${o.nome} foi para a aba Entregues.` : `${o.nome} voltou para as obras em andamento.`);
   } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
-});
+}
 (async () => {
-  if (ENTREGUES) { document.title = 'Obras entregues | TMC Engenharia'; $('titulo').textContent = 'Obras entregues'; }
-  ({ perfil, editor } = await TMC.iniciarPagina('cronograma', carregar));
+  ({ perfil, editor } = await TMC.iniciarPagina(aba === 'orcamentos' ? 'orcamentos' : 'cronograma', carregar));
+  editor = perfil.cronograma === 'editar';
   render(); TMC.mostrarPagina();
 })().catch(TMC.falhaAoAbrir);
 </script>

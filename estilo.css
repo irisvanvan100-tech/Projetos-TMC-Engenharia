@@ -117,3 +117,7 @@ body.comLat .fab,body.comLat .fabC,body.comLat .faixa{left:240px}
 .lat,.obras,.chips,.tchips,.chipsL,.chipsS,.abas,.abasL,.hchips{scrollbar-width:none;-ms-overflow-style:none}
 .lat::-webkit-scrollbar,.obras::-webkit-scrollbar,.chips::-webkit-scrollbar,.tchips::-webkit-scrollbar,.chipsL::-webkit-scrollbar,
 .chipsS::-webkit-scrollbar,.abas::-webkit-scrollbar,.abasL::-webkit-scrollbar,.hchips::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* página dentro da aba de outra (Obras › Cadastro / Orçamentos) */
+html.embed header.topo,html.embed .topo,html.embed nav.lat,html.embed .latFundo,html.embed .menuBtn{display:none!important}
+html.embed body{padding-left:0!important;background:transparent}html.embed main{padding-top:4px!important}

@@ -371,13 +371,16 @@ function bonito(t, titulo = false) {
   }).join('').replace(/(\d)(MM|CM|M|KG|L)\b/g, (x, n, u) => n + ' ' + u.toLowerCase());   // 2,5MM → 2,5 mm
 }
 
+// Página aberta dentro de outra (aba da página Obras): sem menu lateral nem cabeçalho; links abrem na janela inteira
+const EMBED = new URLSearchParams(location.search).has('embed');
+if (EMBED) { document.documentElement.classList.add('embed'); document.head.insertAdjacentHTML('beforeend', '<base target="_top">'); }
 TMC.MENU = [
   { t: 'Início', ic: 'casa', p: 'index.html', sempre: true },
   { t: 'Obras', ic: 'obra', sub: [
-    { t: 'Cadastro', p: 'cronograma.html?tela=o', m: 'cronograma' },
-    { t: 'Andamento', p: 'obras.html', m: 'cronograma' },
-    { t: 'Entregues', p: 'obras.html?ver=entregues', m: 'cronograma' },
-    { t: 'Orçamentos', p: 'orcamentos.html', m: 'orcamentos' },
+    { t: 'Andamento', p: 'obras.html', m: 'cronograma' },            // Obras: uma página só, com abas (obras.html?aba=…)
+    { t: 'Entregues', p: 'obras.html?aba=entregues', m: 'cronograma' },
+    { t: 'Cadastro', p: 'obras.html?aba=cadastro', m: 'cronograma' },
+    { t: 'Orçamentos', p: 'obras.html?aba=orcamentos', m: 'orcamentos' },
     { t: 'Cotações', p: 'cotacao.html', m: 'material' }] },
   { t: 'Compras', ic: 'compras', p: 'material.html', m: 'material' },
   { t: 'Estoque', ic: 'estoque', p: 'estoque.html', m: 'estoque' },
@@ -395,11 +398,11 @@ TMC.MENU = [
   { t: 'Locações', ic: 'locacoes', p: 'locacoes.html', m: 'locacoes' },
 ];
 TMC.menuLateral = function (perfil) {
-  if (!perfil) return;
+  if (!perfil || EMBED) return;
   document.querySelector('nav.lat')?.remove(); document.querySelector('.latFundo')?.remove();
   const ve = x => x.sempre || (x.novo || x.soAdmin ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
   const aqui = location.pathname.split('/').pop() || 'index.html', busca = location.search;
-  const ativo = x => { const [arq, q] = x.p.split('?'); return arq === aqui && (q ? busca.includes(q) : !/tela=|p=|ver=/.test(busca)); };
+  const ativo = x => { const [arq, q] = x.p.split('?'); return arq === aqui && (q ? busca.includes(q) : !/tela=|p=|ver=|aba=/.test(busca)); };
   const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${icone(x.ic)}</span>` : ''}<span class="tx">${esc(x.t)}</span>${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
   const html = TMC.MENU.map(g => {
     if (!g.sub) return ve(g) ? link(g) : '';

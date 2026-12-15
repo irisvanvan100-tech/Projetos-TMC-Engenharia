@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7A8B6F">
 <title>Orçamentos | TMC Engenharia</title>
-<link rel="stylesheet" href="estilo.css?v=20261207d">
+<link rel="stylesheet" href="estilo.css?v=20261216a">
 <style>
 :root{--ok:#3f8f4f}
 main{max-width:1280px;margin:0 auto;padding:14px 20px 90px}
@@ -66,6 +66,11 @@ label.f{display:block;font-size:12.5px;font-weight:600;color:#4f564a;margin:10px
 .acoesR button{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:10px;font-weight:600;cursor:pointer;font-size:13.5px}
 .acoesR .pri{background:var(--oliva);border-color:var(--oliva);color:#fff}
 .acoesR .larga{grid-column:1/-1}
+.vObra{margin-top:12px;border:1px solid #c9d8bf;background:#f3f7ef;border-radius:12px;padding:12px}
+.vObra h3{margin:0 0 4px;font-size:15px}.vObra p{margin:0 0 8px;font-size:13px;color:#5d6455}
+.vObra label{display:block;font-size:12px;color:#5d6455;margin:6px 0 2px}.vObra input,.vObra select{width:100%;box-sizing:border-box}
+.vObra .go{margin-top:10px;width:100%;background:#3f8f4f;border:0;color:#fff;border-radius:8px;padding:11px;font:inherit;font-weight:700;cursor:pointer}
+.vObra.ligada{background:#eef6ff;border-color:#bcd3f0}.vObra .lnk{display:flex;gap:8px;flex-wrap:wrap}.vObra .lnk a,.vObra .lnk button{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:8px 12px;font:inherit;font-size:13px;text-decoration:none;color:inherit;cursor:pointer}
 .aviso{font-size:12.5px;color:#8a4b0f;background:#fff8e6;border:1px solid #f0c96a;border-radius:8px;padding:8px 10px}
 .salvo{font-size:12px;color:#6b7163;text-align:center}
 /* comparação */
@@ -121,7 +126,7 @@ body.view .soEd{display:none!important}
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=20261207d"></script>
-<script src="comum.js?v=20261211a"></script>
+<script src="comum.js?v=20261216a"></script>
 <script>
 // ============================================================
 // ORÇAMENTOS: previsão do custo da obra antes de começar.
@@ -241,9 +246,8 @@ function atualiza() {
     ${c.semPreco ? `<div class="aviso">⚠️ ${c.semPreco} itens do modelo sem preço não entram no total.</div>` : ''}
     <div class="acoesR">${editor ? `<button type="button" class="pri larga" id="bSalvar">💾 ${st.id ? 'Salvar alterações' : 'Salvar orçamento'}</button>` : ''}
       <button type="button" id="bPdf" ${st.id || st.d ? '' : 'disabled'}>📄 PDF</button>${editor ? `<button type="button" id="bDup" ${st.id ? '' : 'disabled'}>⧉ Duplicar (outro cenário)</button>
-      ${st.id ? (orcs.find(o => o.id === st.id)?.obra_criada ? `<button type="button" class="larga" disabled>🏗 Já virou a obra ${esc(orcs.find(o => o.id === st.id).obra_criada)}</button>` : `<button type="button" class="larga" id="bObra">🏗 Começar a obra com este orçamento</button>`) : ''}
       ${st.id ? '<button type="button" class="larga" id="bExcluir" style="color:#b3261e">🗑 Excluir orçamento</button>' : ''}` : ''}</div>
-    <p class="salvo">${st.mudou ? '● Alterações ainda não salvas' : st.id ? '✓ Salvo' : ''}</p>`;
+    <p class="salvo">${st.mudou ? '● Alterações ainda não salvas' : st.id ? '✓ Salvo' : ''}</p>${caixaObra()}`;
   $('faixa').innerHTML = `<span>Custo previsto<br><b>${brl(c.total)}</b></span><span style="text-align:right">Por apto<br><b>${brl(c.porApto)}</b></span>`;
   if (st.comparar) renderComparar();
 }
@@ -283,6 +287,7 @@ $('res').addEventListener('click', async e => {
   if (b.id === 'bPdf') return verPdf();
   if (b.id === 'bDup') { st.id = null; st.nome = st.nome + ' (cenário 2)'; st.d = JSON.parse(JSON.stringify(st.d)); st.mudou = true; renderSel(); renderForm(); scrollTo(0, 0); return toast('Cópia criada. Mude o que quiser e salve: depois é só comparar.'); }
   if (b.id === 'bObra') return virarObra();
+  if (b.id === 'bDesliga') return desligarObra();
   if (b.id === 'bExcluir') { const o = orcs.find(x => x.id === st.id); if (!await confirmar(`Excluir o orçamento "${o.nome}"?`)) return;
     try { ok(await sb.from('orcamentos').delete().eq('id', o.id)); orcs = orcs.filter(x => x !== o); registrar(`Orçamento excluído: ${o.nome}`); abrir(orcs[0]?.id ?? null); toast('Orçamento excluído.'); } catch (err) { toast('Não foi possível excluir: ' + msg(err)); } }
 });
@@ -296,21 +301,42 @@ async function salvar() {
     st.mudou = false; rascApagar(); mem.gravar('id', st.id); renderSel(); atualiza(); toast('Orçamento salvo.');
   } catch (err) { toast('Não foi possível salvar: ' + msg(err)); }
 }
+// 🏗 Orçamento → obra: cria a obra no Cadastro com os dados do orçamento, ou liga o orçamento a uma obra já cadastrada.
+const nomeObraSug = o => UP(o.nome.split(' — ')[0].replace(/\s*\(cenário.*\)$/i, '').trim());
+function caixaObra() {
+  if (!st.id) return '';
+  const o = orcs.find(x => x.id === st.id); if (!o) return '';
+  if (o.obra_criada) return `<div class="vObra ligada"><h3>🔗 Ligado à obra ${esc(o.obra_criada)}</h3><p>Este orçamento é o da obra. Ele aparece no Cadastro e no cartão da obra em Andamento.</p>
+    <div class="lnk"><a href="obras.html?aba=cadastro">📋 Ver no Cadastro</a><a href="obras.html">🏗️ Ver em Andamento</a>${perfil?.admin ? '<button type="button" id="bDesliga">Desfazer a ligação</button>' : ''}</div></div>`;
+  if (!editor) return '';
+  return `<div class="vObra"><h3>🏗 Transformar em obra</h3><p>Cria a obra em Obras › Cadastro com os dados deste orçamento e deixa os dois ligados.</p>
+    <label for="vNome">Nome da obra</label><input id="vNome" value="${esc(nomeObraSug(o))}">
+    <label for="vTd">Projeto no Todoist (opcional)</label><input id="vTd" placeholder="Ex.: OBRA ${esc(nomeObraSug(o))}">
+    <p style="margin:8px 0 0">Vai junto: ${st.d.blocos} ${+st.d.blocos === 1 ? 'bloco' : 'blocos'}, endereço, poste, lotes, contrato de mão de obra (Físico-Financeiro) e o pedido de containers (Locações).</p>
+    <button type="button" class="go" id="bObra">🏗 Criar a obra</button></div>`;
+}
+async function desligarObra() {
+  const o = orcs.find(x => x.id === st.id);
+  if (!await confirmar(`Desfazer a ligação do orçamento "${o.nome}" com a obra ${o.obra_criada}?\n\nA obra continua cadastrada; só deixa de estar ligada a este orçamento.`, { botao: 'Desfazer ligação' })) return;
+  try { ok(await sb.from('orcamentos').update({ obra_criada: null }).eq('id', o.id)); registrar(`Orçamento "${o.nome}" desligado da obra ${o.obra_criada}`); o.obra_criada = null; renderSel(); atualiza(); toast('Ligação desfeita.'); }
+  catch (err) { toast('Não foi possível: ' + msg(err)); }
+}
 async function virarObra() {
-  const o = orcs.find(x => x.id === st.id), d = st.d, nome = UP(o.nome.split(' — ')[0].replace(/\s*\(cenário.*\)$/i, '').trim());
+  const o = orcs.find(x => x.id === st.id), d = st.d, nome = UP(($('vNome')?.value || nomeObraSug(o)).trim()), td = ($('vTd')?.value || '').trim();
+  if (!nome) return toast('Coloque o nome da obra.');
   if (st.mudou) return toast('Salve o orçamento antes.');
   if (!(+d.lotes > 0)) return toast('Informe quantos lotes a obra ocupa (em "A obra").');
-  if (obras.some(x => x.nome === nome)) return toast(`Já existe a obra ${nome} em Obras › Cadastro.`);
+  if (obras.some(x => x.nome === nome)) return toast(`Já existe a obra ${nome}. Use "Ligar a obra já cadastrada".`);
   const qtds = {}; locItens.forEach(i => { if (ehContainer(i.nome)) qtds[i.nome] = +d.loc?.[i.nome]?.q || 0; });
   const tc = locItens.filter(i => qtds[i.nome] > 0).map(i => `${num(qtds[i.nome])} ${bonito(i.nome).toLowerCase()}`).join(', ');
-  if (!await confirmar(`Começar a obra ${nome} com este orçamento?\n\n• ${d.blocos} ${+d.blocos === 1 ? "bloco" : "blocos"}, ${d.poste === 'contrario' ? 'contrário ao' : 'do lado do'} poste${d.endereco ? '\n• ' + d.endereco : ''}\n• ${num(d.lotes)} ${+d.lotes === 1 ? 'lote (Unificação não se aplica)' : 'lotes (precisa de Unificação)'}\n• Contrato de mão de obra: ${brl(d.mao)} por apartamento (Físico-Financeiro)${tc ? '\n• Pedido em Locações: ' + tc : ''}`)) return;
+  if (!await confirmar(`Começar a obra ${nome} com este orçamento?\n\n• ${d.blocos} ${+d.blocos === 1 ? "bloco" : "blocos"}, ${d.poste === 'contrario' ? 'contrário ao' : 'do lado do'} poste${d.endereco ? '\n• ' + d.endereco : ''}\n• ${num(d.lotes)} ${+d.lotes === 1 ? 'lote (Unificação não se aplica)' : 'lotes (precisa de Unificação)'}\n• Contrato de mão de obra: ${brl(d.mao)} por apartamento (Físico-Financeiro)${tc ? '\n• Pedido em Locações: ' + tc : ''}${td ? '\n• Projeto no Todoist: ' + td : ''}`)) return;
   try {
-    ok(await sb.from('crono_obras').insert({ nome, blocos: Math.round(+d.blocos), endereco: d.endereco || '', poste: d.poste, lote_m2: +d.lote_m2 || null, lotes: Math.round(+d.lotes) }));
+    ok(await sb.from('crono_obras').insert({ nome, blocos: Math.round(+d.blocos), endereco: d.endereco || '', poste: d.poste, lote_m2: +d.lote_m2 || null, lotes: Math.round(+d.lotes), todoist_projeto: td || null }));
     const u = await unificacao(nome, Math.round(+d.lotes), perfil.nome);
     await sb.from('ff_contratos').upsert({ obra: nome, valor_unidade: +d.mao || 0 }).then(r => r.error && toast('Obra criada; o contrato do Físico-Financeiro não foi salvo (sem permissão).'));
     if (tc) await pedirContainers(nome, qtds, locItens, perfil.nome).catch(() => toast('Obra criada; o pedido de container não foi salvo (precisa poder editar Locações).'));
     ok(await sb.from('orcamentos').update({ obra_criada: nome }).eq('id', o.id)); o.obra_criada = nome; obras.push({ nome });
-    registrar(`Orçamento "${o.nome}" virou a obra ${nome}`); renderSel(); atualiza(); toast(`Obra ${nome} criada. Ela já aparece em Obras › Andamento.${u}`);
+    registrar(`Orçamento "${o.nome}" virou a obra ${nome}`); renderSel(); atualiza(); toast(`Obra ${nome} criada e ligada a este orçamento. Ela já aparece em Andamento.${u}`);
   } catch (err) { toast('Não foi possível criar a obra: ' + msg(err)); }
 }
 function abrir(id) {
@@ -392,7 +418,7 @@ $('ovBaixar').onclick = async () => {
 
 (async () => {
   ({ perfil, editor } = await TMC.iniciarPagina('orcamentos', carregar));
-  const id = +mem.ler('id'), r = editor ? rascLer() : null; abrir(orcs.some(o => o.id === id) ? id : orcs[0]?.id ?? null);
+  const id = +(new URLSearchParams(location.search).get('orc') || mem.ler('id')), r = editor ? rascLer() : null; abrir(orcs.some(o => o.id === id) ? id : orcs[0]?.id ?? null);
   TMC.mostrarPagina();
   if (r) painel({ tom: 'at', titulo: 'Orçamento não salvo', html: `<p>Você saiu de <b>${esc(r.nome || 'Novo orçamento')}</b> sem salvar (${fmtDH(r.em)}).</p><p>Quer continuar de onde parou?</p>`,
     botoes: [{ t: 'Descartar', fn: rascApagar }, { t: 'Recuperar', pri: true, fn: () => { st.id = orcs.some(o => o.id === r.id) ? r.id : null; st.nome = r.nome; st.d = { ...novoDados(), ...r.d }; st.mudou = true; renderSel(); renderForm(); } }] });
