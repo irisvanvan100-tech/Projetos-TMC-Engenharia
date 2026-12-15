@@ -520,6 +520,31 @@ begin
 end $$;
 drop trigger if exists fornecedor_apagar_quem on fornecedores;
 create trigger fornecedor_apagar_quem before update of removido_em or delete on fornecedores for each row execute function fornecedor_apagar_quem();
+-- ↩ Desfazer uma compra feita pela cotação (Irisvan e Tiago): tira as entradas do estoque, a cotação volta a "aberta"
+-- (com os valores e escolhas guardados) e a lista volta a "não comprada". A tarefa já criada no Todoist não é apagada.
+create or replace function desfazer_compra(p_cotacao bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare c cotacoes; n int; td boolean := false;
+begin
+  if not coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false) then
+    raise exception 'Só o Irisvan e o Tiago podem desfazer uma compra.';
+  end if;
+  select * into c from cotacoes where id = p_cotacao for update;
+  if c.id is null or c.status <> 'fechada' then raise exception 'Esta cotação não está como comprada.'; end if;
+  delete from movimentos where tipo = 'E' and obra = c.obra and nota = 'Cotação: ' || c.nome
+    and criado_em between coalesce(c.fechada_em, now()) - interval '15 minutes' and coalesce(c.fechada_em, now()) + interval '15 minutes';
+  get diagnostics n = row_count;
+  update cotacoes set status = 'aberta', compra = null, fechada_em = null, fechada_por = null where id = c.id;
+  if c.lista_id is not null then
+    update listas_compra set comprada_em = null, comprada_por = null, fornecedor = '', entregue_em = null, entregue_por = null where id = c.lista_id;
+    select exists (select 1 from todoist_fila where lista_id = c.lista_id and (enviado_em is not null or req_id is not null)) into td;
+    delete from todoist_fila where lista_id = c.lista_id and enviado_em is null and req_id is null;   -- ainda não foi: não vai mais
+  end if;
+  return n || ' itens tirados do estoque' || case when td then '; a tarefa do Todoist já tinha sido criada (apague lá se quiser)' else '' end;
+end $$;
+revoke all on function desfazer_compra(bigint) from public, anon;
+grant execute on function desfazer_compra(bigint) to authenticated;
+
 drop trigger if exists entrega_no_estoque on material_entregas;
 create trigger entrega_no_estoque after insert or update or delete on material_entregas
   for each row execute function entrega_no_estoque();
