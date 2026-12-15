@@ -66,44 +66,51 @@ function rBomb() {
         <p class="nota">${o.blocos * 4} aptos × valor por apto. O valor se divide nas 9 etapas: ${ETAPAS_B.map(([n, p]) => `${n} ${p}%`).join(' • ')}.</p>`
         : '<p class="nota">Esta obra ainda não tem contrato de bombeiro.</p>'}</div>`;
   const cel = celulasB(o.blocos, valor), tot = valor * o.blocos * 4, lib = cel.flat().reduce((a, x) => a + x.lib, 0), pago = BB.pags.reduce((a, p) => a + +p.valor, 0);
-  const aPagar = cel.flat().reduce((a, x) => a + x.aPagar, 0);
+  // O bombeiro pode pedir menos do que o liberado: o que ficou para trás continua como saldo (a pagar = liberado − já pago)
+  const novos = cel.flat().reduce((a, x) => a + x.aPagar, 0), aPagar = Math.round((lib - pago) * 100) / 100, saldoAnt = Math.round((aPagar - novos) * 100) / 100;
   let tb = '';
   for (let b = 1; b <= o.blocos; b++) {
     tb += `<tr><td class="bh" colspan="${ETAPAS_B.length + 2}">BLOCO ${b}</td></tr>`;
     APTS_B.forEach((ap, a) => { const c = (b - 1) * 4 + a, l = cel[c];
       tb += `<tr><td>Apto ${ap}</td>${l.map(x => `<td>${!x.algum ? '<span class="c no">—</span>'
         : x.aPagar >= 0.005 ? `<span class="c ok" title="${x.pct}% da etapa liberado">✓ ${brlC(x.aPagar)}${x.todas ? '' : `<small>${x.pct}%</small>`}</span>`
-        : `<span class="c pg">✓ pago${x.todas ? '' : ` ${x.pct}%`}</span>`}</td>`).join('')}
+        : `<span class="c pg">✓ medido${x.todas ? '' : ` ${x.pct}%`}</span>`}</td>`).join('')}
         <td class="tot">${brl(l.reduce((s, x) => s + x.lib, 0))}</td></tr>`; });
   }
   const faltaIdx = PARTES_B.flat().filter(p => p.ii < 0).map(p => p.nome);
   return `<div class="tbarra">${obraSel}${editor ? '<button type="button" class="sec" data-bac="editaCt">✏️ Contrato</button>' : ''}<button type="button" class="sec" data-bac="pdf">📄 PDF da medição</button></div>
     <div class="bbcab">🔧 <b>${esc(terc?.nome || 'Bombeiro não escolhido')}</b> • ${brl(valor)} por apto • ${o.blocos * 4} aptos</div>
     <div class="bbkp"><div style="--c:#5f6f55"><small>Contrato</small><b>${brl(tot)}</b></div><div style="--c:#2e8b4e"><small>Liberado pelo cronograma</small><b>${brl(lib)}</b><i>${tot ? Math.round(lib / tot * 100) : 0}% do contrato</i></div>
-      <div style="--c:#2a6fdb"><small>Já pago</small><b>${brl(pago)}</b><i>${BB.pags.length} ${BB.pags.length === 1 ? 'pagamento' : 'pagamentos'}</i></div><div style="--c:#d99a00"><small>A pagar agora</small><b>${brl(aPagar)}</b><i>liberado e não pago</i></div></div>
-    ${aPagar >= 0.01 ? `<div class="trel"><span>💰 <b>${brl(aPagar)} liberados</b> para o bombeiro (andamento do Cronograma que ainda não foi pago).</span>${podePagarB() ? '<button type="button" data-bac="pagar">💰 Registrar pagamento</button>' : ''}</div>` : ''}
+      <div style="--c:#2a6fdb"><small>Já pago</small><b>${brl(pago)}</b><i>${BB.pags.length} ${BB.pags.length === 1 ? 'pagamento' : 'pagamentos'}</i></div><div style="--c:#d99a00"><small>A pagar agora</small><b>${brl(Math.max(0, aPagar))}</b><i>${aPagar < -0.005 ? `adiantado ${brl(-aPagar)}` : saldoAnt >= 0.01 ? `inclui ${brl(saldoAnt)} de saldo` : 'liberado e não pago'}</i></div></div>
+    ${aPagar >= 0.01 ? `<div class="trel"><span>💰 <b>${brl(aPagar)} liberados</b> para o bombeiro${saldoAnt >= 0.01 ? ` (${novos >= 0.01 ? `${brl(novos)} do andamento novo + ` : ''}<b>${brl(saldoAnt)} de saldo</b> que ficou de pagamentos anteriores)` : ' (andamento do Cronograma que ainda não foi pago)'}.</span>
+      ${podePagarB() ? `<div class="bbpg"><label for="bbPg">Valor pago</label><input id="bbPg" inputmode="decimal" value="${reaisB(aPagar)}"><button type="button" data-bac="pagar">💰 Registrar pagamento</button></div>
+      <small style="flex-basis:100%">Se o bombeiro pedir menos, coloque o valor que ele pediu: a diferença fica de saldo para o próximo pagamento.</small>` : ''}</div>`
+    : aPagar < -0.005 ? `<div class="trel"><span>⚠️ Foi pago <b>${brl(-aPagar)} a mais</b> do que o Cronograma liberou (adiantamento). Será descontado do próximo andamento.</span></div>` : ''}
     <div class="bbcx"><b>Etapas por apartamento</b><p class="nota" style="margin:2px 0 8px">O dinheiro é liberado pelo andamento do Cronograma em cada apto: <b>A 25% • B 50% • C 75% • D 100%</b> do valor da etapa.</p>
       <div class="bbtw"><table class="bbt"><thead><tr><th>Unidade</th>${ETAPAS_B.map(([n, p]) => `<th>${n}<small>${p}% • ${brlC(valor * p / 100)}</small></th>`).join('')}<th>Liberado</th></tr></thead><tbody>${tb}</tbody></table></div>
-      <div class="bbleg"><span><span class="c ok">✓ R$</span> liberado</span><span><span class="c pg">✓ pago</span> já pago</span><span><span class="c ok">✓ R$<small>75%</small></span> liberado pelo andamento</span><span><span class="c no">—</span> não começou</span></div>
+      <div class="bbleg"><span><span class="c ok">✓ R$</span> liberado</span><span><span class="c pg">✓ medido</span> já entrou num pagamento</span><span><span class="c ok">✓ R$<small>75%</small></span> liberado pelo andamento</span><span><span class="c no">—</span> não começou</span></div>
       ${faltaIdx.length ? `<p class="nota">⚠️ Itens não encontrados no Cronograma: ${faltaIdx.map(esc).join(', ')}.</p>` : ''}</div>
     <div class="bbcx"><b>💰 Pagamentos ao bombeiro</b>${BB.pags.length ? BB.pags.slice().reverse().map((p, i) => `<div class="bbh"><span>${dataDe(p.pago_em)}</span><span>${esc(p.descricao)}<small> • marcado por ${esc(p.pago_por || '—')}</small></span><b>${brl(p.valor)}</b>${i === 0 && perfil?.admin ? `<button type="button" class="sec pq" data-bac="desfaz" data-id="${p.id}" title="Desfazer o último pagamento">↩</button>` : ''}</div>`).join('') : '<p class="nota">Nenhum pagamento registrado.</p>'}</div>`;
 }
+const lerValB = v => { const t = String(v ?? '').trim(); return /^\d{1,3}(\.\d{3})+$/.test(t) ? +t.replace(/\./g, '') : lerNum(t); };   // 3.000 = três mil
 const reaisB = v => v == null ? '' : (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // resumo do que será pago agora: por etapa, quantos aptos e valor
 function aPagarAgora() {
   const o = T.obras.find(x => x.nome === T.obra), ct = BB.contrato, cel = celulasB(o.blocos, +ct.valor_apto), porE = ETAPAS_B.map(() => ({ aptos: new Set(), v: 0 })), itens = [];
   cel.forEach((l, c) => l.forEach((x, e) => x.chaves.forEach(k => { porE[e].aptos.add(c); porE[e].v += k.v; itens.push(k.chave); })));
   const linhas = porE.map((r, e) => ({ etapa: ETAPAS_B[e][0], aptos: [...r.aptos].sort((a, b) => a - b).map(c => `${Math.floor(c / 4) + 1}-${APTS_B[c % 4]}`), v: Math.round(r.v * 100) / 100 })).filter(r => r.v > 0);
-  return { linhas, itens, total: Math.round(linhas.reduce((a, r) => a + r.v, 0) * 100) / 100, o, ct };
+  const novos = Math.round(linhas.reduce((a, r) => a + r.v, 0) * 100) / 100, lib = cel.flat().reduce((a, x) => a + x.lib, 0), pago = BB.pags.reduce((a, p) => a + +p.valor, 0),
+    total = Math.round((lib - pago) * 100) / 100, saldo = Math.round((total - novos) * 100) / 100;
+  return { linhas, itens, novos, saldo, total, o, ct };
 }
 async function pdfMedicaoB() {
-  const { linhas, total, o, ct } = aPagarAgora(); if (!linhas.length) return toast('Nada liberado para pagar agora.');
+  const { linhas, total, saldo, o, ct } = aPagarAgora(); if (total < 0.01) return toast('Nada liberado para pagar agora.');
   const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), M = 12;
   try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
   doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('MEDIÇÃO DO BOMBEIRO', 52, 17); doc.setFontSize(10); doc.setFont(undefined, 'normal');
   doc.text(`Obra: ${o.nome} • Bombeiro: ${terDe(ct.terceirizado_id).nome}`, 52, 23); doc.text(`${brl(+ct.valor_apto)} por apto • valor liberado pelo andamento do Cronograma (A 25%, B 50%, C 75%, D 100%) e ainda não pago • ${new Date().toLocaleDateString('pt-BR')}`, 52, 28, { maxWidth: 146 });
   doc.autoTable({ startY: 38, margin: { left: M, right: M }, styles: { fontSize: 9, cellPadding: 1.8 }, headStyles: { fillColor: [122, 139, 111] },
-    head: [['Etapa', 'Aptos (bloco-apto)', { content: 'Valor', styles: { halign: 'right' } }]], body: linhas.map(r => [r.etapa, r.aptos.join(', '), brl(r.v)]),
+    head: [['Etapa', 'Aptos (bloco-apto)', { content: 'Valor', styles: { halign: 'right' } }]], body: [...linhas.map(r => [r.etapa, r.aptos.join(', '), brl(r.v)]), ...(Math.abs(saldo) >= 0.01 ? [[saldo > 0 ? 'Saldo de pagamentos anteriores' : 'Desconto (pago a mais antes)', saldo > 0 ? 'liberado antes e ainda não pago' : 'adiantamento', brl(saldo)]] : [])],
     foot: [[{ content: 'TOTAL A PAGAR', colSpan: 2, styles: { halign: 'right' } }, brl(total)]], footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold' }, columnStyles: { 2: { halign: 'right', cellWidth: 30 } } });
   const y = Math.max(doc.lastAutoTable.finalY + 24, 250); doc.line(M, y, M + 80, y); doc.text('TMC Engenharia', M, y + 5); doc.line(115, y, 198, y); doc.text('Bombeiro', 115, y + 5);
   doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • Medição do bombeiro • ' + o.nome, M, 290);
@@ -126,11 +133,14 @@ $('telaTerc').addEventListener('click', async e => {
     }
     if (d.bac === 'pagar') {
       if (!podePagarB()) return toast('Só o Irisvan e o Tiago podem registrar pagamentos do bombeiro.');
-      const { linhas, itens, total, ct } = aPagarAgora(); if (!itens.length) return toast('Nada liberado para pagar agora.');
-      const desc = linhas.map(r => `${r.etapa}: ${r.aptos.length} ${r.aptos.length === 1 ? 'apto' : 'aptos'}`).join('; ');
-      if (!await confirmar(`Registrar o pagamento de ${brl(total)} ao bombeiro ${terDe(ct.terceirizado_id).nome}?\n\n${linhas.map(r => `• ${r.etapa}: ${r.aptos.length} ${r.aptos.length === 1 ? 'apto' : 'aptos'} — ${brl(r.v)}`).join('\n')}`, { botao: 'Registrar pagamento', tom: 'ok' })) return;
-      const r = ok(await sb.from('bombeiro_pagamentos').insert({ obra: T.obra, terceirizado_id: ct.terceirizado_id, valor: total, itens, descricao: desc, pago_por: perfil.nome }).select().single());
-      BB.pags.push(r); registrarT(`Pagamento ao bombeiro ${terDe(ct.terceirizado_id).nome} (${T.obra}): ${brl(total)} — ${desc} — marcado por ${perfil.nome}`); desenharTerc(); return toast(`Pagamento de ${brl(total)} registrado.`);
+      const { linhas, itens, total, saldo, ct } = aPagarAgora(), v = Math.round((lerValB($('bbPg')?.value) || 0) * 100) / 100;
+      if (total < 0.01) return toast('Nada liberado para pagar agora.');
+      if (!(v > 0)) return toast('Coloque o valor pago. Exemplo: 3.000,00');
+      const fica = Math.round((total - v) * 100) / 100, nome = terDe(ct.terceirizado_id).nome;
+      const desc = [linhas.map(r => `${r.etapa}: ${r.aptos.length} ${r.aptos.length === 1 ? 'apto' : 'aptos'}`).join('; '), saldo >= 0.01 ? `saldo anterior ${brl(saldo)}` : ''].filter(Boolean).join('; ') + (fica >= 0.01 ? ` • ficou saldo de ${brl(fica)}` : fica <= -0.01 ? ` • ${brl(-fica)} adiantado` : '');
+      if (!await confirmar(`Registrar o pagamento de ${brl(v)} ao bombeiro ${nome}?\n\nLiberado: ${brl(total)}${linhas.length ? '\n' + linhas.map(r => `• ${r.etapa}: ${r.aptos.length} ${r.aptos.length === 1 ? 'apto' : 'aptos'} — ${brl(r.v)}`).join('\n') : ''}${saldo >= 0.01 ? `\n• Saldo de pagamentos anteriores — ${brl(saldo)}` : ''}\n\n${fica >= 0.01 ? `Fica de saldo para o próximo pagamento: ${brl(fica)}.` : fica <= -0.01 ? `⚠️ ${brl(-fica)} acima do liberado (adiantamento): será descontado do próximo andamento.` : 'Paga tudo o que foi liberado.'}`, { botao: 'Registrar pagamento', tom: fica <= -0.01 ? 'at' : 'ok' })) return;
+      const r = ok(await sb.from('bombeiro_pagamentos').insert({ obra: T.obra, terceirizado_id: ct.terceirizado_id, valor: v, itens, descricao: desc, pago_por: perfil.nome }).select().single());
+      BB.pags.push(r); registrarT(`Pagamento ao bombeiro ${nome} (${T.obra}): ${brl(v)} de ${brl(total)} liberados — ${desc} — marcado por ${perfil.nome}`); desenharTerc(); return toast(`Pagamento de ${brl(v)} registrado.${fica >= 0.01 ? ` Ficou ${brl(fica)} de saldo.` : ''}`);
     }
     if (d.bac === 'desfaz') {
       const p = BB.pags.find(x => String(x.id) === d.id); if (!p) return;
