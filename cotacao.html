@@ -103,6 +103,8 @@ const soNum = t => String(t || '').replace(/\D/g, '');
 const zap = t => { const n = soNum(t); return n.length >= 10 && n.length <= 11 ? '55' + n : n; };
 const linkDe = c => new URL('cotacao_resposta.html?t=' + c.token, location.href).href;
 const fornDe = id => forns.find(f => f.id === id) || { nome: '?' };
+const ativos = () => forns.filter(f => !f.removido_em);                  // apagado com histórico some das listas, mas o nome fica nas cotações
+const podeApagarF = () => !!(perfil?.admin || perfil?.paga_entregas);   // Irisvan e Tiago
 const cotAtual = () => cots.find(c => c.id === st.id);
 const convDe = cid => convs.filter(v => v.cotacao_id === cid);
 const precoDe = (v, m) => { const r = v.respostas?.[m]; return r && +r.preco > 0 ? +r.preco : null; };
@@ -140,7 +142,7 @@ function telaNova() {
       <p class="dica">${sel ? sel.itens.slice(0, 6).map(i => `${num(i.quantidade)} ${esc(i.unidade || '')} ${esc(bonito(i.material))}`).join(' • ') + (sel.itens.length > 6 ? ` • e mais ${sel.itens.length - 6}` : '') : ''}</p>`
       : '<p class="vazio">Não há lista de compras salva e ainda não comprada. Em <b>Compras</b>, monte a lista e toque em <b>Guardar lista</b>.</p>'}
     <label style="display:block;font-weight:600;margin:14px 0 6px">Fornecedores</label>
-    ${forns.length ? `<div class="forns">${forns.map(f => `<label><input type="checkbox" name="nForn" value="${f.id}"> ${esc(f.nome)}${f.telefone ? '' : ' <small>(sem WhatsApp)</small>'}</label>`).join('')}</div>`
+    ${ativos().length ? `<div class="forns">${ativos().map(f => `<label><input type="checkbox" name="nForn" value="${f.id}"> ${esc(f.nome)}${f.telefone ? '' : ' <small>(sem WhatsApp)</small>'}</label>`).join('')}</div>`
       : '<p class="dica">Nenhum fornecedor cadastrado. Cadastre na aba <b>🏪 Fornecedores</b>.</p>'}
     <div class="lin" style="margin-top:14px;justify-content:flex-end"><div style="flex:0 0 auto;display:flex;gap:8px"><button type="button" class="bt" data-ac="volta">Cancelar</button>${l.length ? '<button type="button" class="bt pri" data-ac="criar">Criar cotação</button>' : ''}</div></div></div>`;
 }
@@ -210,7 +212,7 @@ function telaCot() {
       <p class="sub" style="margin:0">${esc(c.obra)} • ${c.itens.length} itens${c.prazo_resposta ? ` • responder até ${fmtData(c.prazo_resposta)}` : ''}${c.fechada_em ? ` • fechada em ${dataBR(c.fechada_em)} por ${esc(c.fechada_por || '')}` : ''}</p></div>
       ${aberta && editor ? '<div style="flex:0 0 auto"><button type="button" class="bt peq" data-ac="cancelar">Cancelar cotação</button></div>' : ''}</div>
     <h3 style="margin:16px 0 8px;font-size:15px">Fornecedores convidados</h3><div class="convites">${v.map(x => convite(c, x)).join('')}</div>
-    ${aberta && editor ? `<div class="lin" style="margin-top:10px"><div><select id="addForn"><option value="">+ Convidar outro fornecedor…</option>${forns.filter(f => !v.some(x => x.fornecedor_id === f.id)).map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('')}</select></div></div>` : ''}</div>
+    ${aberta && editor ? `<div class="lin" style="margin-top:10px"><div><select id="addForn"><option value="">+ Convidar outro fornecedor…</option>${ativos().filter(f => !v.some(x => x.fornecedor_id === f.id)).map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('')}</select></div></div>` : ''}</div>
   ${quadro(c, v)}`;
 }
 function convite(c, x) {
@@ -236,10 +238,10 @@ function telaForn() {
     <div class="lin" style="margin-top:8px"><div><label for="fCont">Contato</label><input id="fCont" value="${esc(e?.contato || '')}" placeholder="Nome de quem atende"></div><div><label for="fCat">O que vende</label><input id="fCat" value="${esc(e?.categorias || '')}" placeholder="Ex.: cimento, areia, tijolo"></div></div>
     <div class="lin" style="margin-top:8px"><div><label for="fMail">E-mail</label><input id="fMail" type="email" value="${esc(e?.email || '')}"></div><div><label for="fObs">Observação</label><input id="fObs" value="${esc(e?.obs || '')}"></div></div>
     <div class="lin" style="margin-top:12px;justify-content:flex-end"><div style="flex:0 0 auto;display:flex;gap:8px">${e && e.id ? '<button type="button" class="bt" data-ac="limpaF">Cancelar</button>' : ''}<button type="button" class="bt pri" data-ac="salvaF">${e && e.id ? 'Salvar alterações' : 'Cadastrar fornecedor'}</button></div></div></div>` : ''}
-  <div class="cx"><h2>Fornecedores (${forns.length})</h2>${forns.length ? forns.map(f => { const n = convs.filter(v => v.fornecedor_id === f.id), r = n.filter(v => v.respondido_em).length;
+  <div class="cx"><h2>Fornecedores (${ativos().length})</h2>${ativos().length ? ativos().map(f => { const n = convs.filter(v => v.fornecedor_id === f.id), r = n.filter(v => v.respondido_em).length;
     return `<div class="fl"><div><b>${esc(f.nome)}</b>${f.contato ? `<br><small>${esc(f.contato)}</small>` : ''}</div><div class="esc2"><small>${esc(f.telefone || 'sem WhatsApp')}</small></div><div class="esc2"><small>${esc(f.categorias || '')}</small></div>
       <div class="esc2"><small>${n.length ? `${r} de ${n.length} cotações respondidas` : 'nenhuma cotação ainda'}</small></div>
-      <div>${editor ? `<button type="button" class="bt peq" data-editf="${f.id}">Editar</button>` : ''}</div></div>`; }).join('') : '<p class="vazio">Nenhum fornecedor cadastrado.</p>'}</div>`;
+      <div style="display:flex;gap:6px;justify-content:flex-end">${editor ? `<button type="button" class="bt peq" data-editf="${f.id}">Editar</button>` : ''}${podeApagarF() ? `<button type="button" class="bt peq" data-apagaf="${f.id}" aria-label="Apagar ${esc(f.nome)}" title="Apagar fornecedor">🗑</button>` : ''}</div></div>`; }).join('') : '<p class="vazio">Nenhum fornecedor cadastrado.</p>'}</div>`;
 }
 
 // ================= LEITURA DO PDF DO ORÇAMENTO (grátis: o próprio navegador lê o texto do PDF) =================
@@ -365,12 +367,24 @@ async function fecharCompra() {
   registrar(`Compra fechada pela cotação ${c.nome} (${c.obra}): ${itens.length} itens, ${brl(total)}, ${Object.keys(porF).map(nomeF).join(', ')}, ${K.eco >= 0 ? 'economia' : 'acima da base'} ${brl(Math.abs(K.eco))} — lançada no estoque`);
   render(); toast(`✅ Comprado: ${itens.length} itens no estoque de ${c.obra}. A base (último preço pago) já passa a usar estes valores.`);
 }
+// 🗑 Apagar fornecedor (Irisvan e Tiago): sem cotação, apaga de vez; com cotação, sai das listas e o histórico continua
+async function apagarForn(id) {
+  if (!podeApagarF()) return toast('Só o Irisvan e o Tiago podem apagar fornecedores.');
+  const f = forns.find(x => x.id === id), n = convs.filter(v => v.fornecedor_id === id).length;
+  if (!await confirmar(`Apagar o fornecedor ${f.nome}?${n ? `\n\nEle está em ${n} ${n === 1 ? 'cotação' : 'cotações'}: sai da lista de fornecedores, mas o nome continua no histórico dessas cotações.` : ''}`)) return;
+  if (n) { const t = new Date().toISOString(); ok(await sb.from('fornecedores').update({ removido_em: t }).eq('id', id)); f.removido_em = t; }
+  else { ok(await sb.from('fornecedores').delete().eq('id', id)); forns = forns.filter(x => x.id !== id); }
+  if (st.editF === id) st.editF = null; registrar(`Fornecedor apagado: ${f.nome}`); render(); toast('Fornecedor apagado.');
+}
 async function salvarForn() {
   const d = { nome: UP($('fNome').value.trim()), telefone: $('fTel').value.trim(), contato: $('fCont').value.trim(), categorias: $('fCat').value.trim(), email: $('fMail').value.trim(), obs: $('fObs').value.trim() };
   if (!d.nome) return toast('Informe o nome do fornecedor.');
   if (d.telefone && soNum(d.telefone).length < 10) return toast('Informe o WhatsApp com DDD (ex.: 85 99999-0000).');
   if (forns.some(f => f.nome === d.nome && f.id !== st.editF)) return toast('Já existe um fornecedor com esse nome.');
   if (st.editF) { ok(await sb.from('fornecedores').update(d).eq('id', st.editF)); Object.assign(forns.find(f => f.id === st.editF), d); }
+  else if (forns.some(f => f.removido_em && f.nome === d.nome)) {   // nome de um fornecedor apagado: volta a ativo com os dados novos
+    const f = forns.find(x => x.removido_em && x.nome === d.nome); ok(await sb.from('fornecedores').update({ ...d, removido_em: null }).eq('id', f.id)); Object.assign(f, d, { removido_em: null });
+  }
   else forns.push(ok(await sb.from('fornecedores').insert(d).select().single()));
   forns.sort((a, b) => a.nome.localeCompare(b.nome)); registrar(`Fornecedor ${st.editF ? 'alterado' : 'cadastrado'}: ${d.nome}`);
   toast(st.editF ? 'Fornecedor alterado.' : 'Fornecedor cadastrado.'); st.editF = null; render();
@@ -409,6 +423,7 @@ $('app').addEventListener('click', async e => {
     if (d.ac === 'fechaResp') { st.resp = null; st.pdf = null; return render(); }
     if (d.ac === 'salvaF') { b.disabled = true; await salvarForn().finally(() => b.disabled = false); return; }
     if (d.ac === 'limpaF') { st.editF = null; return render(); }
+    if (d.apagaf) return await apagarForn(+d.apagaf);
     if (d.editf) { st.editF = +d.editf; render(); return scrollTo(0, 0); }
     if (d.ac === 'barato') { const c = cotAtual(); st.esc[c.id] = maisBarato(c, convDe(c.id).filter(x => x.respondido_em)); st.val[c.id] = {}; return render(); }
     if (d.ac === 'fechar') { b.disabled = true; await fecharCompra().finally(() => b.disabled = false); return; }

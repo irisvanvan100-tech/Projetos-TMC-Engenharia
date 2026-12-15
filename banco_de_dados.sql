@@ -400,6 +400,7 @@ create table if not exists fornecedores (
   obs text not null default '',
   criado_em timestamptz not null default now()
 );
+alter table fornecedores add column if not exists removido_em timestamptz;   -- apagado (tinha cotação): some das listas, o histórico continua
 create table if not exists cotacoes (
   id bigint generated always as identity primary key,
   obra text not null,
@@ -507,6 +508,18 @@ begin
 end $$;
 drop trigger if exists entrega_pagamento_quem on material_entregas;
 create trigger entrega_pagamento_quem before update of pago_em on material_entregas for each row execute function entrega_pagamento_quem();
+-- Fornecedores: só o Irisvan e o Tiago (admin ou paga_entregas) apagam (de vez ou marcando removido_em)
+create or replace function fornecedor_apagar_quem() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false)
+     and (tg_op = 'DELETE' or new.removido_em is distinct from old.removido_em) then
+    raise exception 'Só o Irisvan e o Tiago podem apagar fornecedores.';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+drop trigger if exists fornecedor_apagar_quem on fornecedores;
+create trigger fornecedor_apagar_quem before update of removido_em or delete on fornecedores for each row execute function fornecedor_apagar_quem();
 drop trigger if exists entrega_no_estoque on material_entregas;
 create trigger entrega_no_estoque after insert or update or delete on material_entregas
   for each row execute function entrega_no_estoque();
