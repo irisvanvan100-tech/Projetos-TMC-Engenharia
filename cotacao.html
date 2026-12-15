@@ -311,19 +311,18 @@ async function salvarResposta(id) {
   ok(await sb.from('cotacao_fornecedores').update(dados).eq('id', id)); Object.assign(x, dados); delete st.esc[c.id];
   registrar(`Cotação ${c.nome}: resposta de ${fornDe(x.fornecedor_id).nome} lançada${st.pdf?.id === id ? ' (lida do PDF ' + st.pdf.arquivo + ')' : ''}`); st.resp = null; st.pdf = null; render(); toast('Resposta salva.');
 }
-// 📄 PDF do pedido de cotação (sem preços): itens, quantidades e colunas em branco para o fornecedor preencher
+// 📄 PDF do pedido de cotação: só os itens e as quantidades (o fornecedor responde os preços pelo WhatsApp)
 async function pdfCotacao(c, f) {
   const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), M = 14, r = { halign: 'right' };
   try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('PEDIDO DE COTAÇÃO', 54, 17); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
   doc.text(`Para: ${f.nome}${f.contato ? ' (' + f.contato + ')' : ''}`, 54, 23); doc.text(`Obra: ${c.obra} • ${c.itens.length} itens • ${new Date().toLocaleDateString('pt-BR')}${c.prazo_resposta ? ' • responder até ' + fmtData(c.prazo_resposta) : ''}`, 54, 28);
-  doc.autoTable({ startY: 37, margin: { left: M, right: M, bottom: 30 }, styles: { fontSize: 9, cellPadding: 2.2, lineColor: [210, 205, 195], lineWidth: 0.1 }, headStyles: { fillColor: [95, 111, 85] }, theme: 'grid',
-    head: [['Nº', 'Material', 'Unid.', { content: 'Qtd.', styles: r }, { content: 'Preço unitário', styles: r }, { content: 'Total', styles: r }, 'Prazo']],
-    body: c.itens.map((i, k) => [k + 1, i.material, i.unidade || '', { content: num(i.quantidade), styles: r }, '', '', '']),
-    columnStyles: { 0: { cellWidth: 9 }, 2: { cellWidth: 21 }, 3: { cellWidth: 16 }, 4: { cellWidth: 28 }, 5: { cellWidth: 28 }, 6: { cellWidth: 18 } } });
-  let y = doc.lastAutoTable.finalY + 8; if (y > 255) { doc.addPage(); y = 20; }
-  doc.setFontSize(9.5); doc.text('Frete: R$ ____________     Forma de pagamento: ______________________     Validade da proposta: ________', M, y);
-  doc.setFontSize(8.5); doc.setTextColor(90); doc.text('Por favor, responda com o preço unitário de cada item, o prazo de entrega, o frete e a forma de pagamento. Obrigado! — TMC Engenharia', M, y + 7, { maxWidth: 182 }); doc.setTextColor(20);
+  doc.autoTable({ startY: 37, margin: { left: M, right: M, bottom: 22 }, styles: { fontSize: 10, cellPadding: 2.4 }, headStyles: { fillColor: [95, 111, 85] },
+    head: [['Nº', 'Material', 'Unid.', { content: 'Quantidade', styles: r }]],
+    body: c.itens.map((i, k) => [k + 1, i.material, i.unidade || '', { content: num(i.quantidade), styles: r }]),
+    columnStyles: { 0: { cellWidth: 12 }, 2: { cellWidth: 26 }, 3: { cellWidth: 30 } } });
+  let y = doc.lastAutoTable.finalY + 8; if (y > 270) { doc.addPage(); y = 20; }
+  doc.setFontSize(9); doc.setTextColor(90); doc.text('Por favor, responda pelo WhatsApp com o preço de cada item, o prazo de entrega, o frete e a forma de pagamento. Obrigado! — TMC Engenharia', M, y, { maxWidth: 182 }); doc.setTextColor(20);
   const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • Pedido de cotação • ' + c.obra, M, 290); doc.text(`Página ${i} de ${n}`, 196, 290, { align: 'right' }); doc.setTextColor(20); }
   return { blob: doc.output('blob'), nome: nomeArquivo('cotacao', c.obra, f.nome) };
 }
