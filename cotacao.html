@@ -86,7 +86,7 @@ body.view .soEd{display:none!important}
 <script src="config.js?v=20261216b"></script>
 <script src="comum.js?v=20261216e"></script>
 <script>
-// Cotações: a lista de compras vai para 3 a 5 fornecedores (link ou WhatsApp). Cada fornecedor responde preço e prazo
+// Cotações: a lista de compras vai em PDF para 3 a 5 fornecedores (WhatsApp). A resposta deles é lançada aqui (digitada ou lida do PDF do orçamento)
 // por item em cotacao_resposta.html (sem login). Aqui aparece o quadro comparativo; ao fechar, cada item entra no
 // estoque da obra com o preço e o fornecedor escolhidos (igual a "Marcar como comprada" das Compras).
 // As cotações ficam em Compras › 📨 Cotações (esta página dentro da aba, ?embed=1). Aberta sozinha (menu Fornecedores),
@@ -123,7 +123,7 @@ function render() {
 }
 function telaLista() {
   const ab = cots.filter(c => c.status === 'aberta');
-  return `<div class="cx"><div class="lin" style="justify-content:space-between;align-items:center"><div><h2>Cotações</h2><p class="sub" style="margin:0">${ab.length} ${ab.length === 1 ? 'aberta' : 'abertas'} • a lista de compras vai para os fornecedores e eles respondem pelo link</p></div>
+  return `<div class="cx"><div class="lin" style="justify-content:space-between;align-items:center"><div><h2>Cotações</h2><p class="sub" style="margin:0">${ab.length} ${ab.length === 1 ? 'aberta' : 'abertas'} • a lista vai em PDF para os fornecedores e os preços deles são lançados aqui</p></div>
     ${editor ? '<div style="flex:0 0 auto"><button type="button" class="bt pri" data-ac="nova">+ Nova cotação</button></div>' : ''}</div></div>
   ${cots.length ? `<div class="cards">${cots.map(c => { const v = convDe(c.id), r = v.filter(x => x.respondido_em).length;
     return `<div class="card" data-abre="${c.id}"><div><span class="st ${c.status}">${c.status === 'aberta' ? 'Aberta' : c.status === 'fechada' ? 'Fechada' : 'Cancelada'}</span></div>
@@ -134,7 +134,7 @@ function telaLista() {
 function telaNova() {
   const l = listas.filter(x => !x.comprada_em && !cots.some(c => c.lista_id === x.id && c.status !== 'cancelada')), sel = l.find(x => x.id === st.lista) || l[0];
   const amanha = new Date(hojeISO() + 'T12:00'); amanha.setDate(amanha.getDate() + 2);
-  return `<div class="cx"><h2>Nova cotação</h2><p class="sub">1. Escolha a lista de compras • 2. Marque de 3 a 5 fornecedores • 3. Crie e envie o link para cada um</p>
+  return `<div class="cx"><h2>Nova cotação</h2><p class="sub">1. Escolha a lista de compras • 2. Marque de 3 a 5 fornecedores • 3. Crie e envie o PDF para cada um</p>
     ${l.length ? `<div class="lin"><div><label for="nLista">Lista de compras (salva em Compras)</label><select id="nLista">${l.map(x => `<option value="${x.id}" ${x === sel ? 'selected' : ''}>${esc(x.obra)} • ${esc(x.nome)} (${x.itens.length} itens)</option>`).join('')}</select></div>
       <div style="flex:0 1 200px"><label for="nPrazo">Responder até</label><input type="date" id="nPrazo" value="${amanha.toISOString().slice(0, 10)}" min="${hojeISO()}"></div></div>
       <p class="dica">${sel ? sel.itens.slice(0, 6).map(i => `${num(i.quantidade)} ${esc(i.unidade || '')} ${esc(bonito(i.material))}`).join(' • ') + (sel.itens.length > 6 ? ` • e mais ${sel.itens.length - 6}` : '') : ''}</p>`
@@ -214,12 +214,10 @@ function telaCot() {
   ${quadro(c, v)}`;
 }
 function convite(c, x) {
-  const f = fornDe(x.fornecedor_id), aberta = c.status === 'aberta', link = linkDe(x);
-  const msgZ = `Olá${f.contato ? ' ' + f.contato : ''}! Aqui é da TMC Engenharia. Pedimos a cotação de ${c.itens.length} itens para a obra ${c.obra}${c.prazo_resposta ? `, com resposta até ${fmtData(c.prazo_resposta)}` : ''}. É só abrir o link, colocar o preço e o prazo de cada item e enviar: ${link}`;
+  const f = fornDe(x.fornecedor_id), aberta = c.status === 'aberta';
   const situ = x.respondido_em ? `✅ Respondeu em ${dataBR(x.respondido_em)}${x.respondido_por ? ' (lançado por ' + esc(x.respondido_por) + ')' : ''}` : x.enviado_em ? `📨 Enviado em ${dataBR(x.enviado_em)} • aguardando` : '⏳ Ainda não enviado';
   return `<div class="conv"><div class="nm"><b>${esc(f.nome)}</b><small>${situ}${f.telefone ? ' • ' + esc(f.telefone) : ''}</small></div>
-    ${aberta && editor ? `<div class="acs">${f.telefone ? `<a class="bt wa peq" target="_blank" rel="noopener" data-env="${x.id}" href="https://wa.me/${zap(f.telefone)}?text=${encodeURIComponent(msgZ)}">WhatsApp</a>` : ''}
-      <button type="button" class="bt peq" data-copia="${x.id}">Copiar link</button><label class="bt peq" title="O sistema lê os preços do PDF e você confere">📄 Ler PDF do orçamento<input type="file" accept="application/pdf,.pdf" data-pdf="${x.id}" hidden></label><button type="button" class="bt peq" data-lanca="${x.id}">${x.respondido_em ? 'Corrigir resposta' : 'Lançar resposta'}</button>
+    ${aberta && editor ? `<div class="acs"><button type="button" class="bt wa peq" data-pdfenv="${x.id}" title="${f.telefone ? 'Gera o PDF da cotação e abre o WhatsApp do fornecedor' : 'Gera o PDF da cotação (fornecedor sem WhatsApp cadastrado)'}">📄 Enviar PDF${f.telefone ? ' no WhatsApp' : ''}</button><label class="bt peq" title="O sistema lê os preços do PDF e você confere">📄 Ler PDF do orçamento<input type="file" accept="application/pdf,.pdf" data-pdf="${x.id}" hidden></label><button type="button" class="bt peq" data-lanca="${x.id}">${x.respondido_em ? 'Corrigir resposta' : 'Lançar resposta'}</button>
       ${!x.respondido_em ? `<button type="button" class="bt peq" data-tira="${x.id}" title="Tirar da cotação">✕</button>` : ''}</div>` : ''}
     ${st.resp === x.id ? formResposta(c, x) : ''}</div>`;
 }
@@ -233,7 +231,7 @@ function formResposta(c, x) {
 }
 function telaForn() {
   const e = st.editF != null ? forns.find(f => f.id === st.editF) || {} : null;
-  return `${editor ? `<div class="cx"><h2>${e && e.id ? 'Editar fornecedor' : 'Novo fornecedor'}</h2><p class="sub">O WhatsApp é usado para mandar o link da cotação.</p>
+  return `${editor ? `<div class="cx"><h2>${e && e.id ? 'Editar fornecedor' : 'Novo fornecedor'}</h2><p class="sub">O WhatsApp é usado para mandar o PDF da cotação.</p>
     <div class="lin"><div><label for="fNome">Nome *</label><input id="fNome" value="${esc(e?.nome || '')}" placeholder="Ex.: Depósito São José"></div><div><label for="fTel">WhatsApp (com DDD)</label><input id="fTel" inputmode="tel" value="${esc(e?.telefone || '')}" placeholder="(85) 99999-0000"></div></div>
     <div class="lin" style="margin-top:8px"><div><label for="fCont">Contato</label><input id="fCont" value="${esc(e?.contato || '')}" placeholder="Nome de quem atende"></div><div><label for="fCat">O que vende</label><input id="fCat" value="${esc(e?.categorias || '')}" placeholder="Ex.: cimento, areia, tijolo"></div></div>
     <div class="lin" style="margin-top:8px"><div><label for="fMail">E-mail</label><input id="fMail" type="email" value="${esc(e?.email || '')}"></div><div><label for="fObs">Observação</label><input id="fObs" value="${esc(e?.obs || '')}"></div></div>
@@ -300,7 +298,7 @@ async function criar() {
   const c = ok(await sb.from('cotacoes').insert({ obra: l.obra, nome: l.nome, itens, lista_id: l.id, prazo_resposta: $('nPrazo').value || null, criado_por: perfil.nome }).select().single());
   convs.push(...ok(await sb.from('cotacao_fornecedores').insert(ids.map(f => ({ cotacao_id: c.id, fornecedor_id: f }))).select()));
   cots.unshift(c); registrar(`Cotação criada: ${c.nome} (${c.obra}) para ${ids.length} fornecedores`);
-  st.nova = false; st.id = c.id; history.replaceState(null, '', urlCot('id=' + c.id)); render(); toast('Cotação criada. Agora envie o link para cada fornecedor.');
+  st.nova = false; st.id = c.id; history.replaceState(null, '', urlCot('id=' + c.id)); render(); toast('Cotação criada. Agora envie o PDF para cada fornecedor.');
 }
 async function salvarResposta(id) {
   const x = convs.find(v => v.id === id), c = cotAtual(), respostas = {};
@@ -310,6 +308,38 @@ async function salvarResposta(id) {
   const dados = { respostas, frete: lerNum($('rFrete').value) || 0, pagamento: $('rPag').value.trim(), respondido_em: new Date().toISOString(), respondido_por: perfil.nome + (st.pdf?.id === id ? ' • PDF' : '') };
   ok(await sb.from('cotacao_fornecedores').update(dados).eq('id', id)); Object.assign(x, dados); delete st.esc[c.id];
   registrar(`Cotação ${c.nome}: resposta de ${fornDe(x.fornecedor_id).nome} lançada${st.pdf?.id === id ? ' (lida do PDF ' + st.pdf.arquivo + ')' : ''}`); st.resp = null; st.pdf = null; render(); toast('Resposta salva.');
+}
+// 📄 PDF do pedido de cotação (sem preços): itens, quantidades e colunas em branco para o fornecedor preencher
+async function pdfCotacao(c, f) {
+  const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' }), M = 14, r = { halign: 'right' };
+  try { doc.addImage(await logoPdf(), 'JPEG', M, 10, 34, 21); } catch (e) {}
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('PEDIDO DE COTAÇÃO', 54, 17); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+  doc.text(`Para: ${f.nome}${f.contato ? ' (' + f.contato + ')' : ''}`, 54, 23); doc.text(`Obra: ${c.obra} • ${c.itens.length} itens • ${new Date().toLocaleDateString('pt-BR')}${c.prazo_resposta ? ' • responder até ' + fmtData(c.prazo_resposta) : ''}`, 54, 28);
+  doc.autoTable({ startY: 37, margin: { left: M, right: M, bottom: 30 }, styles: { fontSize: 9, cellPadding: 2.2, lineColor: [210, 205, 195], lineWidth: 0.1 }, headStyles: { fillColor: [95, 111, 85] }, theme: 'grid',
+    head: [['Nº', 'Material', 'Unid.', { content: 'Qtd.', styles: r }, { content: 'Preço unitário', styles: r }, { content: 'Total', styles: r }, 'Prazo']],
+    body: c.itens.map((i, k) => [k + 1, i.material, i.unidade || '', { content: num(i.quantidade), styles: r }, '', '', '']),
+    columnStyles: { 0: { cellWidth: 9 }, 2: { cellWidth: 21 }, 3: { cellWidth: 16 }, 4: { cellWidth: 28 }, 5: { cellWidth: 28 }, 6: { cellWidth: 18 } } });
+  let y = doc.lastAutoTable.finalY + 8; if (y > 255) { doc.addPage(); y = 20; }
+  doc.setFontSize(9.5); doc.text('Frete: R$ ____________     Forma de pagamento: ______________________     Validade da proposta: ________', M, y);
+  doc.setFontSize(8.5); doc.setTextColor(90); doc.text('Por favor, responda com o preço unitário de cada item, o prazo de entrega, o frete e a forma de pagamento. Obrigado! — TMC Engenharia', M, y + 7, { maxWidth: 182 }); doc.setTextColor(20);
+  const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • Pedido de cotação • ' + c.obra, M, 290); doc.text(`Página ${i} de ${n}`, 196, 290, { align: 'right' }); doc.setTextColor(20); }
+  return { blob: doc.output('blob'), nome: nomeArquivo('cotacao', c.obra, f.nome) };
+}
+// Envia o PDF: no celular abre o "compartilhar" com o arquivo (escolhe o WhatsApp); no computador baixa o PDF e abre a conversa do fornecedor para anexar
+async function enviarPdf(x) {
+  const c = cotAtual(), f = fornDe(x.fornecedor_id), { blob, nome } = await pdfCotacao(c, f), arq = new File([blob], nome, { type: 'application/pdf' });
+  const txt = `Olá${f.contato ? ' ' + f.contato : ''}! Aqui é da TMC Engenharia. Segue em PDF o pedido de cotação de ${c.itens.length} itens para a obra ${c.obra}${c.prazo_resposta ? `, com resposta até ${fmtData(c.prazo_resposta)}` : ''}. Por favor, mande o preço de cada item, o prazo, o frete e a forma de pagamento. Obrigado!`;
+  let foi = false;
+  if (navigator.canShare?.({ files: [arq] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+    try { await navigator.share({ files: [arq], text: txt }); foi = true; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  if (!foi) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (f.telefone) window.open(`https://wa.me/${zap(f.telefone)}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+    toast(f.telefone ? 'PDF baixado. Na conversa do WhatsApp que abriu, anexe o PDF (📎) e envie.' : 'PDF baixado. Envie para o fornecedor (ele não tem WhatsApp cadastrado).', 'ok');
+  }
+  if (!x.enviado_em) { const t = new Date().toISOString(); x.enviado_em = t; sb.from('cotacao_fornecedores').update({ enviado_em: t }).eq('id', x.id).then(() => {}, () => {}); }
+  render();
 }
 async function salvarValores() {
   const c = cotAtual(), resp = convDe(c.id).filter(x => x.respondido_em), K = contas(c, resp);
@@ -391,6 +421,7 @@ $('app').addEventListener('click', async e => {
     if (d.tudo) { const c = cotAtual(), x = convDe(c.id).find(v => v.fornecedor_id === +d.tudo); st.esc[c.id] = Object.fromEntries(c.itens.filter(i => precoDe(x, i.material) != null).map(i => [i.material, +d.tudo])); st.val[c.id] = {}; return render(); }
     if (d.lanca) { st.resp = st.resp === +d.lanca ? null : +d.lanca; st.pdf = null; return render(); }
     if (d.salvaresp) { b.disabled = true; await salvarResposta(+d.salvaresp).finally(() => b.disabled = false); return; }
+    if (d.pdfenv) { b.disabled = true; await enviarPdf(convs.find(v => v.id === +d.pdfenv)).finally(() => b.disabled = false); return; }
     if (d.copia || d.env) {
       const x = convs.find(v => v.id === +(d.copia || d.env));
       if (!x.enviado_em) { const t = new Date().toISOString(); x.enviado_em = t; sb.from('cotacao_fornecedores').update({ enviado_em: t }).eq('id', x.id).then(() => {}, () => {}); }   // marca "enviado" já no toque
