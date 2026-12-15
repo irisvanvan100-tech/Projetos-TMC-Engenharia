@@ -106,10 +106,12 @@ $('telaComp').addEventListener('click', async e => {
     if (b.id === 'cpPdf') return await pdfPeriodo();
     if (d.cpdesl) {   // compra marcada direto na lista (sem cotação): sai do estoque e a lista volta a "não comprada"
       const c = CP.lista.find(x => x.chave === 'L' + d.cpdesl);
-      if (!await confirmar(`Desfazer a compra "${c.nome}" (${c.obra})?\n\n• Os ${c.itens.length} itens saem do estoque da obra (se algum já foi usado, o saldo pode ficar negativo)\n• A lista volta para Lista de compras como não comprada: dá para mandar para cotação\n• Se a tarefa já foi para o Todoist, apague lá`, { botao: 'Desfazer compra', perigo: true })) return;
+      if (!await confirmar(`Desfazer a compra "${c.nome}" (${c.obra})?\n\n• Os ${c.itens.length} itens saem do estoque da obra (se algum já foi usado, o saldo pode ficar negativo)\n• A lista volta a não comprada e já abre a Nova cotação com ela\n• Se a tarefa já foi para o Todoist, apague lá`, { botao: 'Desfazer compra', perigo: true })) return;
       const r = ok(await sb.rpc('desfazer_compra_lista', { p_lista: +d.cpdesl }));
       sb.from('historico').insert({ modulo: 'material', usuario: perfil.nome, texto: `Compra desfeita: ${c.nome} (${c.obra}) — ${r}` }).then(() => {}, () => {});
-      toast('Compra desfeita: ' + r + '.'); CP.recarregar = true; return rComprados();
+      toast('Compra desfeita: ' + r + '. Agora escolha os fornecedores da cotação.'); CP.recarregar = true;
+      if (typeof listas !== 'undefined') { const l = listas.find(x => x.id === +d.cpdesl); if (l) Object.assign(l, { comprada_em: null, comprada_por: null, fornecedor: '' }); }
+      return irParaCotacao({ lista: d.cpdesl });   // já abre a Nova cotação com esta lista
     }
     if (d.cpdesf) {   // ↩ desfaz a compra: sai do estoque, a cotação volta a aberta (com os valores) e a lista a "não comprada"
       const c = CP.lista.find(x => x.chave === 'C' + d.cpdesf);
