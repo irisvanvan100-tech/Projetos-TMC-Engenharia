@@ -95,7 +95,7 @@ if (!EMBED && /[?&](id|lista)=/.test(location.search)) location.replace('materia
 let perfil, editor = false, forns = [], cots = [], convs = [], listas = [], obras = [];
 const lerValC = v => { const t = String(v ?? '').replace(/R\$\s*/i, '').trim(); return /^\d{1,3}(\.\d{3})+$/.test(t) ? +t.replace(/\./g, '') : lerNum(t); };
 const urlCot = q => location.pathname + '?' + (EMBED ? 'embed=1' + (q ? '&' : '') : '') + (q || '');
-const st = { aba: EMBED ? 'cot' : 'forn', val: {}, id: +new URLSearchParams(location.search).get('id') || null, nova: !!new URLSearchParams(location.search).get('lista'),
+const st = { aba: EMBED ? 'cot' : 'forn', val: {}, modo: {}, id: +new URLSearchParams(location.search).get('id') || null, nova: !!new URLSearchParams(location.search).get('lista'),
   lista: +new URLSearchParams(location.search).get('lista') || null, editF: null, resp: null, esc: {} };
 const registrar = texto => sb.from('historico').insert({ modulo: 'material', usuario: perfil.nome, texto }).then(() => {}, () => {});
 const dataBR = ts => ts ? fmtData(String(ts).slice(0, 10)) : '';
@@ -151,7 +151,19 @@ function telaNova() {
 const baseDe = (c, i) => i.preco ?? listas.find(l => l.id === c.lista_id)?.itens?.find(x => x.material === i.material)?.preco ?? null;
 const escDe = (c, resp) => c.status !== 'aberta' ? (c.escolhas || {}) : (st.esc[c.id] ??= c.escolhas ? { ...c.escolhas } : recomendado(c, resp));
 const valDe = c => c.status !== 'aberta' ? (c.valores || {}) : (st.val[c.id] ??= { ...(c.valores || {}) });
+// Modo "valor total": fechou um valor só com o fornecedor (valores.__total / __forn). Para o estoque, o total é rateado
+// entre os itens na proporção da base (quem não tem base entra com a média).
+const modoTotal = c => (st.modo[c.id] ?? (c.valores?.__total != null || !Object.keys(c.valores || {}).length ? 'total' : 'item')) === 'total';
+function contasTotal(c) {
+  const v = valDe(c), tot = v.__total != null ? +v.__total : null, forn = v.__forn ? +v.__forn : null;
+  const its = c.itens.map(i => ({ ...i, base: baseDe(c, i) })), comB = its.filter(x => x.base != null), media = comB.length ? comB.reduce((a, x) => a + x.base, 0) / comB.length : 1;
+  const peso = x => x.quantidade * (x.base ?? media), soma = its.reduce((a, x) => a + peso(x), 0) || 1, tBase = comB.reduce((a, x) => a + x.base * x.quantidade, 0);
+  its.forEach(x => { x.valor = tot != null && x.quantidade > 0 ? Math.round(tot * peso(x) / soma / x.quantidade * 100) / 100 : null; x.forn = forn; x.pf = null; });
+  const eco = tot != null ? tBase - tot : 0;
+  return { e: {}, v, its, usados: forn ? [forn] : [], frete: 0, tBase, tItens: tot ?? 0, eco, pct: tBase && tot != null ? eco / tBase * 100 : 0, total: true, tot, forn };
+}
 function contas(c, resp) {
+  if (modoTotal(c)) return contasTotal(c);
   const e = escDe(c, resp), v = valDe(c), its = c.itens.map(i => { const x = resp.find(y => y.fornecedor_id === +e[i.material]), pf = x ? precoDe(x, i.material) : null;
     const valor = v[i.material] != null ? +v[i.material] : pf; return { ...i, base: baseDe(c, i), pf, valor, forn: x && pf != null ? x.fornecedor_id : null, manual: v[i.material] != null }; });
   const usados = [...new Set(its.filter(x => x.valor != null && x.forn).map(x => x.forn))], frete = usados.reduce((a, f) => a + +(resp.find(x => x.fornecedor_id === f)?.frete || 0), 0);
@@ -163,6 +175,7 @@ const vsBase = x => x.base == null || x.valor == null ? '<span style="color:var(
   ? `<span class="eco">▼ ${num(Math.round((x.base - x.valor) / x.base * 1000) / 10)}%</span>` : `<span class="caro">▲ ${num(Math.round((x.valor - x.base) / x.base * 1000) / 10)}%</span>`;
 function quadro(c, v) {
   const resp = v.filter(x => x.respondido_em), fechada = c.status !== 'aberta', pode = !fechada && editor;
+  if (modoTotal(c)) return quadroTotal(c, resp, fechada, pode);
   if (!resp.length && !pode) return '<div class="cx vazio">O quadro comparativo aparece quando o primeiro fornecedor responder.</div>';
   const K = contas(c, resp), esc0 = K.e;
   const tot = Object.fromEntries(resp.map(x => [x.id, c.itens.reduce((a, i) => a + (precoDe(x, i.material) ?? 0) * i.quantidade, 0) + +x.frete]));
@@ -179,7 +192,7 @@ function quadro(c, v) {
     ? `🏆 <b>Melhor proposta: ${esc(fornDe(completos[0].fornecedor_id).nome)}</b>, ${brl(tot[completos[0].id])} com frete${completos[1] ? `, ${brl(tot[completos[1].id] - tot[completos[0].id])} mais barata que ${esc(fornDe(completos[1].fornecedor_id).nome)}` : ''}.`
     : `🏆 <b>Melhor: dividir entre ${usadosMb.map(f => esc(fornDe(f).nome)).join(' e ')}</b>, ${brl(totDiv)} com frete${completos[0] ? `, ${brl(tot[completos[0].id] - totDiv)} a menos que comprar tudo com ${esc(fornDe(completos[0].fornecedor_id).nome)}` : ''}.`;
   const vazio = n => '<td></td>'.repeat(n);
-  return `<div class="cx"><h2>Quadro comparativo</h2>${resp.length > 1 || completos.length ? `<p style="background:var(--ok-f);border-radius:10px;padding:10px 12px;margin:6px 0 10px">${melhor}</p>` : ''}<p class="sub">${fechada ? 'Compra fechada com os valores abaixo.' : `Toque num preço para escolher o fornecedor do item (verde = menor preço). Em <b>Valor a pagar</b> dá para digitar outro valor${resp.length ? '' : ' — ainda nenhum fornecedor respondeu: use <b>Lançar resposta</b> ou digite o valor combinado'}.`}</p>
+  return `<div class="cx"><div class="lin" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Quadro comparativo</h2>${pode ? '<button type="button" class="bt peq" data-modo="total">💰 Usar só o valor total</button>' : ''}</div>${resp.length > 1 || completos.length ? `<p style="background:var(--ok-f);border-radius:10px;padding:10px 12px;margin:6px 0 10px">${melhor}</p>` : ''}<p class="sub">${fechada ? 'Compra fechada com os valores abaixo.' : `Toque num preço para escolher o fornecedor do item (verde = menor preço). Em <b>Valor a pagar</b> dá para digitar outro valor${resp.length ? '' : ' — ainda nenhum fornecedor respondeu: use <b>Lançar resposta</b> ou digite o valor combinado'}.`}</p>
     <div class="rolagem"><table class="cmp"><thead><tr><th>Material</th><th class="bs">Base (modelo)</th>${resp.map(x => `<th>${esc(fornDe(x.fornecedor_id).nome)}${pode ? `<br><button type="button" class="bt peq" data-tudo="${x.fornecedor_id}">Tudo com ele</button>` : ''}</th>`).join('')}<th>Valor a pagar</th><th class="n">vs base</th><th class="n">Total</th></tr></thead>
     <tbody>${linhas}</tbody>${resp.length ? `<tfoot><tr><td>Frete</td><td></td>${resp.map(x => `<td>${brl(+x.frete)}</td>`).join('')}${vazio(3)}</tr>
     <tr><td>Total (itens + frete)</td><td class="bs">${brl(K.tBase)}</td>${resp.map(x => `<td>${brl(tot[x.id])}${c.itens.some(i => precoDe(x, i.material) == null) ? '<br><small style="font-weight:400;color:var(--suave)">faltou item</small>' : ''}</td>`).join('')}${vazio(3)}</tr>
@@ -200,6 +213,23 @@ function recomendado(c, resp) {
 }
 function maisBarato(c, resp) {
   const e = {}; c.itens.forEach(i => { let m = null; resp.forEach(x => { const p = precoDe(x, i.material); if (p != null && (m == null || p < m.p)) m = { p, f: x.fornecedor_id }; }); if (m) e[i.material] = m.f; }); return e;
+}
+// 💰 Fechou um valor total com o fornecedor: escolhe o fornecedor e digita o total (o sistema reparte entre os itens)
+function quadroTotal(c, resp, fechada, pode) {
+  const K = contasTotal(c), vf = x => (+x).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fs = [...new Map([...convDe(c.id).map(x => fornDe(x.fornecedor_id)), ...ativos()].filter(f => f.id).map(f => [f.id, f])).values()];
+  return `<div class="cx"><div class="lin" style="justify-content:space-between;align-items:center"><h2 style="margin:0">💰 Valor fechado com o fornecedor</h2>${pode ? '<button type="button" class="bt peq" data-modo="item">Detalhar preço por item</button>' : ''}</div>
+    <p class="sub">${fechada ? 'Compra fechada por um valor total.' : 'Coloque o fornecedor e o <b>valor total</b> que você fechou (com frete). Não precisa colocar o preço de cada item.'}</p>
+    ${pode ? `<div class="lin"><div><label for="tForn">Fornecedor</label><select id="tForn"><option value="">Escolha…</option>${fs.map(f => `<option value="${f.id}" ${f.id === K.forn ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</select></div>
+      <div style="flex:0 1 220px"><label for="tTotal">Valor total fechado (R$)</label><input id="tTotal" inputmode="decimal" value="${K.tot != null ? vf(K.tot) : ''}" placeholder="Ex.: 12.500,00" style="font-weight:700;text-align:right"></div></div>`
+      : `<p style="margin:4px 0 10px"><b>${esc(K.forn ? fornDe(K.forn).nome : '—')}</b> • <b>${brl(K.tot || 0)}</b></p>`}
+    <div class="resumoC"><div><small>Pela base do modelo</small><b>${brl(K.tBase)}</b></div><div><small>Valor fechado</small><b>${K.tot != null ? brl(K.tot) : '—'}</b></div>
+      ${K.tot != null ? `<div class="${K.eco >= 0 ? 'g' : 'r'}"><small>${K.eco >= 0 ? 'Economia vs base' : 'Acima da base'}</small><b>${brl(Math.abs(K.eco))}</b><small>${num(Math.round(Math.abs(K.pct) * 10) / 10)}%</small></div>` : ''}</div>
+    <details><summary class="sub" style="cursor:pointer">Ver os ${c.itens.length} itens${K.tot != null ? ' e como o valor é repartido no estoque' : ''}</summary>
+      <div class="rolagem"><table class="cmp"><thead><tr><th>Material</th><th class="bs">Base (modelo)</th><th>Total base</th>${K.tot != null ? '<th>No estoque (rateado)</th>' : ''}</tr></thead>
+      <tbody>${K.its.map(x => `<tr><td>${esc(bonito(x.material))}<br><small style="color:var(--suave)">${num(x.quantidade)} ${esc(x.unidade || '')}</small></td><td class="bs">${x.base != null ? brl(x.base) : '—'}</td><td>${x.base != null ? brl(x.base * x.quantidade) : '—'}</td>${K.tot != null ? `<td>${brl(x.valor)}<small style="display:block;color:var(--suave)">${brl(x.valor * x.quantidade)}</small></td>` : ''}</tr>`).join('')}</tbody></table></div></details>
+    ${pode ? `<div class="lin" style="justify-content:flex-end;margin-top:12px"><div style="flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bt" data-ac="salvaVal">💾 Salvar</button><button type="button" class="bt ok" data-ac="fechar">✅ Marcar como comprado</button></div></div>` : ''}
+    ${fechada ? `<div class="convites" style="margin-top:10px"><div class="conv"><div class="nm"><b>✅ Está em Compras › Comprados</b><small>com o PDF da compra</small></div><div class="acs"><a class="bt peq" href="material.html?aba=comprados" target="_top">Ver em Comprados</a></div></div></div>` : ''}</div>`;
 }
 const textoPedido = (c, fid) => { const v = convDe(c.id).find(x => x.fornecedor_id === fid), it = c.itens.filter(i => +c.escolhas?.[i.material] === fid);
   const pr = i => c.valores?.[i.material] != null ? +c.valores[i.material] : precoDe(v, i.material);
@@ -353,12 +383,14 @@ async function salvarValores() {
 // ✅ Marcar como comprado: cada item com valor entra no estoque da obra (preço = valor a pagar) e a compra vai para Comprados
 async function fecharCompra() {
   const c = cotAtual(), resp = convDe(c.id).filter(x => x.respondido_em), K = contas(c, resp), itens = K.its.filter(x => x.valor > 0);
+  if (K.total && !K.forn) return toast('Escolha o fornecedor.');
+  if (K.total && !(K.tot > 0)) return toast('Coloque o valor total fechado com o fornecedor.');
   if (!itens.length) return toast('Escolha um preço ou digite o valor a pagar de pelo menos um item.');
   const faltam = c.itens.length - itens.length, porF = {};
   itens.forEach(i => (porF[i.forn ?? 0] ??= []).push(i));
   const nomeF = f => +f ? fornDe(+f).nome : 'sem fornecedor', total = K.tItens + K.frete;
   if (!await confirmar(`Marcar ${c.nome} como comprado?\n\n${Object.entries(porF).map(([f, l]) => `• ${nomeF(f)}: ${l.length} ${l.length === 1 ? 'item' : 'itens'}`).join('\n')}\n• Total: ${brl(total)}${K.frete ? ` (com ${brl(K.frete)} de frete)` : ''}\n• ${K.eco >= 0 ? 'Economia' : 'Acima da base'}: ${brl(Math.abs(K.eco))}${faltam ? `\n• ${faltam} ${faltam === 1 ? 'item ficou' : 'itens ficaram'} sem valor e não ${faltam === 1 ? 'entra' : 'entram'}` : ''}\n\nOs itens entram no estoque de ${c.obra} com estes valores.`, { botao: 'Marcar como comprado', tom: 'ok' })) return;
-  const agora = new Date().toISOString(), compra = { itens: itens.map(x => ({ material: x.material, unidade: x.unidade || '', quantidade: x.quantidade, base: x.base, preco: Math.round(x.valor * 100) / 100, fornecedor: x.forn ? UP(fornDe(x.forn).nome) : '' })), frete: K.frete };
+  const agora = new Date().toISOString(), compra = { itens: itens.map(x => ({ material: x.material, unidade: x.unidade || '', quantidade: x.quantidade, base: x.base, preco: Math.round(x.valor * 100) / 100, fornecedor: x.forn ? UP(fornDe(x.forn).nome) : '' })), frete: K.frete, ...(K.total ? { total: K.tot } : {}) };   // total = valor fechado (o rateio pode ter centavos de arredondamento)
   ok(await sb.from('cotacoes').update({ status: 'fechada', escolhas: K.e, valores: K.v, compra, fechada_em: agora, fechada_por: perfil.nome }).eq('id', c.id).eq('status', 'aberta'));
   try {
     ok(await sb.from('movimentos').insert(compra.itens.map(x => ({ tipo: 'E', material: x.material, quantidade: x.quantidade, preco: x.preco, fornecedor: x.fornecedor, nota: 'Cotação: ' + c.nome, obra: c.obra, usuario: perfil.nome }))));
@@ -403,6 +435,11 @@ $('app').addEventListener('change', async e => {
     e.target.value = ''; return;
   }
   if (e.target.id === 'nLista') { st.lista = +e.target.value; render(); }
+  if (e.target.id === 'tForn' || e.target.id === 'tTotal') {   // modo valor total
+    const c = cotAtual(), vv = (st.val[c.id] = { __total: valDe(c).__total, __forn: valDe(c).__forn });
+    if (e.target.id === 'tForn') vv.__forn = +e.target.value || null; else { const n = lerValC(e.target.value); vv.__total = n > 0 ? Math.round(n * 100) / 100 : null; }
+    return render();
+  }
   if (e.target.dataset.val != null) {   // valor a pagar digitado: vazio = volta ao preço do fornecedor escolhido
     const c = cotAtual(), m = e.target.dataset.val, t = e.target.value.trim(), vv = (st.val[c.id] ??= {}), n = lerValC(t);
     const resp = convDe(c.id).filter(x => x.respondido_em), x = resp.find(y => y.fornecedor_id === +escDe(c, resp)[m]), pf = x ? precoDe(x, m) : null;
@@ -429,6 +466,7 @@ $('app').addEventListener('click', async e => {
     if (d.editf) { st.editF = +d.editf; render(); return scrollTo(0, 0); }
     if (d.ac === 'barato') { const c = cotAtual(); st.esc[c.id] = maisBarato(c, convDe(c.id).filter(x => x.respondido_em)); st.val[c.id] = {}; return render(); }
     if (d.ac === 'fechar') { b.disabled = true; await fecharCompra().finally(() => b.disabled = false); return; }
+    if (d.modo) { const c = cotAtual(); st.modo[c.id] = d.modo; st.val[c.id] = d.modo === 'total' ? {} : {}; return render(); }
     if (d.ac === 'salvaVal') { b.disabled = true; await salvarValores().finally(() => b.disabled = false); return; }
     if (d.ac === 'cancelar') {
       const c = cotAtual(); if (!await confirmar(`Cancelar a cotação ${c.nome}?\n\nOs fornecedores não conseguem mais responder.`, { botao: 'Cancelar cotação', perigo: true })) return;

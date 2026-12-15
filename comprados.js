@@ -16,7 +16,7 @@ async function carregarComprados() {
     const fs = velhas.length ? await todos(() => sb.from('fornecedores').select('id,nome')) : [];
     const base = (c, m) => c.itens.find(i => i.material === m)?.preco ?? ls.find(l => l.id === c.lista_id)?.itens?.find(i => i.material === m)?.preco ?? null;
     const daCot = c => {
-      if (c.compra) return { itens: c.compra.itens, frete: +c.compra.frete || 0 };
+      if (c.compra) return { itens: c.compra.itens, frete: +c.compra.frete || 0, fechado: c.compra.total ?? null };
       const itens = [], usados = new Set();
       c.itens.forEach(i => { const f = +c.escolhas?.[i.material], v = vs.find(x => x.cotacao_id === c.id && x.fornecedor_id === f), p = c.valores?.[i.material] ?? v?.respostas?.[i.material]?.preco;
         if (p > 0) { itens.push({ material: i.material, unidade: i.unidade || '', quantidade: +i.quantidade, base: base(c, i.material), preco: +p, fornecedor: fs.find(x => x.id === f)?.nome || '' }); if (v) usados.add(v); } });
@@ -26,8 +26,9 @@ async function carregarComprados() {
     cs.forEach(c => { const k = daCot(c), li = ls.find(x => x.id === c.lista_id); l.push({ chave: 'C' + c.id, data: c.fechada_em, por: c.fechada_por, obra: c.obra, nome: c.nome, ...k, lista: li || null, cotacao: true }); });
     ls.filter(x => !comCot.has(x.id)).forEach(x => l.push({ chave: 'L' + x.id, data: x.comprada_em, por: x.comprada_por, obra: x.obra, nome: x.nome, lista: x, cotacao: false, frete: 0,
       itens: (x.itens || []).filter(i => +i.quantidade > 0).map(i => ({ material: i.material, unidade: i.unidade || '', quantidade: +i.quantidade, base: i.preco ?? null, preco: i.preco ?? null, fornecedor: x.fornecedor || '' })) }));
-    l.forEach(c => { c.total = c.itens.reduce((a, i) => a + (i.preco || 0) * i.quantidade, 0) + c.frete;
-      c.eco = c.itens.reduce((a, i) => a + (i.base != null && i.preco != null ? (i.base - i.preco) * i.quantidade : 0), 0);
+    l.forEach(c => { c.total = c.fechado != null ? +c.fechado : c.itens.reduce((a, i) => a + (i.preco || 0) * i.quantidade, 0) + c.frete;   // fechado = valor total combinado
+      c.eco = c.fechado != null ? c.itens.reduce((a, i) => a + (i.base != null ? i.base * i.quantidade : 0), 0) - c.fechado
+        : c.itens.reduce((a, i) => a + (i.base != null && i.preco != null ? (i.base - i.preco) * i.quantidade : 0), 0);
       c.forns = [...new Set(c.itens.map(i => i.fornecedor).filter(Boolean))]; if (!c.forns.length && c.lista?.fornecedor) c.forns = [c.lista.fornecedor]; });
     CP.lista = l.sort((a, b) => String(b.data).localeCompare(String(a.data)));
     CP.carregado = true; CP.erro = null;
