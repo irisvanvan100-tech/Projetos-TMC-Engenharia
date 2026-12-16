@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://aaajvihtdhpootilcgll.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7A8B6F">
+<title>O Financeiro (teste) | TMC Engenharia</title>
+<link rel="stylesheet" href="estilo.css?v=20261216a">
+<style>
+main{max-width:1080px;margin:0 auto;padding:16px 20px 60px}
+.cx{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:16px;margin:0 0 14px}.cx h2{margin:0 0 10px;font-size:16px}
+.fil{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.fil select,.fil input{padding:9px;border:1px solid var(--borda);border-radius:9px;font:inherit;background:#fff}
+.fil .seg{display:flex;background:#ece8de;border-radius:10px;padding:3px}.fil .seg button{border:0;background:transparent;border-radius:8px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer;color:#5d6455}.fil .seg button.on{background:#fff;color:#2f352b;font-weight:600;box-shadow:0 1px 3px #0002}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px}.kp div{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:11px 14px;border-top:4px solid var(--c)}
+.kp small{display:block;color:#6b7163;font-size:12.5px}.kp b{font-size:21px}.kp i{display:block;font-style:normal;font-size:12px;color:#6b7163;margin-top:2px}
+.bt{border:1px solid var(--borda);background:#fff;border-radius:9px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer;color:#2f352b}.bt.go{background:var(--oliva);border-color:var(--oliva);color:#fff;font-weight:700}
+.pq{border:1px solid var(--borda);background:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:13px;cursor:pointer}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.form label{font-size:12.5px;color:#5d6455;font-weight:600;display:block;margin:0 0 3px}
+.form input,.form select{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--borda);border-radius:9px;font:inherit;background:#fff}.form .l2{grid-column:span 2}.form .l4{grid-column:1/-1}
+.tipo{display:flex;gap:6px}.tipo button{flex:1;border:1px solid var(--borda);background:#fff;border-radius:9px;padding:9px;font:inherit;cursor:pointer}.tipo button.on[data-t=pagar]{background:#fbe3dc;border-color:#d9826a;color:#8f3418;font-weight:700}.tipo button.on[data-t=receber]{background:#e5f2e1;border-color:#8fbf7f;color:#2f6b2a;font-weight:700}
+.dia{font-size:12.5px;font-weight:700;color:#6b7163;text-transform:capitalize;padding:10px 2px 4px;border-bottom:1px solid #efebe2}
+.ln{display:grid;grid-template-columns:4px 1fr auto auto;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid #f2efe8}
+.ln .cor{align-self:stretch;border-radius:3px}.ln.pagar .cor{background:#d9826a}.ln.receber .cor{background:#5f9f55}.ln.pago{opacity:.6}
+.ln b{font-size:14.5px}.ln small{display:block;color:#6b7163;font-size:12.5px;margin-top:1px}.ln .v{text-align:right;font-weight:700;white-space:nowrap}.ln.receber .v{color:#2f7a3f}
+.st{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:6px}.st.venc{background:#fbe3dc;color:#8f3418}.st.hoje{background:#fff3d6;color:#7a5200}.st.ok{background:#e5f2e1;color:#2f6b2a}
+.ac{display:flex;gap:5px}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.bar{display:grid;grid-template-columns:minmax(90px,150px) 1fr auto;gap:10px;align-items:center;font-size:13.5px;padding:4px 0}.bar i{display:block;height:11px;border-radius:6px;background:#d9826a;min-width:3px}.bar span{white-space:nowrap;color:#4a5043}
+.vazio{color:#6b7163;text-align:center;padding:20px}
+@media (max-width:760px){main{padding:12px}.kp{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr 1fr}.duas{grid-template-columns:1fr}.ln{grid-template-columns:4px 1fr auto}.ln .ac{grid-column:2/-1;justify-content:flex-start}}
+</style>
+<link rel="stylesheet" href="tema.css?v=20261207d">
+<script>try{localStorage.getItem('tmc_tema')==='escuro'&&document.documentElement.classList.add('escuro')}catch(e){}</script>
+</head>
+<body>
+<p id="carregando">Carregando…</p>
+<div id="sistema" class="oculto">
+<header class="topo">
+  <img class="marca" src="logo.jpg" loading="lazy" alt="TMC Engenharia">
+  <h1>💰 O Financeiro</h1>
+  <span class="quem" id="quem"></span>
+  <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
+  <button id="btnSair" type="button">Sair</button>
+</header>
+<main>
+  <div class="fil" id="fil"></div>
+  <div class="kp" id="kp"></div>
+  <section class="cx" id="novo"></section>
+  <section class="cx"><h2 id="tLista">Lançamentos</h2><div id="lista"></div></section>
+  <div class="duas"><section class="cx"><h2>A pagar por categoria</h2><div id="porCat"></div></section><section class="cx"><h2>Por obra (pagar × receber)</h2><div id="porObra"></div></section></div>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=20261216b"></script>
+<script src="comum.js?v=20261216h"></script>
+<script src="dev.js?v=20261216a"></script>
+<script>
+// O FINANCEIRO (em construção, no Desenvolvimento): contas a pagar e a receber por obra, com vencimento e baixa.
+// Grava só nos dados de teste (aba "financeiro", coleção "lancamentos"). A lista de obras é só lida do sistema.
+const ABA = 'financeiro', CATS = ['Material', 'Mão de obra', 'Locação', 'Serviços', 'Impostos e taxas', 'Administrativo', 'Venda de unidade', 'Outros'];
+const FORMAS = ['Pix', 'Boleto', 'Transferência', 'Cartão', 'Dinheiro', 'Cheque'];
+let obras = [], itens = [];
+const f = { mes: hojeISO().slice(0, 7), obra: '', tipo: 'todos', sit: 'abertos', tipoNovo: 'pagar', edita: null, aberto: false };
+const lerV = v => { const t = String(v || '').replace(/R\$\s*/i, '').trim(); return /^\d{1,3}(\.\d{3})+$/.test(t) ? +t.replace(/\./g, '') : lerNum(t); };
+const vf = v => (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nomeMes = m => { const [a, n] = m.split('-'); return ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+n - 1] + ' de ' + a; };
+const somaMes = (m, k) => { const d = new Date(m + '-01T12:00'); d.setMonth(d.getMonth() + k); return d.toISOString().slice(0, 7); };
+const situ = x => x.pago_em ? 'pago' : x.vencimento < hojeISO() ? 'vencido' : x.vencimento === hojeISO() ? 'hoje' : 'aberto';
+
+function filtrados() {
+  return itens.filter(x => String(x.vencimento).slice(0, 7) === f.mes && (!f.obra || x.obra === f.obra) && (f.tipo === 'todos' || x.tipo === f.tipo)
+    && (f.sit === 'todos' || (f.sit === 'pagos' ? !!x.pago_em : !x.pago_em)));
+}
+function rFil() {
+  const os = [...new Set([...obras, ...itens.map(x => x.obra)].filter(Boolean))].sort();
+  $('fil').innerHTML = `<button type="button" class="bt" data-mes="-1" aria-label="Mês anterior">‹</button><input type="month" id="fMes" value="${f.mes}"><button type="button" class="bt" data-mes="1" aria-label="Próximo mês">›</button>
+    <select id="fObra"><option value="">Todas as obras</option>${os.map(o => `<option ${o === f.obra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+    <div class="seg">${[['todos', 'Tudo'], ['pagar', 'A pagar'], ['receber', 'A receber']].map(([k, t]) => `<button type="button" data-tipo="${k}" class="${f.tipo === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="seg">${[['abertos', 'Em aberto'], ['pagos', 'Pagos'], ['todos', 'Todos']].map(([k, t]) => `<button type="button" data-sit="${k}" class="${f.sit === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <button type="button" class="bt go" id="abreNovo" style="margin-left:auto">+ Novo lançamento</button>`;
+}
+function rKp() {
+  const doMes = itens.filter(x => String(x.vencimento).slice(0, 7) === f.mes && (!f.obra || x.obra === f.obra)), s = (l, t) => l.filter(x => x.tipo === t).reduce((a, x) => a + +x.valor, 0);
+  const ab = doMes.filter(x => !x.pago_em), venc = itens.filter(x => !x.pago_em && x.vencimento < hojeISO() && (!f.obra || x.obra === f.obra));
+  const pg = s(ab, 'pagar'), rc = s(ab, 'receber');
+  $('kp').innerHTML = `<div style="--c:#d9826a"><small>A pagar em ${nomeMes(f.mes).split(' de ')[0]}</small><b>${brl(pg)}</b><i>${ab.filter(x => x.tipo === 'pagar').length} em aberto • pago ${brl(s(doMes.filter(x => x.pago_em), 'pagar'))}</i></div>
+    <div style="--c:#5f9f55"><small>A receber em ${nomeMes(f.mes).split(' de ')[0]}</small><b>${brl(rc)}</b><i>${ab.filter(x => x.tipo === 'receber').length} em aberto • recebido ${brl(s(doMes.filter(x => x.pago_em), 'receber'))}</i></div>
+    <div style="--c:${rc - pg >= 0 ? '#2a6fdb' : '#b4532a'}"><small>Saldo previsto do mês</small><b style="color:${rc - pg >= 0 ? '#2a6fdb' : '#b4532a'}">${brl(rc - pg)}</b><i>a receber − a pagar (em aberto)</i></div>
+    <div style="--c:#8f3418"><small>Vencidos (todos os meses)</small><b style="color:${venc.length ? '#8f3418' : 'inherit'}">${venc.length}</b><i>${venc.length ? brl(s(venc, 'pagar')) + ' a pagar • ' + brl(s(venc, 'receber')) + ' a receber' : 'nada vencido 👍'}</i></div>`;
+}
+function rNovo() {
+  const e = f.edita ? itens.find(x => x.id === f.edita) : null;
+  if (!f.aberto && !e) { $('novo').hidden = true; return; }
+  $('novo').hidden = false;
+  $('novo').innerHTML = `<h2>${e ? '✏️ Editar lançamento' : '+ Novo lançamento'}</h2><div class="form">
+    <div class="l2"><label>Tipo</label><div class="tipo"><button type="button" data-t="pagar" class="${f.tipoNovo === 'pagar' ? 'on' : ''}">⬆ A pagar</button><button type="button" data-t="receber" class="${f.tipoNovo === 'receber' ? 'on' : ''}">⬇ A receber</button></div></div>
+    <div class="l2"><label for="nD">Descrição</label><input id="nD" value="${esc(e?.descricao || '')}" placeholder="Ex.: Boleto da GORDIM (areia e brita)"></div>
+    <div><label for="nV">Valor (R$)</label><input id="nV" inputmode="decimal" value="${e ? vf(e.valor) : ''}" placeholder="0,00" style="text-align:right;font-weight:700"></div>
+    <div><label for="nVe">Vencimento</label><input type="date" id="nVe" value="${e?.vencimento || hojeISO()}"></div>
+    <div><label for="nO">Obra</label><select id="nO"><option value="">Escritório / geral</option>${obras.map(o => `<option ${o === e?.obra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+    <div><label for="nC">Categoria</label><select id="nC">${CATS.map(c => `<option ${c === (e?.categoria || '') ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div><label for="nF">Forma de pagamento</label><select id="nF"><option value="">—</option>${FORMAS.map(c => `<option ${c === e?.forma ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div><label for="nP">Fornecedor / cliente</label><input id="nP" value="${esc(e?.pessoa || '')}" placeholder="Opcional"></div>
+    ${e ? '<div class="l2"></div>' : `<div><label for="nR">Repetir (meses)</label><input id="nR" type="number" min="1" max="36" value="1" title="Ex.: 12 = um lançamento por mês durante 12 meses"></div><div></div>`}
+    <div class="l4"><label for="nOb">Observação</label><input id="nOb" value="${esc(e?.obs || '')}" placeholder="Opcional"></div></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="bt" id="cancela">Cancelar</button><button type="button" class="bt go" id="salva">${e ? '💾 Salvar' : 'Lançar'}</button></div>`;
+}
+function rLista() {
+  const l = filtrados().sort((a, b) => String(a.vencimento).localeCompare(String(b.vencimento)) || (a.tipo > b.tipo ? 1 : -1));
+  $('tLista').textContent = `Lançamentos de ${nomeMes(f.mes)}${f.obra ? ' • ' + f.obra : ''} (${l.length})`;
+  let dia = '', h = '';
+  l.forEach(x => { if (x.vencimento !== dia) { dia = x.vencimento; h += `<div class="dia">${new Date(dia + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}</div>`; }
+    const s = situ(x);
+    h += `<div class="ln ${x.tipo} ${x.pago_em ? 'pago' : ''}"><span class="cor"></span><div><b>${esc(x.descricao)}</b>${s === 'vencido' ? '<span class="st venc">vencido</span>' : s === 'hoje' ? '<span class="st hoje">vence hoje</span>' : s === 'pago' ? `<span class="st ok">${x.tipo === 'pagar' ? 'pago' : 'recebido'} ${fmtData(String(x.pago_em).slice(0, 10))}</span>` : ''}
+      <small>${x.tipo === 'pagar' ? '⬆ A pagar' : '⬇ A receber'} • ${esc(x.obra || 'Escritório / geral')} • ${esc(x.categoria || '')}${x.pessoa ? ' • ' + esc(x.pessoa) : ''}${x.forma ? ' • ' + esc(x.forma) : ''}${x.parcela ? ' • ' + esc(x.parcela) : ''}${x.obs ? ' • ' + esc(x.obs) : ''}</small></div>
+      <div class="v">${x.tipo === 'pagar' ? '−' : '+'} ${brl(x.valor)}</div>
+      <div class="ac">${x.pago_em ? `<button type="button" class="pq" data-desfaz="${x.id}" title="Voltar para em aberto">↩</button>` : `<button type="button" class="pq" data-baixa="${x.id}">✓ ${x.tipo === 'pagar' ? 'Pago' : 'Recebido'}</button>`}<button type="button" class="pq" data-ed="${x.id}" aria-label="Editar">✏️</button><button type="button" class="pq" data-del="${x.id}" aria-label="Apagar">🗑</button></div></div>`; });
+  $('lista').innerHTML = h || `<p class="vazio">Nenhum lançamento ${f.sit === 'abertos' ? 'em aberto ' : ''}neste mês. Toque em <b>+ Novo lançamento</b>.</p>`;
+}
+function rResumos() {
+  const doMes = itens.filter(x => String(x.vencimento).slice(0, 7) === f.mes && (!f.obra || x.obra === f.obra));
+  const pc = {}; doMes.filter(x => x.tipo === 'pagar').forEach(x => pc[x.categoria || 'Outros'] = (pc[x.categoria || 'Outros'] || 0) + +x.valor);
+  const lc = Object.entries(pc).sort((a, b) => b[1] - a[1]), mc = Math.max(1, ...lc.map(x => x[1]));
+  $('porCat').innerHTML = lc.length ? lc.map(([c, v]) => `<div class="bar"><span>${esc(c)}</span><i style="width:${v / mc * 100}%"></i><span>${brl(v)}</span></div>`).join('') : '<p class="vazio">Nada a pagar neste mês.</p>';
+  const po = {}; doMes.forEach(x => { const r = (po[x.obra || 'Escritório / geral'] ??= { p: 0, r: 0 }); r[x.tipo === 'pagar' ? 'p' : 'r'] += +x.valor; });
+  const lo = Object.entries(po).sort((a, b) => (b[1].p + b[1].r) - (a[1].p + a[1].r)), mo = Math.max(1, ...lo.map(x => Math.max(x[1].p, x[1].r)));
+  $('porObra').innerHTML = lo.length ? lo.map(([o, r]) => `<div style="padding:4px 0"><div style="font-size:13.5px;font-weight:600">${esc(o)}</div>
+      <div class="bar" style="padding:1px 0"><span>a pagar</span><i style="width:${r.p / mo * 100}%"></i><span>${brl(r.p)}</span></div><div class="bar" style="padding:1px 0"><span>a receber</span><i style="width:${r.r / mo * 100}%;background:#5f9f55"></i><span>${brl(r.r)}</span></div></div>`).join('') : '<p class="vazio">Nada neste mês.</p>';
+}
+const render = () => { rFil(); rKp(); rNovo(); rLista(); rResumos(); };
+async function salvar() {
+  const descricao = $('nD').value.trim(), valor = lerV($('nV').value), vencimento = $('nVe').value;
+  if (!descricao) return toast('Escreva a descrição.'); if (!(valor > 0)) return toast('Coloque o valor.'); if (!vencimento) return toast('Coloque o vencimento.');
+  const d = { tipo: f.tipoNovo, descricao, valor: Math.round(valor * 100) / 100, vencimento, obra: $('nO').value, categoria: $('nC').value, forma: $('nF').value, pessoa: $('nP').value.trim(), obs: $('nOb').value.trim() };
+  const b = $('salva'); b.disabled = true;
+  try {
+    if (f.edita) { const x = itens.find(i => i.id === f.edita); Object.assign(x, await TESTE.salvar(ABA, 'lancamentos', { ...x, ...d }, x.id)); toast('Lançamento salvo.'); }
+    else {
+      const n = Math.max(1, Math.min(36, parseInt($('nR').value) || 1));
+      for (let k = 0; k < n; k++) { const v = new Date(vencimento + 'T12:00'); v.setMonth(v.getMonth() + k);
+        itens.push(await TESTE.salvar(ABA, 'lancamentos', { ...d, vencimento: v.toISOString().slice(0, 10), pago_em: null, ...(n > 1 ? { parcela: `${k + 1}/${n}` } : {}) })); }
+      toast(n > 1 ? `${n} lançamentos criados (um por mês).` : 'Lançado.'); f.mes = vencimento.slice(0, 7);
+    }
+    f.edita = null; f.aberto = false; render();
+  } catch (e) { toast('Não foi possível salvar: ' + msg(e)); b.disabled = false; }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  try {
+    if (d.mes) { f.mes = somaMes(f.mes, +d.mes); return render(); }
+    if (d.tipo) { f.tipo = d.tipo; return render(); }
+    if (d.sit) { f.sit = d.sit; return render(); }
+    if (d.t) { f.tipoNovo = d.t; return document.querySelectorAll('.tipo button').forEach(x => x.classList.toggle('on', x.dataset.t === f.tipoNovo)); }
+    if (b.id === 'abreNovo') { f.aberto = true; f.edita = null; f.tipoNovo = f.tipo === 'receber' ? 'receber' : 'pagar'; rNovo(); return $('nD').focus(); }
+    if (b.id === 'cancela') { f.aberto = false; f.edita = null; return rNovo(); }
+    if (b.id === 'salva') return await salvar();
+    if (d.ed) { const x = itens.find(i => i.id === +d.ed); f.edita = x.id; f.tipoNovo = x.tipo; rNovo(); return $('novo').scrollIntoView({ behavior: 'smooth' }); }
+    if (d.del) { const x = itens.find(i => i.id === +d.del); if (!await confirmar(`Apagar "${x.descricao}" (${brl(x.valor)})?`)) return; await TESTE.apagar(x.id); itens = itens.filter(i => i !== x); return render(); }
+    if (d.baixa || d.desfaz) { const x = itens.find(i => i.id === +(d.baixa || d.desfaz)); x.pago_em = d.baixa ? new Date().toISOString() : null; await TESTE.salvar(ABA, 'lancamentos', x, x.id);
+      render(); return toast(d.baixa ? (x.tipo === 'pagar' ? 'Marcado como pago.' : 'Marcado como recebido.') : 'Voltou para em aberto.'); }
+  } catch (err) { toast('Não foi possível: ' + msg(err)); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'fMes' && e.target.value) { f.mes = e.target.value; render(); }
+  if (e.target.id === 'fObra') { f.obra = e.target.value; render(); }
+});
+(async () => {
+  await abrirDev();
+  obras = (await todos(() => sb.from('crono_obras').select('nome,finalizada_em').order('nome')).catch(() => [])).filter(o => !o.finalizada_em).map(o => o.nome);   // só lê a lista de obras
+  try { itens = await TESTE.listar(ABA, 'lancamentos'); } catch (e) { toast('Rode o banco_de_dados.sql novo no Supabase: ' + msg(e)); }
+  render(); TMC.mostrarPagina();
+})().catch(TMC.falhaAoAbrir);
+</script>
+</body>
+</html>
