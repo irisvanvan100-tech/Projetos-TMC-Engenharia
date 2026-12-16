@@ -1863,33 +1863,31 @@ delete from todoist_diag2;
 update todoist_fila set tentativas = 0, erro = null, req_id = null where enviado_em is null and erro is not null;
 
 -- ============================================================================
--- DESENVOLVIMENTO: pedidos de melhoria do sistema (Irisvan e Tiago escrevem; o Claude lê e faz)
+-- DESENVOLVIMENTO: ambiente para criar abas novas sem mexer no sistema (só Irisvan e Tiago).
+-- As abas em construção gravam SÓ em teste_dados (separado de tudo); ao publicar, passam a usar tabelas reais.
 -- ============================================================================
 create or replace function pode_dev() returns boolean
 language sql stable security definer set search_path = public as $$ select coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false) $$;
-create table if not exists dev_pedidos (
+create table if not exists teste_dados (
   id bigint generated always as identity primary key,
+  aba text not null,                 -- qual aba em construção (ex.: financeiro)
+  colecao text not null,             -- o "tipo" do dado dentro da aba (ex.: contas)
+  dados jsonb not null default '{}',
   criado_em timestamptz not null default now(),
   criado_por text,
-  titulo text not null,
-  descricao text not null default '',
-  pagina text not null default '',                         -- onde no sistema (Compras, Obras, nova aba…)
-  prioridade text not null default 'media' check (prioridade in ('alta', 'media', 'baixa')),
-  status text not null default 'novo' check (status in ('novo', 'andamento', 'testar', 'feito', 'descartado')),
-  fotos text[] not null default '{}',                      -- prints no espaço "dev"
-  resposta text not null default '',                       -- o que foi feito / observação
-  atualizado_em timestamptz not null default now(),
-  atualizado_por text
+  atualizado_em timestamptz not null default now()
 );
-alter table dev_pedidos enable row level security;
-drop policy if exists "dev ve" on dev_pedidos;
-drop policy if exists "dev cria" on dev_pedidos;
-drop policy if exists "dev altera" on dev_pedidos;
-drop policy if exists "dev apaga" on dev_pedidos;
-create policy "dev ve" on dev_pedidos for select to authenticated using ((select pode_dev()));
-create policy "dev cria" on dev_pedidos for insert to authenticated with check ((select pode_dev()));
-create policy "dev altera" on dev_pedidos for update to authenticated using ((select pode_dev()));
-create policy "dev apaga" on dev_pedidos for delete to authenticated using ((select pode_dev()));
+create index if not exists teste_dados_idx on teste_dados (aba, colecao);
+alter table teste_dados enable row level security;
+drop policy if exists "dev ve teste" on teste_dados;
+drop policy if exists "dev grava teste" on teste_dados;
+drop policy if exists "dev altera teste" on teste_dados;
+drop policy if exists "dev apaga teste" on teste_dados;
+create policy "dev ve teste" on teste_dados for select to authenticated using ((select pode_dev()));
+create policy "dev grava teste" on teste_dados for insert to authenticated with check ((select pode_dev()));
+create policy "dev altera teste" on teste_dados for update to authenticated using ((select pode_dev()));
+create policy "dev apaga teste" on teste_dados for delete to authenticated using ((select pode_dev()));
+-- (a tabela dev_pedidos, da lista de pedidos que existiu antes, não é mais usada; ficou guardada)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('dev', 'dev', false, 5242880, array['image/jpeg','image/png','image/webp']) on conflict (id) do nothing;
 drop policy if exists "dev le prints" on storage.objects;
