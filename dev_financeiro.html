@@ -70,7 +70,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 20px 60px}
 <script src="dev.js?v=20261216a"></script>
 <script>
 // O FINANCEIRO (em construção, no Desenvolvimento): sub-abas Pagamentos e Recebimentos, por obra, com vencimento e baixa.
-// Grava só nos dados de teste (aba "financeiro", coleção "lancamentos"). A lista de obras é só lida do sistema.
+// Grava só nos dados de teste (aba "financeiro"). As obras também são de teste (coleção "obras"): não usa as obras do sistema.
 // Duas sub-abas: ⬆ Pagamentos e ⬇ Recebimentos, cada uma com os seus lançamentos, resumo e formulário.
 const ABA = 'financeiro', CATS = { pagar: ['Material', 'Mão de obra', 'Locação', 'Serviços', 'Impostos e taxas', 'Administrativo', 'Outros'], receber: ['Venda de unidade', 'Financiamento (banco)', 'Entrada / sinal', 'Medição / contrato', 'Aluguel', 'Reembolso', 'Outros'],
   investidor: ['Aporte de capital', 'Empréstimo', 'Participação na obra', 'Outros'] };
@@ -82,7 +82,7 @@ const CORES = ['#2a6fdb', '#8a3fd1', '#d97706', '#0f8a8a', '#c2410c', '#4d7c0f']
 let contas = [];
 const T = { contas: { nome: 'Contas', ic: '🏦' }, pagar: { nome: 'Pagamentos', um: 'pagamento', acao: 'Pago', feito: 'pago', aberto: 'A pagar', ic: '⬆', cor: '#d9826a', pessoa: 'Fornecedor' }, receber: { nome: 'Recebimentos', um: 'recebimento', acao: 'Recebido', feito: 'recebido', aberto: 'A receber', ic: '⬇', cor: '#5f9f55', pessoa: 'Cliente / pagador' } };
 const FORMAS = ['Pix', 'Boleto', 'Transferência', 'Cartão', 'Dinheiro', 'Cheque'];
-let obras = [], itens = [];
+let obras = [], obrasT = [], itens = [];   // obras = nomes; obrasT = registros de teste
 const memF = memoria('tmc_fin_');
 const f = { mes: hojeISO().slice(0, 7), obra: '', tipo: ['receber', 'contas'].includes(memF.ler('aba')) ? memF.ler('aba') : 'pagar', sit: 'abertos', edita: null, aberto: false, conta: null, origem: memF.ler('origem') === 'investidor' ? 'investidor' : 'cliente' };
 // 🏦 saldo da conta = saldo inicial + recebimentos recebidos nela − pagamentos pagos por ela (a partir da data do saldo inicial)
@@ -141,7 +141,7 @@ function rNovo() {
     <div class="l4"><label for="nD">Descrição</label><input id="nD" value="${esc(e?.descricao || '')}" placeholder="${f.tipo === 'pagar' ? 'Ex.: Boleto da GORDIM (areia e brita)' : 'Ex.: Parcela do cliente — apto 101'}"></div>
     <div><label for="nV">Valor (R$)</label><input id="nV" inputmode="decimal" value="${e ? vf(e.valor) : ''}" placeholder="0,00" style="text-align:right;font-weight:700"></div>
     <div><label for="nVe">Vencimento</label><input type="date" id="nVe" value="${e?.vencimento || hojeISO()}"></div>
-    <div><label for="nO">Obra</label><select id="nO"><option value="">Escritório / geral</option>${obras.map(o => `<option ${o === e?.obra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+    <div><label for="nO">Obra</label><select id="nO"><option value="">Escritório / geral</option>${obras.map(o => `<option ${o === e?.obra ? 'selected' : ''}>${esc(o)}</option>`).join('')}<option value="__nova">➕ Criar obra…</option></select></div>
     <div><label for="nC">Categoria</label><select id="nC">${catL.map(c => `<option ${c === (e?.categoria || '') ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
     <div><label for="nF">Forma de pagamento</label><select id="nF"><option value="">—</option>${FORMAS.map(c => `<option ${c === e?.forma ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
     <div><label for="nP">${og ? og.pessoa : X.pessoa}</label><input id="nP" value="${esc(e?.pessoa || '')}" placeholder="Opcional"></div>
@@ -256,14 +256,23 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('click', e => { const c = e.target.closest('[data-ct]'); if (c && !e.target.closest('button')) { f.conta = +c.dataset.ct; rContas(); } });
 document.addEventListener('input', e => { if (e.target.id === 'nV') saldoAviso(); });
+// ➕ Criar obra (de teste) direto no lançamento
+async function criarObra(sel) {
+  const nome = UP(String(await campoNaPagina(sel.parentElement, { rotulo: 'Nome da nova obra:', placeholder: 'Ex.: Residencial Girassol', botao: 'Criar obra' }) || '').trim());
+  if (!nome) { sel.value = ''; return; }
+  if (!obras.includes(nome)) { obrasT.push(await TESTE.salvar(ABA, 'obras', { nome })); obras = obrasT.map(o => o.nome).sort(); toast(`Obra ${nome} criada (teste).`); }
+  if (![...sel.options].some(o => o.value === nome)) sel.querySelector('[value="__nova"]').insertAdjacentHTML('beforebegin', `<option>${esc(nome)}</option>`);
+  sel.value = nome; rFil();
+}
 document.addEventListener('change', e => {
+  if (e.target.id === 'nO' && e.target.value === '__nova') return criarObra(e.target).catch(err => toast('Não foi possível: ' + msg(err)));
   if (e.target.id === 'nCt') saldoAviso();
   if (e.target.id === 'fMes' && e.target.value) { f.mes = e.target.value; render(); }
   if (e.target.id === 'fObra') { f.obra = e.target.value; render(); }
 });
 (async () => {
   await abrirDev();
-  obras = (await todos(() => sb.from('crono_obras').select('nome,finalizada_em').order('nome')).catch(() => [])).filter(o => !o.finalizada_em).map(o => o.nome);   // só lê a lista de obras
+  obrasT = await TESTE.listar(ABA, 'obras').catch(() => []); obras = obrasT.map(o => o.nome).sort();   // obras de teste (criadas aqui)
   try { [itens, contas] = await Promise.all([TESTE.listar(ABA, 'lancamentos'), TESTE.listar(ABA, 'contas')]); } catch (e) { toast('Rode o banco_de_dados.sql novo no Supabase: ' + msg(e)); }
   render(); TMC.mostrarPagina();
 })().catch(TMC.falhaAoAbrir);
