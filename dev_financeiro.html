@@ -13,9 +13,13 @@
 <style>
 main{max-width:1080px;margin:0 auto;padding:16px 20px 60px}
 .cx{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:16px;margin:0 0 14px}.cx h2{margin:0 0 10px;font-size:16px}
-.abasF{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:#ece8de;border-radius:14px;padding:4px;margin:0 0 14px}
+.abasF{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#ece8de;border-radius:14px;padding:4px;margin:0 0 14px}
 .abasF button{border:0;background:transparent;border-radius:10px;padding:11px;font:inherit;font-size:15.5px;font-weight:600;color:#5d6455;cursor:pointer}
-.abasF button.on{background:#fff;box-shadow:0 1px 4px #0002}.abasF button.on[data-aba=pagar]{color:#8f3418}.abasF button.on[data-aba=receber]{color:#2f6b2a}.abasF button.on[data-aba=contas]{color:#1f5fa8}
+.abasF button.on{background:#fff;box-shadow:0 1px 4px #0002}.abasF button.on[data-aba=pagar]{color:#8f3418}.abasF button.on[data-aba=receber]{color:#2f6b2a}.abasF button.on[data-aba=contas]{color:#1f5fa8}.abasF button.on[data-aba=obras]{color:#7a5200}
+.ob{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:14px;margin:0 0 12px}.ob h3{margin:0;font-size:16px}.ob small{color:#6b7163;font-size:12.5px}
+.obN{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 6px}.obN div{background:#f7f5ef;border-radius:9px;padding:7px 10px}.obN small{display:block}.obN b{font-size:15px}
+.prog{height:9px;background:#ece8de;border-radius:6px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:#d9826a}
+@media (max-width:760px){.abasF{grid-template-columns:1fr 1fr}.obN{grid-template-columns:1fr 1fr}}
 .contas{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:0 0 14px}
 .ct{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:14px;border-top:5px solid var(--c,#2a6fdb);cursor:pointer}.ct.on{box-shadow:0 0 0 2px var(--c,#2a6fdb)}
 .ct h3{margin:0;font-size:15.5px}.ct small{display:block;color:#6b7163;font-size:12.5px}.ct .sd{font-size:22px;font-weight:700;margin:8px 0 2px}.ct .sd.neg{color:#b4532a}
@@ -80,11 +84,11 @@ const origemDe = x => x.origem === 'investidor' ? 'investidor' : 'cliente';
 const daOrigem = x => x.tipo !== 'receber' || origemDe(x) === f.origem;
 const CORES = ['#2a6fdb', '#8a3fd1', '#d97706', '#0f8a8a', '#c2410c', '#4d7c0f'];
 let contas = [];
-const T = { contas: { nome: 'Contas', ic: '🏦' }, pagar: { nome: 'Pagamentos', um: 'pagamento', acao: 'Pago', feito: 'pago', aberto: 'A pagar', ic: '⬆', cor: '#d9826a', pessoa: 'Fornecedor' }, receber: { nome: 'Recebimentos', um: 'recebimento', acao: 'Recebido', feito: 'recebido', aberto: 'A receber', ic: '⬇', cor: '#5f9f55', pessoa: 'Cliente / pagador' } };
+const T = { obras: { nome: 'Obras', ic: '🏗' }, contas: { nome: 'Contas', ic: '🏦' }, pagar: { nome: 'Pagamentos', um: 'pagamento', acao: 'Pago', feito: 'pago', aberto: 'A pagar', ic: '⬆', cor: '#d9826a', pessoa: 'Fornecedor' }, receber: { nome: 'Recebimentos', um: 'recebimento', acao: 'Recebido', feito: 'recebido', aberto: 'A receber', ic: '⬇', cor: '#5f9f55', pessoa: 'Cliente / pagador' } };
 const FORMAS = ['Pix', 'Boleto', 'Transferência', 'Cartão', 'Dinheiro', 'Cheque'];
 let obras = [], obrasT = [], itens = [];   // obras = nomes; obrasT = registros de teste
 const memF = memoria('tmc_fin_');
-const f = { mes: hojeISO().slice(0, 7), obra: '', tipo: ['receber', 'contas'].includes(memF.ler('aba')) ? memF.ler('aba') : 'pagar', sit: 'abertos', edita: null, aberto: false, conta: null, origem: memF.ler('origem') === 'investidor' ? 'investidor' : 'cliente' };
+const f = { mes: hojeISO().slice(0, 7), obra: '', tipo: ['receber', 'contas', 'obras'].includes(memF.ler('aba')) ? memF.ler('aba') : 'pagar', sit: 'abertos', edita: null, aberto: false, conta: null, origem: memF.ler('origem') === 'investidor' ? 'investidor' : 'cliente' };
 // 🏦 saldo da conta = saldo inicial + recebimentos recebidos nela − pagamentos pagos por ela (a partir da data do saldo inicial)
 const movsConta = (c, ate) => itens.filter(x => x.conta === c.id && x.pago_em && String(x.pago_em).slice(0, 10) >= (c.data_inicial || '') && (!ate || String(x.pago_em).slice(0, 10) <= ate));
 const saldoConta = (c, ate) => +c.saldo_inicial + movsConta(c, ate).reduce((a, x) => a + (x.tipo === 'receber' ? 1 : -1) * x.valor, 0);
@@ -101,7 +105,8 @@ function filtrados() {
 }
 function rFil() {
   const venc = t => itens.filter(x => x.tipo === t && !x.pago_em && x.vencimento < hojeISO()).length;
-  $('abasF').innerHTML = ['pagar', 'receber', 'contas'].map(k => `<button type="button" role="tab" data-aba="${k}" aria-selected="${f.tipo === k}" class="${f.tipo === k ? 'on' : ''}">${T[k].ic} ${T[k].nome}${k !== 'contas' && venc(k) ? `<small style="background:#fbe3dc;color:#8f3418">${venc(k)} vencido${venc(k) > 1 ? 's' : ''}</small>` : ''}</button>`).join('');
+  $('abasF').innerHTML = ['pagar', 'receber', 'contas', 'obras'].map(k => `<button type="button" role="tab" data-aba="${k}" aria-selected="${f.tipo === k}" class="${f.tipo === k ? 'on' : ''}">${T[k].ic} ${T[k].nome}${T[k].um && venc(k) ? `<small style="background:#fbe3dc;color:#8f3418">${venc(k)} vencido${venc(k) > 1 ? 's' : ''}</small>` : ''}</button>`).join('');
+  if (f.tipo === 'obras') return $('fil').innerHTML = `${!obrasT.length ? '<button type="button" class="bt" id="exemplos">✨ Criar 2 obras de exemplo</button>' : ''}<button type="button" class="bt go" id="abreNovo" style="margin-left:auto">+ Nova obra</button>`;
   if (f.tipo === 'contas') return $('fil').innerHTML = `<button type="button" class="bt" data-mes="-1" aria-label="Mês anterior">‹</button><input type="month" id="fMes" value="${f.mes}"><button type="button" class="bt" data-mes="1" aria-label="Próximo mês">›</button><button type="button" class="bt go" id="abreNovo" style="margin-left:auto">+ Nova conta</button>`;
   const os = [...new Set([...obras, ...itens.map(x => x.obra)].filter(Boolean))].sort();
   $('fil').innerHTML = `<button type="button" class="bt" data-mes="-1" aria-label="Mês anterior">‹</button><input type="month" id="fMes" value="${f.mes}"><button type="button" class="bt" data-mes="1" aria-label="Próximo mês">›</button>
@@ -110,7 +115,16 @@ function rFil() {
     <div class="seg">${[['abertos', 'Em aberto'], ['pagos', f.tipo === 'pagar' ? 'Pagos' : 'Recebidos'], ['todos', 'Todos']].map(([k, t]) => `<button type="button" data-sit="${k}" class="${f.sit === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <button type="button" class="bt go" id="abreNovo" style="margin-left:auto">+ Novo ${T[f.tipo].um}</button>`;
 }
+// 🏗 Obras (de teste): pequeno cadastro e quanto cada uma já pagou e recebeu aqui no Financeiro
+const daObra = (nome, t, pago) => itens.filter(x => x.obra === nome && x.tipo === t && (pago == null || !!x.pago_em === pago)).reduce((a, x) => a + +x.valor, 0);
 function rKp() {
+  if (f.tipo === 'obras') {
+    const orc = obrasT.reduce((a, o) => a + (+o.orcamento || 0), 0), pg = obrasT.reduce((a, o) => a + daObra(o.nome, 'pagar', true), 0), rc = obrasT.reduce((a, o) => a + daObra(o.nome, 'receber', true), 0);
+    return $('kp').innerHTML = `<div style="--c:#e3b85a"><small>Obras cadastradas</small><b>${obrasT.length}</b><i>${obrasT.filter(o => o.situacao !== 'entregue').length} em andamento</i></div>
+      <div style="--c:#5f6f55"><small>Orçamento das obras</small><b>${brl(orc)}</b><i>soma dos orçamentos</i></div>
+      <div style="--c:#d9826a"><small>Já pago nas obras</small><b>${brl(pg)}</b><i>${orc ? Math.round(pg / orc * 100) + '% do orçamento' : '—'}</i></div>
+      <div style="--c:#5f9f55"><small>Já recebido</small><b>${brl(rc)}</b><i>clientes + investidores</i></div>`;
+  }
   if (f.tipo === 'contas') {
     const fim = f.mes + '-31', ini = f.mes + '-01', doMes = itens.filter(x => x.conta && x.pago_em && String(x.pago_em).slice(0, 7) === f.mes);
     const ent = doMes.filter(x => x.tipo === 'receber').reduce((a, x) => a + +x.valor, 0), sai = doMes.filter(x => x.tipo === 'pagar').reduce((a, x) => a + +x.valor, 0);
@@ -130,7 +144,50 @@ function rKp() {
     <div style="--c:#e3b85a"><small>Próximos 7 dias</small><b>${brl(soma(prox))}</b><i>${prox.length} a vencer</i></div>
     <div style="--c:#8f3418"><small>${t === 'pagar' ? 'Vencidos' : 'Atrasados'} (todos os meses)</small><b style="color:${venc.length ? '#8f3418' : 'inherit'}">${brl(soma(venc))}</b><i>${venc.length ? venc.length + (venc.length === 1 ? ' conta' : ' contas') : 'nada vencido 👍'}</i></div>`;
 }
+function rNovaObra() {
+  const e = f.edita ? obrasT.find(o => o.id === f.edita) : null;
+  if (!f.aberto && !e) { $('novo').hidden = true; return; }
+  $('novo').hidden = false;
+  $('novo').innerHTML = `<h2>${e ? '✏️ Editar obra' : '🏗 Nova obra'}</h2><div class="form">
+    <div class="l2"><label for="oN">Nome da obra</label><input id="oN" value="${esc(e?.nome || '')}" placeholder="Ex.: Residencial Girassol"></div>
+    <div class="l2"><label for="oE">Endereço</label><input id="oE" value="${esc(e?.endereco || '')}" placeholder="Rua, número, bairro"></div>
+    <div><label for="oB">Blocos (4 aptos cada)</label><input id="oB" type="number" min="0" value="${e?.blocos ?? ''}" placeholder="Ex.: 2"></div>
+    <div><label for="oI">Início</label><input type="date" id="oI" value="${e?.inicio || hojeISO()}"></div>
+    <div><label for="oP">Entrega prevista</label><input type="date" id="oP" value="${e?.entrega || ''}"></div>
+    <div><label for="oO">Orçamento (R$)</label><input id="oO" inputmode="decimal" value="${e?.orcamento ? vf(e.orcamento) : ''}" placeholder="0,00" style="text-align:right;font-weight:700"></div>
+    <div><label for="oS">Situação</label><select id="oS"><option value="andamento" ${e?.situacao !== 'entregue' ? 'selected' : ''}>Em andamento</option><option value="entregue" ${e?.situacao === 'entregue' ? 'selected' : ''}>Entregue</option></select></div></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="bt" id="cancela">Cancelar</button><button type="button" class="bt go" id="salvaObra">${e ? '💾 Salvar' : 'Cadastrar obra'}</button></div>`;
+}
+function rObras() {
+  $('tLista').textContent = `Obras (${obrasT.length})`;
+  $('lista').innerHTML = obrasT.length ? [...obrasT].sort((a, b) => (a.situacao === 'entregue') - (b.situacao === 'entregue') || a.nome.localeCompare(b.nome)).map(o => {
+    const pg = daObra(o.nome, 'pagar', true), ap = daObra(o.nome, 'pagar', false), rc = daObra(o.nome, 'receber', true), orc = +o.orcamento || 0;
+    return `<div class="ob"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h3>${esc(o.nome)} ${o.situacao === 'entregue' ? '<span class="st ok">entregue</span>' : ''}</h3>
+        <small>${[o.endereco ? '📍 ' + esc(o.endereco) : '', o.blocos ? `${o.blocos} ${+o.blocos === 1 ? 'bloco' : 'blocos'} • ${o.blocos * 4} aptos` : '', o.inicio ? 'início ' + fmtData(o.inicio) : '', o.entrega ? 'entrega ' + fmtData(o.entrega) : ''].filter(Boolean).join(' • ') || 'sem dados'}</small></div>
+        <div class="ac"><button type="button" class="pq" data-edob="${o.id}">✏️ Editar</button><button type="button" class="pq" data-delob="${o.id}" aria-label="Apagar obra">🗑</button></div></div>
+      <div class="obN"><div><small>Orçamento</small><b>${orc ? brl(orc) : '—'}</b></div><div><small>Pago</small><b>${brl(pg)}</b></div><div><small>A pagar (aberto)</small><b>${brl(ap)}</b></div><div><small>Recebido</small><b style="color:#2f7a3f">${brl(rc)}</b></div></div>
+      ${orc ? `<div class="prog" title="${Math.round(pg / orc * 100)}% do orçamento pago"><i style="width:${Math.min(100, pg / orc * 100)}%"></i></div><small>${Math.round(pg / orc * 100)}% do orçamento já pago • sobra ${brl(orc - pg - ap)} depois do que está em aberto</small>` : ''}</div>`; }).join('')
+    : '<p class="vazio">Nenhuma obra cadastrada. Toque em <b>+ Nova obra</b> ou em <b>✨ Criar 2 obras de exemplo</b>.</p>';
+}
+async function salvarObra() {
+  const nome = UP($('oN').value.trim()); if (!nome) return toast('Coloque o nome da obra.');
+  const e = f.edita ? obrasT.find(o => o.id === f.edita) : null;
+  if (obrasT.some(o => o.nome === nome && o !== e)) return toast('Já existe uma obra com esse nome.');
+  const d = { nome, endereco: $('oE').value.trim(), blocos: parseInt($('oB').value) || null, inicio: $('oI').value, entrega: $('oP').value, orcamento: lerV($('oO').value) || 0, situacao: $('oS').value };
+  if (e) { const antigo = e.nome; Object.assign(e, await TESTE.salvar(ABA, 'obras', { ...e, ...d }, e.id));
+    if (antigo !== nome) for (const x of itens.filter(i => i.obra === antigo)) { x.obra = nome; await TESTE.salvar(ABA, 'lancamentos', x, x.id); } }   // renomeou: os lançamentos acompanham
+  else obrasT.push(await TESTE.salvar(ABA, 'obras', d));
+  obras = obrasT.map(o => o.nome).sort(); f.edita = null; f.aberto = false; toast('Obra salva.'); render();
+}
+async function obrasExemplo() {
+  const m = k => somaMes(hojeISO().slice(0, 7), k) + '-01';
+  for (const d of [{ nome: 'RESIDENCIAL GIRASSOL', endereco: 'Rua das Acácias, 120 — Messejana', blocos: 2, inicio: m(-4), entrega: m(8), orcamento: 1800000, situacao: 'andamento' },
+                   { nome: 'JARDIM DAS PALMEIRAS', endereco: 'Av. Central, 455 — Eusébio', blocos: 3, inicio: m(-1), entrega: m(14), orcamento: 2700000, situacao: 'andamento' }])
+    if (!obrasT.some(o => o.nome === d.nome)) obrasT.push(await TESTE.salvar(ABA, 'obras', d));
+  obras = obrasT.map(o => o.nome).sort(); render(); toast('2 obras de exemplo criadas.');
+}
 function rNovo() {
+  if (f.tipo === 'obras') return rNovaObra();
   if (f.tipo === 'contas') return rNovaConta();
   const e = f.edita ? itens.find(x => x.id === f.edita) : null;
   if (!f.aberto && !e) { $('novo').hidden = true; return; }
@@ -192,6 +249,7 @@ function saldoAviso() {
   const sd = saldoConta(c) - v; el.className = 'saldoC' + (sd < 0 ? ' neg' : ''); el.textContent = `Saldo depois do pagamento: ${brl(sd)}${sd < 0 ? ' ⚠️ fica negativo' : ''}`;
 }
 function rLista() {
+  if (f.tipo === 'obras') return rObras();
   if (f.tipo === 'contas') return rContas();
   const l = filtrados().sort((a, b) => String(a.vencimento).localeCompare(String(b.vencimento)) || (a.tipo > b.tipo ? 1 : -1));
   $('tLista').textContent = `${T[f.tipo].nome}${f.tipo === 'receber' ? ' de ' + ORIG[f.origem].nome.toLowerCase() : ''} — ${nomeMes(f.mes)}${f.obra ? ' • ' + f.obra : ''} (${l.length})`;
@@ -205,7 +263,7 @@ function rLista() {
   $('lista').innerHTML = h || `<p class="vazio">Nenhum ${T[f.tipo].um} ${f.sit === 'abertos' ? 'em aberto ' : ''}neste mês. Toque em <b>+ Novo ${T[f.tipo].um}</b>.</p>`;
 }
 function rResumos() {
-  document.querySelector('.duas').hidden = f.tipo === 'contas'; if (f.tipo === 'contas') return;
+  document.querySelector('.duas').hidden = !T[f.tipo].um; if (!T[f.tipo].um) return;
   const t = f.tipo, X = T[t], doMes = itens.filter(x => x.tipo === t && daOrigem(x) && String(x.vencimento).slice(0, 7) === f.mes && (!f.obra || x.obra === f.obra));
   const grupo = k => { const r = {}; doMes.forEach(x => r[x[k] || (k === 'obra' ? 'Escritório / geral' : 'Outros')] = (r[x[k] || (k === 'obra' ? 'Escritório / geral' : 'Outros')] || 0) + +x.valor); return Object.entries(r).sort((a, b) => b[1] - a[1]); };
   const barras = l => { const mx = Math.max(1, ...l.map(x => x[1])); return l.length ? l.map(([c, v]) => `<div class="bar"><span>${esc(c)}</span><i style="width:${v / mx * 100}%;background:${X.cor}"></i><span>${brl(v)}</span></div>`).join('') : `<p class="vazio">Nenhum ${X.um} neste mês.</p>`; };
@@ -240,10 +298,16 @@ document.addEventListener('click', async e => {
     if (d.aba) { f.tipo = d.aba; memF.gravar('aba', f.tipo); f.aberto = false; f.edita = null; return render(); }
     if (d.sit) { f.sit = d.sit; return render(); }
     if (d.orig) { f.origem = d.orig; memF.gravar('origem', f.origem); f.aberto = false; f.edita = null; return render(); }
-    if (b.id === 'abreNovo') { f.aberto = true; f.edita = null; rNovo(); saldoAviso(); return ($('nD') || $('cN')).focus(); }
+    if (b.id === 'abreNovo') { f.aberto = true; f.edita = null; rNovo(); saldoAviso(); return ($('nD') || $('cN') || $('oN')).focus(); }
     if (b.id === 'cancela') { f.aberto = false; f.edita = null; return rNovo(); }
     if (b.id === 'salva') return await salvar();
     if (b.id === 'salvaConta') return await salvarConta();
+    if (b.id === 'salvaObra') return await salvarObra();
+    if (b.id === 'exemplos') { b.disabled = true; return await obrasExemplo(); }
+    if (d.edob) { f.edita = +d.edob; rNovo(); return $('novo').scrollIntoView({ behavior: 'smooth' }); }
+    if (d.delob) { const o = obrasT.find(x => x.id === +d.delob), n = itens.filter(x => x.obra === o.nome).length;
+      if (!await confirmar(`Apagar a obra "${o.nome}"?${n ? `\n\n${n} ${n === 1 ? 'lançamento continua' : 'lançamentos continuam'} com o nome dela.` : ''}`)) return;
+      await TESTE.apagar(o.id); obrasT = obrasT.filter(x => x !== o); obras = obrasT.map(x => x.nome).sort(); return render(); }
     if (d.edct) { e.stopPropagation(); f.edita = +d.edct; rNovo(); return $('novo').scrollIntoView({ behavior: 'smooth' }); }
     if (d.delct) { e.stopPropagation(); const c = contas.find(x => x.id === +d.delct), n = itens.filter(x => x.conta === c.id).length;
       if (!await confirmar(`Apagar a conta "${c.nome}"?${n ? `\n\n${n} ${n === 1 ? 'lançamento usa' : 'lançamentos usam'} esta conta: eles ficam sem conta.` : ''}`)) return;

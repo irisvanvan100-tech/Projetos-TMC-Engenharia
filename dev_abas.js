@@ -2,7 +2,7 @@
 // id = nome usado nos dados de teste • pagina = arquivo da aba • situacao: 'construcao' ou 'pronta' (pronta para publicar)
 const ABAS_DEV = [
   { id: 'financeiro', nome: 'O Financeiro', icone: '💰', pagina: 'dev_financeiro.html', situacao: 'construcao',
-    descricao: 'Sub-abas Pagamentos, Recebimentos (clientes e investidores) e Contas (bancos): lançamentos por obra com vencimento e baixa, saldo de cada conta, extrato do mês e resumos.' },
+    descricao: 'Sub-abas Pagamentos, Recebimentos (clientes e investidores), Contas (bancos) e Obras (cadastro de teste): lançamentos por obra com vencimento e baixa, saldo das contas, extrato e resumos.' },
   { id: 'exemplo', nome: 'Aba de exemplo', icone: '🧪', pagina: 'dev_exemplo.html', situacao: 'construcao',
     descricao: 'Mostra como funciona uma aba em construção: lançamentos de teste que não vão para o sistema. Pode apagar quando quiser.' },
 ];
