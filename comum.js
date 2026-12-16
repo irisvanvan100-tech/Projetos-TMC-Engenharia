@@ -339,6 +339,7 @@ TMC.sair = async function () { copia.apagarTudo(); await sb.auth.signOut(); loca
 // m = módulo que libera o item | novo = ainda em construção (aparece só para o administrador)
 // Ícones de traço do sistema (24×24, stroke = cor do texto). Desenhados aqui: nenhuma imagem para baixar.
 const ICONE = {
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   casa: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   obra: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2"/>',
   compras: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h3l2.5 12h11l2-8H6.5"/>',
@@ -415,6 +416,13 @@ TMC.menuLateral = function (perfil) {
     <div class="latPe"><span class="tx">${esc(perfil.nome)}${perfil.admin ? ' (admin)' : ''}</span><button type="button" class="latTema"></button><button type="button" class="latPin"></button><button type="button" class="latSair">Sair</button></div></nav><div class="latFundo"></div>`);
   document.body.classList.add('comLat');
   document.querySelector('.latSair').onclick = () => this.sair();
+  // celular: barra de atalhos embaixo — Início, os 3 primeiros do menu que a pessoa vê e "Mais" (abre o menu)
+  document.querySelector('.barraBaixo')?.remove();
+  const atalhos = TMC.MENU.filter(g => !g.sempre).map(g => { const l = g.sub ? g.sub.filter(ve) : []; const p = g.sub ? (g.p && ve(g) ? g.p : l[0]?.p) : ve(g) ? g.p : null;
+    return p ? { t: g.t, ic: g.ic, p, on: g.sub ? (g.p && ve(g) && ativo(g)) || l.some(ativo) : ativo(g) } : null; }).filter(Boolean).slice(0, 3);
+  document.body.insertAdjacentHTML('beforeend', `<nav class="barraBaixo" aria-label="Atalhos">${[{ t: 'Início', ic: 'casa', p: 'index.html', on: aqui === 'index.html' }, ...atalhos].map(x => `<a href="${x.p}" class="${x.on ? 'on' : ''}"><span class="ic">${icone(x.ic)}</span>${esc(x.t)}</a>`).join('')}<button type="button" class="barraMais"><span class="ic">${icone('menu')}</span>Mais</button></nav>`);
+  document.body.classList.add('comBarra');
+  document.querySelector('.barraMais').onclick = () => document.body.classList.toggle('menuAberto');
   // computador: o painel fica recolhido (só ícones) e abre ao passar o mouse; 📌 deixa fixo aberto (lembrado no aparelho)
   const memLat = memoria('tmc_lat_'), pin = document.querySelector('.latPin');
   const aplica = () => { const fixo = memLat.ler('fixo') === '1'; document.body.classList.toggle('latMini', !fixo);

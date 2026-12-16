@@ -1,0 +1,75 @@
+/* ============================================================
+   LAYOUT NOVO (prévia) — layout 1 (identidade verde-oliva da TMC) + layout 4 (minimalista: claro, limpo, leve).
+   Carregado DEPOIS do tema.css em todas as páginas. Para voltar ao visual anterior, basta tirar a linha
+   <link rel="stylesheet" href="layout_novo.css"> das páginas. Só vale no modo claro (o escuro continua igual).
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+html:not(.escuro){
+  --marca:#5f6f55; --marca-forte:#3d4a35; --marca-suave:#eef2ea;
+  --tinta:#16190f; --texto:#2e3329; --suave:#7a7f74; --linha:#ecebe6; --fundo:#fafaf7; --sup:#ffffff; --sup2:#f6f6f2;
+  --sombra:none; --raio:14px;
+}
+html:not(.escuro) body{background:var(--fundo);font-family:Inter,var(--fonte);font-size:14.5px;letter-spacing:-.003em}
+
+/* ---- cabeçalho: some a faixa; fica só o título grande, como no layout 4 ---- */
+html:not(.escuro) header.topo{background:transparent!important;border-bottom:0!important;padding:22px 32px 6px!important;min-height:0}
+html:not(.escuro) header.topo h1{font-size:24px!important;font-weight:650!important;letter-spacing:-.015em;color:var(--tinta)!important}
+html:not(.escuro) header.topo .quem{font-size:12.5px;color:var(--suave)!important}
+html:not(.escuro) header.topo button,html:not(.escuro) header.topo .btnlink{border-radius:999px!important}
+html:not(.escuro) .faixaDev{margin:0 32px 6px;border-radius:12px;border:1px solid #f0d89a!important}
+
+/* ---- menu lateral: verde-escuro do layout 1 (a marca da TMC), item ativo em "pílula" clara ---- */
+html:not(.escuro) .lat{background:#3d4a35!important;border-right:0!important;padding:18px 12px 18px!important;color:#e9eee3!important}
+html:not(.escuro) .lat .latMarca{background:#fff!important;border-radius:12px!important;padding:6px 10px!important;margin:0 4px 16px!important;justify-content:center!important}
+html:not(.escuro) .lat .latMarca img.lg{height:34px}
+html:not(.escuro) .lat a{border-radius:10px!important;padding:9px 12px!important;font-weight:500!important;color:#e3e9dc!important}
+html:not(.escuro) .lat a .ic svg{color:#c9d3bf!important}
+html:not(.escuro) .lat a:hover{background:#ffffff14!important}
+html:not(.escuro) .lat a.on,html:not(.escuro) .lat a.dentro{background:#ffffff24!important;color:#fff!important;font-weight:650!important}
+html:not(.escuro) .lat a.on .ic svg,html:not(.escuro) .lat a.dentro .ic svg{color:#fff!important}
+html:not(.escuro) .lat .sub{border-left:1px solid #ffffff2a!important;margin-left:24px!important}
+html:not(.escuro) .lat .sub a{padding:6px 10px!important;font-size:13.5px!important;color:#b9c4ad!important}
+html:not(.escuro) .lat .sub a.on{color:#fff!important;font-weight:650!important;background:transparent!important}
+html:not(.escuro) .lat .latPe{border-top:1px solid #ffffff22!important;color:#c3cdb9!important}
+html:not(.escuro) .lat .latSair,html:not(.escuro) .lat .latPin,html:not(.escuro) .lat .latTema{border-radius:999px!important;background:#ffffff1a!important;color:#fff!important;border:0!important}
+html:not(.escuro) .lat .novo{background:#f2c94c!important;color:#4a3800!important}
+
+/* ---- quadros: brancos, borda fina, sem sombra, cantos 14 ---- */
+html:not(.escuro) :is(.card,.panel,.cx,.bloco,.kpi,.pc,.ob,.ped,.tcard,.sec,.cxR,.info,.cmp,.vazioO,.resumoO div,.hres div,.resumo>div,.placa,.porque,.caixa,.bbcx,.k,.intro,.ab){
+  box-shadow:none!important;border:1px solid var(--linha)!important;border-radius:var(--raio)!important;background-color:#fff}
+html:not(.escuro) .kp>div,html:not(.escuro) .cpK>div,html:not(.escuro) .bbkp>div{box-shadow:none!important;border-color:var(--linha)!important;border-radius:var(--raio)!important}
+html:not(.escuro) :is(.kpi b,.resumoO b,.resumo b,.kp b,.cpK b,.bbkp b){font-weight:600!important;letter-spacing:-.02em}
+
+/* ---- botões: pílulas; principal verde-oliva, secundário branco com contorno ---- */
+html:not(.escuro) :is(.btn,.btnL,.bt.pri,.pri,button.pri,.acoesR .pri,.okb,#nSalvar,#bSalvar,.bt.go,.go){border-radius:999px!important}
+html:not(.escuro) :is(.bt,.pq,.pnl .pnl-b,.btn.sec,.sec,.chips button,.tchips button){border-radius:999px!important}
+html:not(.escuro) :is(.bt.go,.bt.pri,.btn:not(.sec),.okb){background:var(--marca)!important;border-color:var(--marca)!important;color:#fff!important}
+
+/* ---- campos ---- */
+html:not(.escuro) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){border-color:#e3e2dc!important;border-radius:10px!important;background-color:#fff}
+html:not(.escuro) :is(input,select,textarea):focus{outline:none;border-color:var(--marca)!important;box-shadow:0 0 0 3px #5f6f5522}
+
+/* ---- abas: trilho claro com a aba ativa branca (estilo do layout 4) ---- */
+html:not(.escuro) :is(.abasO,.abasF){background:#f1f1ec!important}
+html:not(.escuro) .abas{background:#f1f1ec;border-radius:14px;padding:4px;gap:4px!important}
+html:not(.escuro) .abas button{border:0!important;background:transparent!important;color:#5d6455!important;border-radius:10px!important;font-weight:500}
+html:not(.escuro) .abas button[aria-pressed="true"],html:not(.escuro) .abas button.on{background:#fff!important;color:var(--marca-forte)!important;font-weight:650!important;box-shadow:0 1px 3px #0000001a}
+html:not(.escuro) :is(.abasO button.on,.abasF button.on){box-shadow:0 1px 2px #0000000f!important}
+
+/* ---- tabelas mais leves ---- */
+html:not(.escuro) table td{border-color:#f1f0eb!important}
+
+/* ---- celular: barra de atalhos embaixo (Início, 3 primeiros do menu e "Mais") ---- */
+.barraBaixo{display:none}
+@media (max-width:900px){
+  html:not(.escuro) header.topo{padding:14px 16px 4px!important}
+  html:not(.escuro) header.topo h1{font-size:20px!important}
+  .barraBaixo{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:14;background:#ffffffee;backdrop-filter:blur(8px);border-top:1px solid var(--linha);justify-content:space-around;padding:6px 4px calc(8px + env(safe-area-inset-bottom,0px))}
+  .barraBaixo a,.barraBaixo button{display:flex;flex-direction:column;align-items:center;gap:2px;font:500 10.5px var(--fonte);color:var(--suave);text-decoration:none;background:none;border:0;padding:4px 6px;min-width:56px}
+  .barraBaixo .ic svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .barraBaixo .on{color:var(--marca-forte);font-weight:700}
+  body.comBarra{padding-bottom:70px}
+  body.comBarra #toast{bottom:84px!important}
+  body.comBarra .fab,body.comBarra .fabC{bottom:64px!important}
+}
+html.escuro .barraBaixo{background:var(--sup)!important}
