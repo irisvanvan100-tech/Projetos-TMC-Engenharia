@@ -72,14 +72,19 @@ main{max-width:1080px;margin:0 auto;padding:16px 20px 60px}
 // O FINANCEIRO (em construção, no Desenvolvimento): sub-abas Pagamentos e Recebimentos, por obra, com vencimento e baixa.
 // Grava só nos dados de teste (aba "financeiro", coleção "lancamentos"). A lista de obras é só lida do sistema.
 // Duas sub-abas: ⬆ Pagamentos e ⬇ Recebimentos, cada uma com os seus lançamentos, resumo e formulário.
-const ABA = 'financeiro', CATS = { pagar: ['Material', 'Mão de obra', 'Locação', 'Serviços', 'Impostos e taxas', 'Administrativo', 'Outros'], receber: ['Venda de unidade', 'Financiamento (banco)', 'Entrada / sinal', 'Medição / contrato', 'Aluguel', 'Reembolso', 'Outros'] };
+const ABA = 'financeiro', CATS = { pagar: ['Material', 'Mão de obra', 'Locação', 'Serviços', 'Impostos e taxas', 'Administrativo', 'Outros'], receber: ['Venda de unidade', 'Financiamento (banco)', 'Entrada / sinal', 'Medição / contrato', 'Aluguel', 'Reembolso', 'Outros'],
+  investidor: ['Aporte de capital', 'Empréstimo', 'Participação na obra', 'Outros'] };
+// Recebimentos tem duas sub-categorias: 👥 Clientes e 💼 Investidores (x.origem; sem origem = cliente)
+const ORIG = { cliente: { nome: 'Clientes', um: 'cliente', ic: '👥', pessoa: 'Cliente' }, investidor: { nome: 'Investidores', um: 'investidor', ic: '💼', pessoa: 'Investidor' } };
+const origemDe = x => x.origem === 'investidor' ? 'investidor' : 'cliente';
+const daOrigem = x => x.tipo !== 'receber' || origemDe(x) === f.origem;
 const CORES = ['#2a6fdb', '#8a3fd1', '#d97706', '#0f8a8a', '#c2410c', '#4d7c0f'];
 let contas = [];
 const T = { contas: { nome: 'Contas', ic: '🏦' }, pagar: { nome: 'Pagamentos', um: 'pagamento', acao: 'Pago', feito: 'pago', aberto: 'A pagar', ic: '⬆', cor: '#d9826a', pessoa: 'Fornecedor' }, receber: { nome: 'Recebimentos', um: 'recebimento', acao: 'Recebido', feito: 'recebido', aberto: 'A receber', ic: '⬇', cor: '#5f9f55', pessoa: 'Cliente / pagador' } };
 const FORMAS = ['Pix', 'Boleto', 'Transferência', 'Cartão', 'Dinheiro', 'Cheque'];
 let obras = [], itens = [];
 const memF = memoria('tmc_fin_');
-const f = { mes: hojeISO().slice(0, 7), obra: '', tipo: ['receber', 'contas'].includes(memF.ler('aba')) ? memF.ler('aba') : 'pagar', sit: 'abertos', edita: null, aberto: false, conta: null };
+const f = { mes: hojeISO().slice(0, 7), obra: '', tipo: ['receber', 'contas'].includes(memF.ler('aba')) ? memF.ler('aba') : 'pagar', sit: 'abertos', edita: null, aberto: false, conta: null, origem: memF.ler('origem') === 'investidor' ? 'investidor' : 'cliente' };
 // 🏦 saldo da conta = saldo inicial + recebimentos recebidos nela − pagamentos pagos por ela (a partir da data do saldo inicial)
 const movsConta = (c, ate) => itens.filter(x => x.conta === c.id && x.pago_em && String(x.pago_em).slice(0, 10) >= (c.data_inicial || '') && (!ate || String(x.pago_em).slice(0, 10) <= ate));
 const saldoConta = (c, ate) => +c.saldo_inicial + movsConta(c, ate).reduce((a, x) => a + (x.tipo === 'receber' ? 1 : -1) * x.valor, 0);
@@ -91,7 +96,7 @@ const somaMes = (m, k) => { const d = new Date(m + '-01T12:00'); d.setMonth(d.ge
 const situ = x => x.pago_em ? 'pago' : x.vencimento < hojeISO() ? 'vencido' : x.vencimento === hojeISO() ? 'hoje' : 'aberto';
 
 function filtrados() {
-  return itens.filter(x => String(x.vencimento).slice(0, 7) === f.mes && (!f.obra || x.obra === f.obra) && x.tipo === f.tipo
+  return itens.filter(x => String(x.vencimento).slice(0, 7) === f.mes && (!f.obra || x.obra === f.obra) && x.tipo === f.tipo && daOrigem(x)
     && (f.sit === 'todos' || (f.sit === 'pagos' ? !!x.pago_em : !x.pago_em)));
 }
 function rFil() {
@@ -101,6 +106,7 @@ function rFil() {
   const os = [...new Set([...obras, ...itens.map(x => x.obra)].filter(Boolean))].sort();
   $('fil').innerHTML = `<button type="button" class="bt" data-mes="-1" aria-label="Mês anterior">‹</button><input type="month" id="fMes" value="${f.mes}"><button type="button" class="bt" data-mes="1" aria-label="Próximo mês">›</button>
     <select id="fObra"><option value="">Todas as obras</option>${os.map(o => `<option ${o === f.obra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+    ${f.tipo === 'receber' ? `<div class="seg">${Object.entries(ORIG).map(([k, o]) => `<button type="button" data-orig="${k}" class="${f.origem === k ? 'on' : ''}">${o.ic} ${o.nome}</button>`).join('')}</div>` : ''}
     <div class="seg">${[['abertos', 'Em aberto'], ['pagos', f.tipo === 'pagar' ? 'Pagos' : 'Recebidos'], ['todos', 'Todos']].map(([k, t]) => `<button type="button" data-sit="${k}" class="${f.sit === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <button type="button" class="bt go" id="abreNovo" style="margin-left:auto">+ Novo ${T[f.tipo].um}</button>`;
 }
@@ -115,10 +121,11 @@ function rKp() {
       <div style="--c:#d9826a"><small>Saiu em ${nomeMes(f.mes).split(' de ')[0]}</small><b>${brl(sai)}</b><i>pagamentos baixados</i></div>
       <div style="--c:#8f3418"><small>A pagar até o fim do mês</small><b>${brl(abP)}</b><i>saldo depois: <b style="font-size:inherit;color:${tot - abP < 0 ? '#b4532a' : 'inherit'}">${brl(tot - abP)}</b></i></div>`;
   }
-  const t = f.tipo, X = T[t], m = nomeMes(f.mes).split(' de ')[0], da = l => l.filter(x => x.tipo === t && (!f.obra || x.obra === f.obra)), soma = l => l.reduce((a, x) => a + +x.valor, 0);
+  const t = f.tipo, X = T[t], m = nomeMes(f.mes).split(' de ')[0], da = l => l.filter(x => x.tipo === t && daOrigem(x) && (!f.obra || x.obra === f.obra)), soma = l => l.reduce((a, x) => a + +x.valor, 0);
   const doMes = da(itens.filter(x => String(x.vencimento).slice(0, 7) === f.mes)), ab = doMes.filter(x => !x.pago_em), ok2 = doMes.filter(x => x.pago_em), venc = da(itens.filter(x => !x.pago_em && x.vencimento < hojeISO()));
   const prox = da(itens.filter(x => !x.pago_em && x.vencimento >= hojeISO() && x.vencimento <= new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)));
-  $('kp').innerHTML = `<div style="--c:${X.cor}"><small>${X.aberto} em ${m}</small><b>${brl(soma(ab))}</b><i>${ab.length} em aberto</i></div>
+  const so = t === 'receber' ? ` (${ORIG[f.origem].nome.toLowerCase()})` : '';
+  $('kp').innerHTML = `<div style="--c:${X.cor}"><small>${X.aberto}${so} em ${m}</small><b>${brl(soma(ab))}</b><i>${ab.length} em aberto</i></div>
     <div style="--c:#2a6fdb"><small>${X.feito === 'pago' ? 'Pago' : 'Recebido'} em ${m}</small><b>${brl(soma(ok2))}</b><i>${ok2.length} ${ok2.length === 1 ? X.um : X.nome.toLowerCase()} • total do mês ${brl(soma(doMes))}</i></div>
     <div style="--c:#e3b85a"><small>Próximos 7 dias</small><b>${brl(soma(prox))}</b><i>${prox.length} a vencer</i></div>
     <div style="--c:#8f3418"><small>${t === 'pagar' ? 'Vencidos' : 'Atrasados'} (todos os meses)</small><b style="color:${venc.length ? '#8f3418' : 'inherit'}">${brl(soma(venc))}</b><i>${venc.length ? venc.length + (venc.length === 1 ? ' conta' : ' contas') : 'nada vencido 👍'}</i></div>`;
@@ -129,15 +136,15 @@ function rNovo() {
   if (!f.aberto && !e) { $('novo').hidden = true; return; }
   $('novo').hidden = false;
   const ctSel = e ? e.conta : (contas.length === 1 ? contas[0].id : f.ultConta ?? null);
-  const X = T[f.tipo];
-  $('novo').innerHTML = `<h2>${e ? `✏️ Editar ${X.um}` : `+ Novo ${X.um}`}</h2><div class="form">
+  const X = T[f.tipo], og = f.tipo === 'receber' ? ORIG[e ? origemDe(e) : f.origem] : null, catL = og?.um === 'investidor' ? CATS.investidor : CATS[f.tipo];
+  $('novo').innerHTML = `<h2>${e ? `✏️ Editar ${X.um}` : `+ Novo ${X.um}`}${og ? ` de ${og.um}` : ''}</h2><div class="form">
     <div class="l4"><label for="nD">Descrição</label><input id="nD" value="${esc(e?.descricao || '')}" placeholder="${f.tipo === 'pagar' ? 'Ex.: Boleto da GORDIM (areia e brita)' : 'Ex.: Parcela do cliente — apto 101'}"></div>
     <div><label for="nV">Valor (R$)</label><input id="nV" inputmode="decimal" value="${e ? vf(e.valor) : ''}" placeholder="0,00" style="text-align:right;font-weight:700"></div>
     <div><label for="nVe">Vencimento</label><input type="date" id="nVe" value="${e?.vencimento || hojeISO()}"></div>
     <div><label for="nO">Obra</label><select id="nO"><option value="">Escritório / geral</option>${obras.map(o => `<option ${o === e?.obra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
-    <div><label for="nC">Categoria</label><select id="nC">${CATS[f.tipo].map(c => `<option ${c === (e?.categoria || '') ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div><label for="nC">Categoria</label><select id="nC">${catL.map(c => `<option ${c === (e?.categoria || '') ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
     <div><label for="nF">Forma de pagamento</label><select id="nF"><option value="">—</option>${FORMAS.map(c => `<option ${c === e?.forma ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-    <div><label for="nP">${X.pessoa}</label><input id="nP" value="${esc(e?.pessoa || '')}" placeholder="Opcional"></div>
+    <div><label for="nP">${og ? og.pessoa : X.pessoa}</label><input id="nP" value="${esc(e?.pessoa || '')}" placeholder="Opcional"></div>
     <div class="l2"><label for="nCt">${f.tipo === 'pagar' ? 'Pagar com a conta' : 'Receber na conta'}</label><select id="nCt">${contas.length ? '' : '<option value="">Cadastre uma conta na aba 🏦 Contas</option>'}${contas.length > 1 || !contas.length ? '' : ''}${contas.length ? `<option value="">Escolha a conta…</option>` : ''}${contas.map(c => `<option value="${c.id}" ${c.id === ctSel ? 'selected' : ''}>${esc(c.nome)} — saldo ${brl(saldoConta(c))}</option>`).join('')}</select><div class="saldoC" id="saldoC"></div></div>
     ${e ? '<div class="l2"></div>' : `<div><label for="nR">Repetir (meses)</label><input id="nR" type="number" min="1" max="36" value="1" title="Ex.: 12 = um lançamento por mês durante 12 meses"></div><div></div>`}
     <div class="l4"><label for="nOb">Observação</label><input id="nOb" value="${esc(e?.obs || '')}" placeholder="Opcional"></div></div>
@@ -187,7 +194,7 @@ function saldoAviso() {
 function rLista() {
   if (f.tipo === 'contas') return rContas();
   const l = filtrados().sort((a, b) => String(a.vencimento).localeCompare(String(b.vencimento)) || (a.tipo > b.tipo ? 1 : -1));
-  $('tLista').textContent = `${T[f.tipo].nome} de ${nomeMes(f.mes)}${f.obra ? ' • ' + f.obra : ''} (${l.length})`;
+  $('tLista').textContent = `${T[f.tipo].nome}${f.tipo === 'receber' ? ' de ' + ORIG[f.origem].nome.toLowerCase() : ''} — ${nomeMes(f.mes)}${f.obra ? ' • ' + f.obra : ''} (${l.length})`;
   let dia = '', h = '';
   l.forEach(x => { if (x.vencimento !== dia) { dia = x.vencimento; h += `<div class="dia">${new Date(dia + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}</div>`; }
     const s = situ(x);
@@ -199,10 +206,11 @@ function rLista() {
 }
 function rResumos() {
   document.querySelector('.duas').hidden = f.tipo === 'contas'; if (f.tipo === 'contas') return;
-  const t = f.tipo, X = T[t], doMes = itens.filter(x => x.tipo === t && String(x.vencimento).slice(0, 7) === f.mes && (!f.obra || x.obra === f.obra));
+  const t = f.tipo, X = T[t], doMes = itens.filter(x => x.tipo === t && daOrigem(x) && String(x.vencimento).slice(0, 7) === f.mes && (!f.obra || x.obra === f.obra));
   const grupo = k => { const r = {}; doMes.forEach(x => r[x[k] || (k === 'obra' ? 'Escritório / geral' : 'Outros')] = (r[x[k] || (k === 'obra' ? 'Escritório / geral' : 'Outros')] || 0) + +x.valor); return Object.entries(r).sort((a, b) => b[1] - a[1]); };
   const barras = l => { const mx = Math.max(1, ...l.map(x => x[1])); return l.length ? l.map(([c, v]) => `<div class="bar"><span>${esc(c)}</span><i style="width:${v / mx * 100}%;background:${X.cor}"></i><span>${brl(v)}</span></div>`).join('') : `<p class="vazio">Nenhum ${X.um} neste mês.</p>`; };
-  $('tCat').textContent = `${X.nome} por categoria`; $('tObra').textContent = `${X.nome} por obra`;
+  const sub = t === 'receber' ? ` — ${ORIG[f.origem].nome.toLowerCase()}` : '';
+  $('tCat').textContent = `${X.nome}${sub} por categoria`; $('tObra').textContent = `${X.nome}${sub} por obra`;
   $('porCat').innerHTML = barras(grupo('categoria')); $('porObra').innerHTML = barras(grupo('obra'));
 }
 const render = () => { rFil(); rKp(); rNovo(); rLista(); rResumos(); };
@@ -212,6 +220,7 @@ async function salvar() {
   const d = { tipo: f.tipo, descricao, valor: Math.round(valor * 100) / 100, vencimento, obra: $('nO').value, categoria: $('nC').value, forma: $('nF').value, pessoa: $('nP').value.trim(), obs: $('nOb').value.trim(), conta: +$('nCt').value || null };
   if (contas.length && !d.conta) return toast(f.tipo === 'pagar' ? 'Escolha a conta que vai pagar.' : 'Escolha a conta que vai receber.');
   f.ultConta = d.conta;
+  if (f.tipo === 'receber') d.origem = f.edita ? origemDe(itens.find(i => i.id === f.edita)) : f.origem;
   const b = $('salva'); b.disabled = true;
   try {
     if (f.edita) { const x = itens.find(i => i.id === f.edita); Object.assign(x, await TESTE.salvar(ABA, 'lancamentos', { ...x, ...d }, x.id)); toast('Lançamento salvo.'); }
@@ -230,6 +239,7 @@ document.addEventListener('click', async e => {
     if (d.mes) { f.mes = somaMes(f.mes, +d.mes); return render(); }
     if (d.aba) { f.tipo = d.aba; memF.gravar('aba', f.tipo); f.aberto = false; f.edita = null; return render(); }
     if (d.sit) { f.sit = d.sit; return render(); }
+    if (d.orig) { f.origem = d.orig; memF.gravar('origem', f.origem); f.aberto = false; f.edita = null; return render(); }
     if (b.id === 'abreNovo') { f.aberto = true; f.edita = null; rNovo(); saldoAviso(); return ($('nD') || $('cN')).focus(); }
     if (b.id === 'cancela') { f.aberto = false; f.edita = null; return rNovo(); }
     if (b.id === 'salva') return await salvar();
