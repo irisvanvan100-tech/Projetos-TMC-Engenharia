@@ -15,6 +15,12 @@ const TESTE = {
     const r = ok(await sb.from('teste_dados').insert({ aba, colecao, dados: d, criado_por: perfilDev?.nome }).select().single());
     return { ...r.dados, id: r.id, _em: r.criado_em, _por: r.criado_por };
   },
+  async salvarVarios(aba, colecao, lista) {   // vários de uma vez (um pedido só)
+    if (!lista.length) return [];
+    const rs = ok(await sb.from('teste_dados').insert(lista.map(d => { const x = { ...d }; delete x.id; delete x._em; delete x._por; return { aba, colecao, dados: x, criado_por: perfilDev?.nome }; })).select());
+    return rs.map(r => ({ ...r.dados, id: r.id, _em: r.criado_em, _por: r.criado_por }));
+  },
+  async apagarVarios(ids) { if (ids.length) ok(await sb.from('teste_dados').delete().in('id', ids)); },
   async apagar(id) { ok(await sb.from('teste_dados').delete().eq('id', id)); },
   async limpar(aba) { ok(await sb.from('teste_dados').delete().eq('aba', aba)); }
 };

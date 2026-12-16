@@ -1890,6 +1890,7 @@ create policy "dev apaga teste" on teste_dados for delete to authenticated using
 -- (a tabela dev_pedidos, da lista de pedidos que existiu antes, não é mais usada; ficou guardada)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('dev', 'dev', false, 5242880, array['image/jpeg','image/png','image/webp']) on conflict (id) do nothing;
+update storage.buckets set allowed_mime_types = array['image/jpeg','image/png','image/webp','application/pdf'], file_size_limit = 10485760 where id = 'dev';   -- anexos do Financeiro 2: boleto, nota e comprovante (foto ou PDF)
 drop policy if exists "dev le prints" on storage.objects;
 drop policy if exists "dev envia prints" on storage.objects;
 drop policy if exists "dev apaga prints" on storage.objects;

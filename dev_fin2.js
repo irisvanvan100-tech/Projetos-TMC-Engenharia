@@ -1,0 +1,705 @@
+// ============================================================
+// O FINANCEIRO 2 (Desenvolvimento • ambiente de teste) — versão com as melhorias F1 a F20 da simulação.
+// Tudo fica em teste_dados (aba "financeiro2"). Nada do sistema é lido nem alterado.
+// Coleções: contas • obras • socios • lanc (pagar / receber / transf) • fontes (automáticos) • cfg
+// ============================================================
+const ABA = 'financeiro2';
+const hoje = () => hojeISO();
+const lerV = v => { const t = String(v ?? '').replace(/R\$\s*/i, '').trim(); if (!t) return NaN; return /^-?\d{1,3}(\.\d{3})+$/.test(t) ? +t.replace(/\./g, '') : lerNum(t); };
+const vf = v => (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const r2 = v => Math.round(v * 100) / 100;
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const nomeMes = m => MESES[+m.slice(5, 7) - 1] + ' de ' + m.slice(0, 4);
+const mesCurto = m => MESES[+m.slice(5, 7) - 1].slice(0, 3) + '/' + m.slice(2, 4);
+const somaMes = (m, k) => { const d = new Date(m + '-01T12:00'); d.setMonth(d.getMonth() + k); return d.toISOString().slice(0, 7); };
+const somaDias = (d, k) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + k); return x.toISOString().slice(0, 10); };
+const diaDoMes = (m, dia) => { const ult = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(); return `${m}-${String(Math.min(dia, ult)).padStart(2, '0')}`; };
+
+// ---------- F5: plano de contas da construção (categoria › subcategorias). "Capital" não é custo nem receita (F2) ----------
+const PLANO = {
+  pagar: {
+    'Terreno': ['Compra do terreno', 'ITBI e escritura'],
+    'Documentação e projetos': ['Cartório', 'Projetos', 'Alvará e licenças', 'Habite-se'],
+    'Material': ['Básico (cimento, areia, brita)', 'Estrutura (aço, laje)', 'Alvenaria', 'Instalações', 'Acabamento', 'Outros materiais'],
+    'Mão de obra': ['Folha própria', 'Empreiteiros e terceirizados', 'Encargos'],
+    'Locações e containers': ['Containers', 'Andaimes e equipamentos', 'Máquinas'],
+    'Administrativo': ['Contador', 'Escritório', 'Combustível e veículos', 'Telefone e internet', 'Outros administrativos'],
+    'Impostos da obra': ['INSS e ISS', 'Taxas'],
+    'Imprevistos': ['Retrabalho', 'Consertos', 'Outros imprevistos'],
+    'Comissão de venda': ['Corretor / imobiliária'],
+    'Impostos sobre venda': ['RET 4%', 'Outros impostos de venda'],
+    'Juros e tarifas': ['Juros e multas', 'Tarifas bancárias'],
+    'Capital (sócios)': ['Devolução de capital', 'Distribuição de lucro']
+  },
+  receber: {
+    'Clientes': ['Entrada / sinal', 'Parcela', 'Financiamento (banco)', 'Venda à vista', 'Aluguel', 'Reembolso'],
+    'Capital (sócios)': ['Aporte de capital', 'Empréstimo de sócio'],
+    'Financeiro': ['Rendimento de aplicação', 'Outras receitas']
+  }
+};
+const CAP = 'Capital (sócios)';
+const CUSTO_VENDA = ['Comissão de venda', 'Impostos sobre venda'];
+const cap = x => x.categoria === CAP;
+const CATS_ORC = Object.keys(PLANO.pagar).filter(c => c !== CAP && c !== 'Juros e tarifas');   // F4: categorias do orçamento da obra
+const TIPO_CONTA = { corrente: 'Conta corrente', aplicacao: 'Aplicação', dinheiro: 'Caixa (dinheiro)' };
+const CORES = ['#2a6fdb', '#8a3fd1', '#d97706', '#0f8a8a', '#c2410c', '#4d7c0f'];
+
+// ---------- dados ----------
+let D = { contas: [], obras: [], socios: [], lanc: [], fontes: [], cfg: null };
+const CFG0 = { limite: 20000, alerta: 100000, fechados: [] };
+const cfg = () => D.cfg || CFG0;
+const F = { aba: memoria('tmc_fin2_').ler('aba') || 'painel', mes: hoje().slice(0, 7), obra: '', sit: 'abertos', rec: 'Clientes', busca: '', de: '', ate: '', sel: new Set(), conta: null, obraSel: null, edita: null, form: null, abre: null };
+const memF2 = memoria('tmc_fin2_');
+const eu = () => perfilDev?.nome || '—';
+const ehAdmin = () => !!perfilDev?.admin;
+const dtEf = x => x.pago_em ? String(x.pago_em).slice(0, 10) : null;          // F1: data real do pagamento/recebimento
+const vEf = x => x.valor_pago != null ? +x.valor_pago : +x.valor;              // F1: valor real pago (com juros/desconto)
+const efetivado = x => !!x.pago_em;
+const nomeConta = id => D.contas.find(c => c.id === id)?.nome || '—';
+const nomeSocio = id => D.socios.find(s => s.id === id)?.nome || '';
+const mesFechado = m => cfg().fechados.includes(m);
+const travado = x => mesFechado(String(dtEf(x) || x.vencimento).slice(0, 7));   // F16: mês fechado não muda
+const precisaAprov = x => x.tipo === 'pagar' && !cap(x) && (!x.origem || x.origem === 'manual') && +x.valor > +cfg().limite;   // automáticos já foram aprovados ao cadastrar
+const aprovado = x => !precisaAprov(x) || !!x.aprovado_em;
+const hist = (x, o) => { (x.hist ??= []).push({ em: new Date().toISOString(), por: eu(), o }); };
+
+async function salvarLanc(x) { const r = await TESTE.salvar(ABA, 'lanc', x, x.id); Object.assign(x, r); return x; }
+async function novoLanc(d) { hist(d, 'criou'); const r = await TESTE.salvar(ABA, 'lanc', d); D.lanc.push(r); return r; }
+async function salvarCfg() { const c = cfg(); D.cfg = await TESTE.salvar(ABA, 'cfg', c, D.cfg?.id); }
+
+// ---------- saldos ----------
+// F14: transferência tira de uma conta e põe na outra (não é gasto nem receita)
+function movConta(x, cid) {
+  if (!efetivado(x)) return 0;
+  if (x.tipo === 'transf') return (x.conta_dest === cid ? 1 : 0) * vEf(x) - (x.conta === cid ? 1 : 0) * vEf(x);
+  if (x.conta !== cid) return 0;
+  return (x.tipo === 'receber' ? 1 : -1) * vEf(x);
+}
+const saldoConta = (c, ate) => r2(+c.saldo_inicial + D.lanc.filter(x => efetivado(x) && dtEf(x) >= (c.data_inicial || '') && (!ate || dtEf(x) <= ate)).reduce((a, x) => a + movConta(x, c.id), 0));
+const saldoTotal = ate => r2(D.contas.reduce((a, c) => a + saldoConta(c, ate), 0));
+
+// ---------- F6: fluxo de caixa (passado realizado + futuro previsto) ----------
+function fluxo(nMeses = 12, antes = 3) {
+  const m0 = somaMes(hoje().slice(0, 7), -antes), out = [];
+  let saldo = saldoTotal(somaDias(m0 + '-01', -1));
+  for (let k = 0; k < nMeses + antes; k++) {
+    const m = somaMes(m0, k), passado = m < hoje().slice(0, 7);
+    const doMes = D.lanc.filter(x => x.tipo !== 'transf' && (efetivado(x) ? dtEf(x).slice(0, 7) === m : (passado ? false : (x.vencimento < hoje() ? m === hoje().slice(0, 7) : x.vencimento.slice(0, 7) === m))));
+    const ent = doMes.filter(x => x.tipo === 'receber').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0);
+    const sai = doMes.filter(x => x.tipo === 'pagar').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0);
+    saldo = r2(saldo + ent - sai); out.push({ m, ent: r2(ent), sai: r2(sai), saldo, futuro: m >= hoje().slice(0, 7) });
+  }
+  return out;
+}
+
+// ---------- F7 / F17: resultado da obra (com o administrativo rateado entre as obras ativas de cada mês) ----------
+const ativaNoMes = (o, m) => (!o.inicio || o.inicio.slice(0, 7) <= m) && (!o.entrega || o.entrega.slice(0, 7) >= m || o.situacao !== 'entregue');
+function rateioAdm(o) {
+  let t = 0;
+  D.lanc.filter(x => x.tipo === 'pagar' && !x.obra && x.categoria === 'Administrativo').forEach(x => {
+    const m = (dtEf(x) || x.vencimento).slice(0, 7), at = D.obras.filter(ob => ativaNoMes(ob, m));
+    if (at.some(ob => ob.id === o.id)) t += (efetivado(x) ? vEf(x) : +x.valor) / at.length;
+  });
+  return r2(t);
+}
+function resultado(o) {
+  const l = D.lanc.filter(x => x.obra === o.nome && x.tipo !== 'transf'), val = x => efetivado(x) ? vEf(x) : +x.valor;
+  const porCat = {}; l.filter(x => x.tipo === 'pagar' && !cap(x)).forEach(x => { const r = (porCat[x.categoria] ??= { pago: 0, aberto: 0 }); r[efetivado(x) ? 'pago' : 'aberto'] += val(x); });
+  const venda = l.filter(x => x.tipo === 'receber' && x.categoria === 'Clientes'), recV = venda.filter(efetivado).reduce((a, x) => a + vEf(x), 0), aRec = venda.filter(x => !efetivado(x)).reduce((a, x) => a + +x.valor, 0);
+  const outras = l.filter(x => x.tipo === 'receber' && x.categoria === 'Financeiro').reduce((a, x) => a + val(x), 0);
+  const custoObra = Object.entries(porCat).filter(([c]) => !CUSTO_VENDA.includes(c)).reduce((a, [, r]) => a + r.pago + r.aberto, 0);
+  const custoVenda = CUSTO_VENDA.reduce((a, c) => a + (porCat[c] ? porCat[c].pago + porCat[c].aberto : 0), 0);
+  const adm = rateioAdm(o), receita = recV + aRec + outras, lucro = receita - custoObra - custoVenda - adm;
+  const aportes = l.filter(x => x.tipo === 'receber' && cap(x) && efetivado(x)), devol = l.filter(x => x.tipo === 'pagar' && cap(x) && efetivado(x));
+  const capital = aportes.reduce((a, x) => a + vEf(x), 0);
+  return { porCat, recV, aRec, outras, receita, custoObra, custoVenda, adm, lucro, margem: receita ? lucro / receita * 100 : 0, capital, devolvido: devol.reduce((a, x) => a + vEf(x), 0), retorno: capital ? lucro / capital * 100 : 0,
+    orc: o.orcamento || {}, orcTotal: Object.values(o.orcamento || {}).reduce((a, v) => a + (+v || 0), 0),
+    gasto: custoObra + custoVenda, pago: Object.values(porCat).reduce((a, r) => a + r.pago, 0) };
+}
+// F3: participação de cada sócio numa obra = proporção dos aportes nela (sem aporte: % do cadastro)
+function partObra(o) {
+  const ap = {}; D.lanc.filter(x => x.obra === o.nome && x.tipo === 'receber' && cap(x) && efetivado(x) && x.socio).forEach(x => ap[x.socio] = (ap[x.socio] || 0) + vEf(x));
+  const tot = Object.values(ap).reduce((a, v) => a + v, 0);
+  return D.socios.map(s => ({ s, pct: tot ? (ap[s.id] || 0) / tot * 100 : +s.participacao || 0, aporte: ap[s.id] || 0 }));
+}
+
+// ============================================================ TELAS ============================================================
+const ABAS = [['painel', '📊 Painel'], ['pagar', '⬆ Pagamentos'], ['receber', '⬇ Recebimentos'], ['contas', '🏦 Contas'], ['obras', '🏗 Obras'], ['socios', '👥 Sócios'], ['auto', '⚙️ Automáticos'], ['relat', '📑 Relatórios']];
+const situ = x => efetivado(x) ? 'ef' : x.vencimento < hoje() ? 'venc' : x.vencimento === hoje() ? 'hoje' : 'ab';
+function render() {
+  const venc = t => D.lanc.filter(x => x.tipo === t && !efetivado(x) && x.vencimento < hoje()).length, pend = D.lanc.filter(x => !aprovado(x) && !efetivado(x)).length;
+  $('abas').innerHTML = ABAS.map(([k, t]) => `<button type="button" role="tab" data-aba="${k}" class="${F.aba === k ? 'on' : ''}">${t}${k === 'pagar' && venc('pagar') ? `<small>${venc('pagar')}</small>` : k === 'receber' && venc('receber') ? `<small>${venc('receber')}</small>` : k === 'painel' && pend ? `<small style="background:#efe3fb;color:#6a2fa8">${pend} p/ aprovar</small>` : ''}</button>`).join('');
+  $('tela').innerHTML = ({ painel: tPainel, pagar: tLista, receber: tLista, contas: tContas, obras: tObras, socios: tSocios, auto: tAuto, relat: tRelat })[F.aba]();
+}
+const kp = l => `<div class="kp">${l.map(([t, v, i, c]) => `<div style="--c:${c || '#5f6f55'}"><small>${t}</small><b>${v}</b>${i ? `<i>${i}</i>` : ''}</div>`).join('')}</div>`;
+const selObra = (id, v, vazio = 'Escritório / geral', novo = true) => `<select id="${id}"><option value="">${vazio}</option>${D.obras.map(o => `<option ${o.nome === v ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}${novo ? '<option value="__nova">➕ Criar obra…</option>' : ''}</select>`;
+const selConta = (id, v, vazio = 'Escolha a conta…') => `<select id="${id}">${D.contas.length ? `<option value="">${vazio}</option>` : '<option value="">Cadastre uma conta em 🏦 Contas</option>'}${D.contas.map(c => `<option value="${c.id}" ${c.id === v ? 'selected' : ''}>${esc(c.nome)} — ${brl(saldoConta(c))}</option>`).join('')}</select>`;
+const selSocio = (id, v) => `<select id="${id}"><option value="">—</option>${D.socios.map(s => `<option value="${s.id}" ${s.id === v ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>`;
+
+// ---------- 📊 PAINEL ----------
+function svgFluxo(fl) {
+  const W = 760, H = 230, pL = 58, pB = 30, pT = 12, mx = Math.max(1, ...fl.map(x => Math.max(x.ent, x.sai, Math.abs(x.saldo)))), mn = Math.min(0, ...fl.map(x => x.saldo), ...fl.map(x => -x.sai));
+  const y = v => pT + (mx - v) / (mx - mn) * (H - pT - pB), bw = (W - pL - 10) / fl.length, x = i => pL + i * bw + bw / 2;
+  const lim = +cfg().alerta, ticks = [mn, 0, mx / 2, mx].filter((v, i, a) => a.indexOf(v) === i);
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Fluxo de caixa">
+    ${ticks.map(v => `<line x1="${pL}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="#eee"/><text x="${pL - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#888">${Math.round(v / 1000)} mil</text>`).join('')}
+    ${lim ? `<line x1="${pL}" x2="${W - 6}" y1="${y(lim)}" y2="${y(lim)}" stroke="#d97706" stroke-dasharray="5 4"/><text x="${W - 8}" y="${y(lim) - 4}" font-size="10" text-anchor="end" fill="#b45309">alerta: ${brl(lim)}</text>` : ''}
+    ${fl.map((f, i) => `<rect x="${x(i) - bw * .32}" y="${y(f.ent)}" width="${bw * .3}" height="${Math.max(0, y(0) - y(f.ent))}" fill="${f.futuro ? '#c7dfc2' : '#8fbf87'}"/><rect x="${x(i) + bw * .02}" y="${y(0)}" width="${bw * .3}" height="${Math.max(0, y(-f.sai) - y(0))}" fill="${f.futuro ? '#f0c6b8' : '#d9826a'}"/>
+      <text x="${x(i)}" y="${H - 10}" font-size="10" text-anchor="middle" fill="${f.m === hoje().slice(0, 7) ? '#2f352b' : '#888'}" font-weight="${f.m === hoje().slice(0, 7) ? 700 : 400}">${mesCurto(f.m)}</text>`).join('')}
+    <polyline fill="none" stroke="#3f4d36" stroke-width="2.5" points="${fl.map((f, i) => `${x(i)},${y(f.saldo)}`).join(' ')}"/>
+    ${fl.map((f, i) => `<circle cx="${x(i)}" cy="${y(f.saldo)}" r="3.5" fill="${f.saldo < lim ? '#c2410c' : '#3f4d36'}"><title>${nomeMes(f.m)}: saldo ${brl(f.saldo)} • entra ${brl(f.ent)} • sai ${brl(f.sai)}</title></circle>`).join('')}
+    <line x1="${x(fl.findIndex(f => f.futuro)) - bw / 2}" x2="${x(fl.findIndex(f => f.futuro)) - bw / 2}" y1="${pT}" y2="${H - pB}" stroke="#999" stroke-dasharray="2 3"/><text x="${x(fl.findIndex(f => f.futuro)) - bw / 2 + 4}" y="${pT + 10}" font-size="10" fill="#888">previsto →</text></svg>`;
+}
+function tPainel() {
+  if (!D.contas.length && !D.lanc.length) return `<div class="cx" style="text-align:center"><h2>💰 O Financeiro 2 — com as melhorias F1 a F20</h2><p class="sub">Está vazio. Você pode começar do zero (cadastre uma conta em 🏦 Contas) ou carregar a simulação do PDF para ver tudo funcionando.</p>
+    <div class="rodF" style="justify-content:center"><button type="button" class="bt go" data-a="seed">✨ Carregar a simulação (Residencial Girassol, 2 sócios)</button></div></div>`;
+  const fl = fluxo(), baixo = fl.filter(f => f.futuro).find(f => f.saldo < +cfg().alerta), venc = D.lanc.filter(x => !efetivado(x) && x.vencimento < hoje() && x.tipo !== 'transf');
+  const prox = D.lanc.filter(x => x.tipo === 'pagar' && !efetivado(x) && x.vencimento <= somaDias(hoje(), 7)).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  const pend = D.lanc.filter(x => !aprovado(x) && !efetivado(x)), aRec = D.lanc.filter(x => x.tipo === 'receber' && !efetivado(x) && x.vencimento <= somaDias(hoje(), 30));
+  const capital = D.lanc.filter(x => cap(x) && efetivado(x)).reduce((a, x) => a + (x.tipo === 'receber' ? 1 : -1) * vEf(x), 0);
+  return `${baixo ? `<div class="alerta">⚠️ <b>Caixa baixo à vista:</b> em <b>${nomeMes(baixo.m)}</b> o saldo previsto fica em <b>${brl(baixo.saldo)}</b> (abaixo do alerta de ${brl(cfg().alerta)}). Antecipe recebimentos, adie pagamentos ou programe um aporte.</div>` : `<div class="alerta ok">✅ Caixa previsto acima de ${brl(cfg().alerta)} nos próximos 12 meses.</div>`}
+    ${pend.length ? `<div class="alerta at">👍 <b>${pend.length} ${pend.length === 1 ? 'pagamento aguarda' : 'pagamentos aguardam'} aprovação</b> (acima de ${brl(cfg().limite)}): ${pend.slice(0, 4).map(x => `${esc(x.descricao)} (${brl(x.valor)})`).join(' • ')}. Abra em ⬆ Pagamentos.</div>` : ''}
+    ${kp([['Saldo nas contas hoje', brl(saldoTotal()), `${D.contas.length} ${D.contas.length === 1 ? 'conta' : 'contas'}`, '#1f5fa8'], ['A pagar nos próximos 7 dias', brl(prox.reduce((a, x) => a + +x.valor, 0)), `${prox.length} contas`, '#d9826a'],
+      ['A receber em 30 dias', brl(aRec.reduce((a, x) => a + +x.valor, 0)), `${aRec.length} recebimentos`, '#5f9f55'], ['Vencidos', brl(venc.reduce((a, x) => a + +x.valor, 0)), venc.length ? `${venc.length} lançamentos` : 'nada vencido 👍', '#8f3418'],
+      ['Capital dos sócios na empresa', brl(capital), 'aportes − devoluções (não é receita)', '#8a3fd1']])}
+    <div class="cx"><h2>Fluxo de caixa — 3 meses atrás e 12 à frente (F6)</h2><p class="sub">Verde = entra, vermelho = sai, linha = saldo. Depois da linha tracejada é previsão: contas em aberto e automáticos.</p>${svgFluxo(fl)}</div>
+    <div class="duas"><div class="cx"><h2>Próximos 7 dias</h2>${prox.length ? prox.slice(0, 10).map(x => linha(x, false)).join('') : '<p class="vazio">Nada a pagar nos próximos 7 dias.</p>'}</div>
+      <div class="cx"><h2>Resultado das obras (F7)</h2>${D.obras.length ? `<table class="t"><thead><tr><th>Obra</th><th class="n">Receita</th><th class="n">Custos</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead><tbody>${D.obras.map(o => { const r = resultado(o);
+        return `<tr><td><a href="#" data-a="verObra" data-id="${o.id}">${esc(o.nome)}</a></td><td class="n">${brl(r.receita)}</td><td class="n">${brl(r.custoObra + r.custoVenda + r.adm)}</td><td class="n" style="color:${r.lucro >= 0 ? '#2f7a3f' : '#b4532a'};font-weight:700">${brl(r.lucro)}</td><td class="n">${num(Math.round(r.margem * 10) / 10)}%</td></tr>`; }).join('')}</tbody></table>` : '<p class="vazio">Nenhuma obra.</p>'}</div></div>
+    <div class="cx"><h2>⚙️ Ajustes</h2><div class="form"><div><label for="cfL">Pagamento precisa de aprovação acima de (F16)</label><input id="cfL" inputmode="decimal" value="${vf(cfg().limite)}"></div>
+      <div><label for="cfA">Avisar quando o caixa previsto ficar abaixo de (F6)</label><input id="cfA" inputmode="decimal" value="${vf(cfg().alerta)}"></div>
+      <div class="l2"><label>Meses fechados (F16) — lançamentos desses meses não mudam</label><div style="display:flex;gap:6px;flex-wrap:wrap">${cfg().fechados.sort().map(m => `<span class="pq">🔒 ${mesCurto(m)}${ehAdmin() ? ` <a href="#" data-a="reabre" data-m="${m}">reabrir</a>` : ''}</span>`).join('') || '<span class="sub">nenhum</span>'}<button type="button" class="pq" data-a="fechaMes">🔒 Fechar ${mesCurto(somaMes(hoje().slice(0, 7), -1))}</button></div></div></div>
+      <div class="rodF"><button type="button" class="bt" data-a="zera" style="color:#b4532a">🧹 Apagar tudo do Financeiro 2</button><button type="button" class="bt go" data-a="salvaCfg">💾 Salvar ajustes</button></div></div>`;
+}
+
+// ---------- ⬆ PAGAMENTOS / ⬇ RECEBIMENTOS ----------
+function filtrados() {
+  const t = F.aba, q = semAcento(F.busca).toUpperCase();
+  return D.lanc.filter(x => x.tipo === t && (t !== 'receber' || x.categoria === F.rec)
+    && (F.de || F.ate ? ((!F.de || x.vencimento >= F.de) && (!F.ate || x.vencimento <= F.ate)) : x.vencimento.slice(0, 7) === F.mes)
+    && (!F.obra || x.obra === F.obra) && (F.sit === 'todos' || (F.sit === 'efetivados' ? efetivado(x) : !efetivado(x)))
+    && (!q || semAcento([x.descricao, x.pessoa, x.obra, x.categoria, x.sub, nomeSocio(x.socio)].join(' ')).toUpperCase().includes(q)));
+}
+function linha(x, ck = true) {
+  const s = situ(x), auto = x.origem && x.origem !== 'manual', dif = efetivado(x) && Math.abs(vEf(x) - x.valor) >= 0.01;
+  return `<div class="ln ${x.tipo} ${cap(x) ? 'cap' : ''} ${efetivado(x) ? 'ef' : ''}">${ck ? `<input type="checkbox" data-sel="${x.id}" ${F.sel.has(x.id) ? 'checked' : ''} aria-label="Selecionar">` : '<span></span>'}<span class="cor"></span>
+    <div><b>${esc(x.descricao)}</b>${s === 'venc' ? '<span class="st venc">vencido</span>' : s === 'hoje' ? '<span class="st hoje">vence hoje</span>' : s === 'ef' ? `<span class="st ok">${x.tipo === 'pagar' ? 'pago' : 'recebido'} ${fmtData(dtEf(x))}</span>` : ''}
+      ${!aprovado(x) ? '<span class="st ap">aguarda aprovação</span>' : x.aprovado_em && precisaAprov(x) ? `<span class="st ok">aprovado por ${esc(x.aprovado_por)}</span>` : ''}${auto ? `<span class="st au">automático: ${esc(x.origem)}</span>` : ''}${x.conferido ? '<span class="st cf">✓ no extrato</span>' : ''}${travado(x) ? '<span class="st">🔒</span>' : ''}
+      <small>${fmtData(x.vencimento)} • ${esc(x.obra || 'Escritório / geral')} • ${esc(x.categoria)}${x.sub ? ' › ' + esc(x.sub) : ''}${x.pessoa ? ' • ' + esc(x.pessoa) : ''}${x.socio ? ' • 👤 ' + esc(nomeSocio(x.socio)) : ''}${x.conta ? ' • 🏦 ' + esc(nomeConta(x.conta)) : ''}${x.parcela ? ' • ' + esc(x.parcela) : ''}${x.anexos?.length ? ` • 📎 ${x.anexos.length}` : ''}</small></div>
+    <div class="v">${x.tipo === 'pagar' ? '−' : '+'} ${brl(efetivado(x) ? vEf(x) : x.valor)}${dif ? `<small style="font-weight:400">previsto ${brl(x.valor)} • ${vEf(x) > x.valor ? 'juros/multa' : 'desconto'} ${brl(Math.abs(vEf(x) - x.valor))}</small>` : ''}</div>
+    <div class="ac">${!travado(x) ? (efetivado(x) ? `<button type="button" class="pq" data-a="estorna" data-id="${x.id}" title="Voltar para em aberto">↩</button>` : !aprovado(x) ? (x.hist?.[0]?.por !== eu() || ehAdmin() ? `<button type="button" class="pq" data-a="aprova" data-id="${x.id}">👍 Aprovar</button>` : '<span class="sub">outro sócio aprova</span>') : `<button type="button" class="pq" data-a="baixa" data-id="${x.id}">✓ ${x.tipo === 'pagar' ? 'Pagar' : 'Receber'}</button>`) : ''}
+      <button type="button" class="pq" data-a="edita" data-id="${x.id}" aria-label="Abrir">✏️</button><button type="button" class="pq" data-a="duplica" data-id="${x.id}" title="Duplicar">⧉</button>${!travado(x) ? `<button type="button" class="pq" data-a="apaga" data-id="${x.id}" aria-label="Apagar">🗑</button>` : ''}</div></div>`;
+}
+function tLista() {
+  const t = F.aba, l = filtrados().sort((a, b) => a.vencimento.localeCompare(b.vencimento)), periodo = F.de || F.ate;
+  const base = D.lanc.filter(x => x.tipo === t && (t !== 'receber' || x.categoria === F.rec) && (!F.obra || x.obra === F.obra)), doMes = base.filter(x => x.vencimento.slice(0, 7) === F.mes);
+  const s = a => a.reduce((v, x) => v + (efetivado(x) ? vEf(x) : +x.valor), 0), venc = base.filter(x => !efetivado(x) && x.vencimento < hoje());
+  const nome = t === 'pagar' ? 'Pagamentos' : 'Recebimentos', fe = t === 'pagar' ? 'Pago' : 'Recebido';
+  let dia = '', h = '';
+  l.forEach(x => { if (x.vencimento !== dia) { dia = x.vencimento; h += `<div class="dia">${new Date(dia + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</div>`; } h += linha(x); });
+  const sel = [...F.sel].map(id => D.lanc.find(x => x.id === id)).filter(Boolean);
+  return `${t === 'receber' ? `<div class="seg" style="margin:0 0 10px;display:inline-flex">${Object.keys(PLANO.receber).map(c => `<button type="button" data-a="rec" data-c="${esc(c)}" class="${F.rec === c ? 'on' : ''}">${{ Clientes: '👥 Clientes', [CAP]: '💼 Investidores / sócios', Financeiro: '📈 Rendimentos' }[c]}</button>`).join('')}</div>` : ''}
+    <div class="fil">${periodo ? '' : `<button type="button" class="bt" data-a="mes" data-k="-1">‹</button><input type="month" id="fMes" value="${F.mes}"><button type="button" class="bt" data-a="mes" data-k="1">›</button>`}
+      <span class="sub" style="margin:0">ou período:</span><input type="date" id="fDe" value="${F.de}" title="De"><input type="date" id="fAte" value="${F.ate}" title="Até">${periodo ? '<button type="button" class="pq" data-a="limpaPer">✕ voltar ao mês</button>' : ''}
+      ${selObra('fObra', F.obra, 'Todas as obras', false)}<input id="fBusca" placeholder="🔍 Buscar (descrição, fornecedor…)" value="${esc(F.busca)}" style="flex:1 1 180px">
+      <div class="seg">${[['abertos', 'Em aberto'], ['efetivados', t === 'pagar' ? 'Pagos' : 'Recebidos'], ['todos', 'Todos']].map(([k, n]) => `<button type="button" data-a="sit" data-k="${k}" class="${F.sit === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <button type="button" class="bt go" data-a="novo" style="margin-left:auto">+ Novo ${t === 'pagar' ? 'pagamento' : 'recebimento'}</button></div>
+    ${kp([[`${t === 'pagar' ? 'A pagar' : 'A receber'} em ${MESES[+F.mes.slice(5) - 1]}`, brl(s(doMes.filter(x => !efetivado(x)))), `${doMes.filter(x => !efetivado(x)).length} em aberto`, t === 'pagar' ? '#d9826a' : '#5f9f55'],
+      [`${fe} em ${MESES[+F.mes.slice(5) - 1]}`, brl(s(doMes.filter(efetivado))), `total do mês ${brl(s(doMes))}`, '#2a6fdb'],
+      [t === 'pagar' ? 'Vencidos' : 'Atrasados', brl(s(venc)), venc.length ? venc.length + ' lançamentos' : 'nada vencido 👍', '#8f3418'],
+      ...(t === 'pagar' ? [['Aguardando aprovação', String(base.filter(x => !aprovado(x) && !efetivado(x)).length), `acima de ${brl(cfg().limite)}`, '#8a3fd1']] : [])])}
+    <div class="cx"><h2>${nome}${t === 'receber' ? ' — ' + ({ Clientes: 'clientes', [CAP]: 'investidores / sócios', Financeiro: 'rendimentos' })[F.rec] : ''} • ${periodo ? `${F.de ? fmtData(F.de) : '…'} a ${F.ate ? fmtData(F.ate) : '…'}` : nomeMes(F.mes)} (${l.length})</h2>
+      ${l.length ? `<label class="sub" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-a="todosSel"> selecionar todos</label>${h}` : `<p class="vazio">Nada aqui${F.sit === 'abertos' ? ' em aberto' : ''}. Toque em <b>+ Novo</b>.</p>`}
+      ${sel.length ? `<div class="lote"><span>${sel.length} selecionados • ${brl(sel.reduce((a, x) => a + +x.valor, 0))}</span><span style="display:flex;gap:6px"><button type="button" class="bt" data-a="baixaLote">✓ ${t === 'pagar' ? 'Pagar' : 'Receber'} selecionados (F12)</button><button type="button" class="bt" data-a="limpaSel">✕</button></span></div>` : ''}</div>`;
+}
+
+// ---------- 🏦 CONTAS (F14 transferências e tipos • F15 conferir com o extrato) ----------
+function tContas() {
+  if (!F.conta || !D.contas.some(c => c.id === F.conta)) F.conta = D.contas[0]?.id ?? null;
+  const c = D.contas.find(x => x.id === F.conta), ini = F.mes + '-01', fim = diaDoMes(F.mes, 31);
+  const ext = c ? D.lanc.filter(x => efetivado(x) && dtEf(x) >= ini && dtEf(x) <= fim && movConta(x, c.id) !== 0 && dtEf(x) >= (c.data_inicial || '')).sort((a, b) => dtEf(a).localeCompare(dtEf(b))) : [];
+  const conc = F.conc && F.conc.conta === F.conta ? F.conc : null;
+  return `<div class="fil"><button type="button" class="bt" data-a="mes" data-k="-1">‹</button><input type="month" id="fMes" value="${F.mes}"><button type="button" class="bt" data-a="mes" data-k="1">›</button>
+      <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="bt" data-a="transf" ${D.contas.length < 2 ? 'disabled title="Cadastre 2 contas"' : ''}>🔁 Transferir entre contas</button>${c ? `<label class="bt" title="Arquivo do extrato do banco (CSV ou OFX)">📄 Conferir com o extrato<input type="file" id="fExt" accept=".csv,.ofx,.txt" hidden></label><button type="button" class="bt" data-a="pdfExtrato">🖨 Extrato em PDF</button>` : ''}<button type="button" class="bt go" data-a="novaConta">+ Nova conta</button></span></div>
+    ${kp([['Saldo total hoje', brl(saldoTotal()), `${D.contas.length} contas`, '#1f5fa8'], ...Object.entries(TIPO_CONTA).map(([k, t], i) => [t, brl(D.contas.filter(x => (x.tipo || 'corrente') === k).reduce((a, x) => a + saldoConta(x), 0)), D.contas.filter(x => (x.tipo || 'corrente') === k).length + ' contas', ['#2a6fdb', '#0f8a8a', '#d97706'][i]])])}
+    ${D.contas.length ? `<div class="ct">${D.contas.map((x, i) => `<div style="--c:${CORES[i % CORES.length]}" class="${x.id === F.conta ? 'on' : ''}" data-a="conta" data-id="${x.id}" role="button" tabindex="0"><small>${TIPO_CONTA[x.tipo || 'corrente']}${x.banco ? ' • ' + esc(x.banco) : ''}</small><span style="font-weight:700;display:block">${esc(x.nome)}</span><b style="color:${saldoConta(x) < 0 ? '#b4532a' : 'inherit'}">${brl(saldoConta(x))}</b>
+      <span class="pq" data-a="editaConta" data-id="${x.id}">✏️ editar</span></div>`).join('')}</div>` : '<div class="cx vazio">Nenhuma conta. Toque em <b>+ Nova conta</b>.</div>'}
+    ${conc ? tConc(conc) : ''}
+    ${c ? `<div class="cx"><h2>Extrato de ${esc(c.nome)} — ${nomeMes(F.mes)}</h2><div class="dia">Saldo no início do mês: ${brl(saldoConta(c, somaDias(ini, -1)))}</div>
+      ${ext.map(x => { const v = movConta(x, c.id); return `<div class="ln ${v > 0 ? 'receber' : ''} ${x.tipo === 'transf' ? 'transf' : ''}"><span></span><span class="cor"></span><div><b>${esc(x.descricao)}</b>${x.conferido ? '<span class="st cf">✓ no extrato</span>' : ''}<small>${fmtData(dtEf(x))} • ${x.tipo === 'transf' ? `transferência ${x.conta === c.id ? 'para ' + esc(nomeConta(x.conta_dest)) : 'de ' + esc(nomeConta(x.conta))}` : esc(x.obra || 'Escritório / geral') + ' • ' + esc(x.categoria)}</small></div><div class="v" style="color:${v > 0 ? '#2f7a3f' : 'inherit'}">${v > 0 ? '+' : '−'} ${brl(Math.abs(v))}</div><div class="ac">${x.tipo === 'transf' && !travado(x) ? `<button type="button" class="pq" data-a="apaga" data-id="${x.id}">🗑</button>` : ''}</div></div>`; }).join('') || '<p class="vazio">Nada entrou nem saiu desta conta no mês.</p>'}
+      <div class="dia">Saldo no fim do mês: ${brl(saldoConta(c, fim))}</div></div>` : ''}`;
+}
+// F15: lê o extrato do banco (CSV ou OFX) e confere com o que foi lançado na conta (valor igual, data até 3 dias de diferença)
+function lerExtrato(txt) {
+  const out = [];
+  if (/<STMTTRN>/i.test(txt)) {
+    txt.split(/<STMTTRN>/i).slice(1).forEach(b => { const g = k => (new RegExp('<' + k + '>([^<\\r\\n]+)', 'i').exec(b) || [])[1]?.trim();
+      const d = g('DTPOSTED'), v = +String(g('TRNAMT')).replace(',', '.'); if (d && !isNaN(v)) out.push({ data: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, valor: v, desc: g('MEMO') || g('NAME') || '' }); });
+    return out;
+  }
+  txt.split(/\r?\n/).forEach(l => {
+    const sep = (l.match(/;/g) || []).length >= (l.match(/,/g) || []).length ? ';' : ',', cs = l.split(sep).map(x => x.replace(/^"|"$/g, '').trim());
+    const id = cs.findIndex(x => /^\d{2}\/\d{2}\/\d{4}$|^\d{4}-\d{2}-\d{2}$/.test(x)); if (id < 0) return;
+    const d = cs[id].includes('/') ? cs[id].split('/').reverse().join('-') : cs[id];
+    const iv = cs.map((x, i) => i !== id && /^-?\s*(R\$\s*)?-?[\d.]+(,\d{1,2})?$/.test(x.replace(/\s/g, '')) ? i : -1).filter(i => i >= 0).pop(); if (iv == null) return;
+    const v = lerV(cs[iv].replace(/\s/g, '')); if (isNaN(v) || !v) return;
+    out.push({ data: d, valor: v, desc: cs.filter((x, i) => i !== id && i !== iv).join(' ').trim() });
+  });
+  return out;
+}
+function conciliar(cid, linhas) {
+  const usados = new Set(), res = linhas.map(e => { const m = D.lanc.find(x => !usados.has(x.id) && efetivado(x) && Math.abs(Math.abs(movConta(x, cid)) - Math.abs(e.valor)) < 0.01 && Math.sign(movConta(x, cid)) === Math.sign(e.valor) && Math.abs(new Date(dtEf(x)) - new Date(e.data)) <= 3 * 864e5);
+    if (m) usados.add(m.id); return { ...e, lanc: m || null }; });
+  const de = linhas.reduce((a, e) => !a || e.data < a ? e.data : a, ''), ate = linhas.reduce((a, e) => e.data > a ? e.data : a, '');
+  const faltam = D.lanc.filter(x => efetivado(x) && movConta(x, cid) !== 0 && dtEf(x) >= de && dtEf(x) <= ate && !usados.has(x.id));
+  return { conta: cid, res, faltam };
+}
+function tConc(c) {
+  const ok2 = c.res.filter(r => r.lanc), so = c.res.filter(r => !r.lanc);
+  return `<div class="cx"><h2>📄 Conferência com o extrato (F15)</h2>
+    ${kp([['Bateram', String(ok2.length), 'marcados como "no extrato"', '#2f7a3f'], ['Só no extrato', String(so.length), 'o banco tem, o sistema não', '#d97706'], ['Só no sistema', String(c.faltam.length), 'lançado, mas não está no extrato', '#8f3418']])}
+    ${so.length ? `<h3>Só no extrato do banco</h3>${so.map((r, i) => `<div class="ln ${r.valor > 0 ? 'receber' : ''}"><span></span><span class="cor"></span><div><b>${esc(r.desc || '(sem descrição)')}</b><small>${fmtData(r.data)}</small></div><div class="v">${r.valor > 0 ? '+' : '−'} ${brl(Math.abs(r.valor))}</div><div class="ac"><button type="button" class="pq" data-a="criaDoExt" data-i="${c.res.indexOf(r)}">+ Lançar</button></div></div>`).join('')}` : ''}
+    ${c.faltam.length ? `<h3>Lançado no sistema, mas não está no extrato</h3>${c.faltam.map(x => linha(x, false)).join('')}` : ''}
+    <div class="rodF"><button type="button" class="bt" data-a="fechaConc">Fechar</button>${ok2.length ? `<button type="button" class="bt go" data-a="marcaConc">✓ Marcar os ${ok2.length} que bateram</button>` : ''}</div></div>`;
+}
+
+// ---------- 🏗 OBRAS (F4 orçamento por categoria • F7 resultado • F17 rateio • F20 físico × financeiro) ----------
+function svgFisFin(o) {
+  const m0 = (o.inicio || hoje()).slice(0, 7), m1 = (o.entrega || somaMes(m0, 12)).slice(0, 7), ms = []; for (let m = m0; m <= m1 && ms.length < 36; m = somaMes(m, 1)) ms.push(m);
+  const orc = Object.values(o.orcamento || {}).reduce((a, v) => a + (+v || 0), 0); if (!orc || !ms.length) return '<p class="sub">Coloque o orçamento e as datas da obra para ver a curva.</p>';
+  let acc = 0; const fin = ms.map(m => { acc += D.lanc.filter(x => x.obra === o.nome && x.tipo === 'pagar' && !cap(x) && !CUSTO_VENDA.includes(x.categoria) && efetivado(x) && dtEf(x).slice(0, 7) === m).reduce((a, x) => a + vEf(x), 0); return m <= hoje().slice(0, 7) ? acc / orc * 100 : null; });
+  let ult = 0; const fis = ms.map(m => { if (o.fisico?.[m] != null) ult = +o.fisico[m]; return m <= hoje().slice(0, 7) ? ult : null; });
+  const W = 640, H = 200, pL = 36, pB = 26, x = i => pL + i * (W - pL - 10) / Math.max(1, ms.length - 1), y = v => 10 + (110 - Math.min(110, v)) / 110 * (H - 10 - pB);
+  const pl = (a, cor) => `<polyline fill="none" stroke="${cor}" stroke-width="2.5" points="${a.map((v, i) => v == null ? '' : `${x(i)},${y(v)}`).join(' ')}"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${[0, 25, 50, 75, 100].map(v => `<line x1="${pL}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="#eee"/><text x="${pL - 4}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#888">${v}%</text>`).join('')}
+    ${ms.map((m, i) => i % Math.ceil(ms.length / 12) === 0 ? `<text x="${x(i)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#888">${mesCurto(m)}</text>` : '').join('')}${pl(fin, '#d9826a')}${pl(fis, '#2a6fdb')}
+    <text x="${W - 8}" y="16" font-size="11" text-anchor="end" fill="#d9826a">— % do orçamento gasto</text><text x="${W - 8}" y="30" font-size="11" text-anchor="end" fill="#2a6fdb">— % da obra pronta (físico)</text></svg>`;
+}
+function tObras() {
+  if (!F.obraSel || !D.obras.some(o => o.id === F.obraSel)) F.obraSel = D.obras[0]?.id ?? null;
+  const o = D.obras.find(x => x.id === F.obraSel);
+  return `<div class="fil"><select id="fObraSel">${D.obras.map(x => `<option value="${x.id}" ${x.id === F.obraSel ? 'selected' : ''}>${esc(x.nome)}${x.situacao === 'entregue' ? ' (entregue)' : ''}</option>`).join('') || '<option>Nenhuma obra</option>'}</select>
+      <span style="margin-left:auto;display:flex;gap:6px">${o ? `<button type="button" class="bt" data-a="editaObra" data-id="${o.id}">✏️ Editar obra</button><button type="button" class="bt" data-a="pdfResultado">🖨 Resultado em PDF</button>` : ''}<button type="button" class="bt go" data-a="novaObra">+ Nova obra</button></span></div>
+    ${o ? tObra(o) : '<div class="cx vazio">Nenhuma obra. Toque em <b>+ Nova obra</b>.</div>'}`;
+}
+function tObra(o) {
+  const r = resultado(o), pt = partObra(o), maxV = Math.max(1, ...CATS_ORC.map(c => Math.max(+r.orc[c] || 0, r.porCat[c] ? r.porCat[c].pago + r.porCat[c].aberto : 0)));
+  const linhas = CATS_ORC.map(c => { const prev = +r.orc[c] || 0, real = (r.porCat[c] ? r.porCat[c].pago + r.porCat[c].aberto : 0) + (c === 'Administrativo' ? r.adm : 0), p = prev ? real / prev * 100 : (real ? 999 : 0);
+    return { c, prev, real, p, pago: r.porCat[c]?.pago || 0 }; });
+  const meses = []; for (let m = (o.inicio || hoje()).slice(0, 7); m <= hoje().slice(0, 7) && meses.length < 36; m = somaMes(m, 1)) meses.push(m);
+  return `<div class="cx"><h2>${esc(o.nome)}</h2><p class="sub">${[o.endereco ? '📍 ' + esc(o.endereco) : '', o.blocos ? `${o.blocos} blocos • ${o.blocos * 4} aptos` : '', o.inicio ? 'início ' + fmtData(o.inicio) : '', o.entrega ? 'entrega ' + fmtData(o.entrega) : '', o.situacao === 'entregue' ? '✅ entregue' : '🛠 em andamento'].filter(Boolean).join(' • ')}</p>
+    ${kp([['Vendas', brl(r.recV + r.aRec), `recebido ${brl(r.recV)} • a receber ${brl(r.aRec)}${r.outras ? ` • + ${brl(r.outras)} de rendimentos` : ''}`, '#5f9f55'], ['Custos (obra + venda + adm.)', brl(r.custoObra + r.custoVenda + r.adm), `orçamento ${brl(r.orcTotal)}`, '#d9826a'],
+      ['Lucro', brl(r.lucro), `margem ${num(Math.round(r.margem * 10) / 10)}%`, r.lucro >= 0 ? '#2f7a3f' : '#b4532a'], ['Capital dos sócios na obra', brl(r.capital), `devolvido ${brl(r.devolvido)} • retorno ${num(Math.round(r.retorno * 10) / 10)}%`, '#8a3fd1']])}</div>
+    <div class="cx"><h2>Previsto × realizado por categoria (F4)</h2><p class="sub">Previsto = orçamento da obra (digite nos campos). Realizado = pago + em aberto. Alerta em 90% (amarelo) e acima de 100% (vermelho).</p>
+      <table class="t"><thead><tr><th>Categoria</th><th class="n" style="width:140px">Previsto (R$)</th><th class="n">Realizado</th><th style="width:30%"></th><th class="n">%</th></tr></thead><tbody>${linhas.map(l => `<tr><td>${esc(l.c)}</td>
+        <td class="n"><input data-orc="${esc(l.c)}" inputmode="decimal" value="${l.prev ? vf(l.prev) : ''}" placeholder="0,00" style="width:120px;text-align:right;padding:5px;border:1px solid var(--borda);border-radius:7px"></td><td class="n">${brl(l.real)}</td>
+        <td><div style="position:relative;height:10px;background:#f1efe8;border-radius:6px"><i style="position:absolute;left:0;top:0;bottom:0;width:${Math.min(100, l.real / maxV * 100)}%;background:${l.p > 100 ? '#d9826a' : l.p >= 90 ? '#e3b85a' : '#8fbf87'};border-radius:6px"></i>${l.prev ? `<b style="position:absolute;top:-3px;bottom:-3px;width:2px;background:#2f352b;left:${l.prev / maxV * 100}%"></b>` : ''}</div></td>
+        <td class="n" style="color:${l.p > 100 ? '#b4532a' : l.p >= 90 ? '#b45309' : '#2f6b2a'};font-weight:700">${l.prev ? Math.round(l.p) + '%' : l.real ? 'não orçado' : '—'}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td class="n">${brl(r.orcTotal)}</td><td class="n">${brl(r.custoObra + r.custoVenda + r.adm)}</td><td></td><td class="n">${r.orcTotal ? Math.round((r.custoObra + r.custoVenda + r.adm) / r.orcTotal * 100) + '%' : '—'}</td></tr></tfoot></table><p class="sub" style="margin-top:6px">Administrativo = o que foi lançado na obra + a parte dela no administrativo do escritório (rateio, F17).</p>
+      <div class="rodF"><button type="button" class="bt go" data-a="salvaOrc">💾 Salvar orçamento</button></div></div>
+    <div class="duas"><div class="cx"><h2>Resultado da obra (F7 / F17)</h2><table class="t"><tbody>
+        <tr><td>Vendas (recebido + a receber)</td><td class="n">${brl(r.recV + r.aRec)}</td></tr>${r.outras ? `<tr><td>Outras receitas</td><td class="n">${brl(r.outras)}</td></tr>` : ''}
+        <tr><td>(−) Custos da obra</td><td class="n">${brl(r.custoObra)}</td></tr><tr><td>(−) Custos de venda (comissão e impostos)</td><td class="n">${brl(r.custoVenda)}</td></tr>
+        <tr><td>(−) Administrativo rateado entre as obras ativas</td><td class="n">${brl(r.adm)}</td></tr></tbody><tfoot><tr><td>(=) Lucro • margem ${num(Math.round(r.margem * 10) / 10)}%</td><td class="n" style="color:${r.lucro >= 0 ? '#2f7a3f' : '#b4532a'}">${brl(r.lucro)}</td></tr></tfoot></table>
+      <h3>Para cada sócio (F3)</h3><table class="t"><thead><tr><th>Sócio</th><th class="n">%</th><th class="n">Aportou</th><th class="n">Lucro</th></tr></thead><tbody>${pt.map(p => `<tr><td>${esc(p.s.nome)}</td><td class="n">${num(Math.round(p.pct * 10) / 10)}%</td><td class="n">${brl(p.aporte)}</td><td class="n">${brl(r.lucro * p.pct / 100)}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">Cadastre os sócios em 👥 Sócios.</td></tr>'}</tbody></table></div>
+      <div class="cx"><h2>Físico × financeiro (F20)</h2>${svgFisFin(o)}<h3>% da obra pronta no fim de cada mês</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${meses.map(m => `<label class="sub" style="display:flex;flex-direction:column;align-items:center;margin:0">${mesCurto(m)}<input data-fis="${m}" inputmode="decimal" value="${o.fisico?.[m] ?? ''}" style="width:54px;text-align:center;padding:4px;border:1px solid var(--borda);border-radius:6px"></label>`).join('')}</div>
+        <div class="rodF"><button type="button" class="bt" data-a="salvaFis">💾 Salvar andamento</button></div><p class="sub">Quando publicar, o andamento vem sozinho da Medição (cronograma).</p></div></div>`;
+}
+
+// ---------- 👥 SÓCIOS (F2 / F3) ----------
+function tSocios() {
+  const lin = D.socios.map(s => { const l = D.lanc.filter(x => x.socio === s.id && cap(x) && efetivado(x)), ap = l.filter(x => x.tipo === 'receber').reduce((a, x) => a + vEf(x), 0);
+    const dev = l.filter(x => x.tipo === 'pagar' && x.sub === 'Devolução de capital').reduce((a, x) => a + vEf(x), 0), luc = l.filter(x => x.tipo === 'pagar' && x.sub === 'Distribuição de lucro').reduce((a, x) => a + vEf(x), 0);
+    return { s, ap, dev, luc, saldo: ap - dev }; });
+  const somaP = D.socios.reduce((a, s) => a + (+s.participacao || 0), 0);
+  return `<div class="alerta at">💡 Dinheiro de sócio <b>não é receita</b> e devolução de capital <b>não é custo</b> (F2). Aqui fica a conta de cada sócio: quanto colocou, quanto já voltou e o lucro distribuído.</div>
+    <div class="fil"><span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="bt" data-a="novoCap" data-t="receber">+ Aporte</button><button type="button" class="bt" data-a="novoCap" data-t="pagar" data-s="Devolução de capital">↩ Devolver capital</button><button type="button" class="bt" data-a="novoCap" data-t="pagar" data-s="Distribuição de lucro">💸 Distribuir lucro</button><button type="button" class="bt go" data-a="novoSocio">+ Novo sócio</button></span></div>
+    ${somaP && Math.abs(somaP - 100) > 0.01 ? `<div class="alerta">A soma das participações está em ${num(somaP)}% (deveria ser 100%).</div>` : ''}
+    <div class="cx"><h2>Sócios</h2>${D.socios.length ? `<table class="t"><thead><tr><th>Sócio</th><th class="n">Participação</th><th class="n">Aportou</th><th class="n">Capital devolvido</th><th class="n">Lucro recebido</th><th class="n">Capital na empresa</th><th></th></tr></thead><tbody>${lin.map(l => `<tr><td><b>${esc(l.s.nome)}</b></td><td class="n">${num(+l.s.participacao || 0)}%</td><td class="n">${brl(l.ap)}</td><td class="n">${brl(l.dev)}</td><td class="n">${brl(l.luc)}</td><td class="n"><b>${brl(l.saldo)}</b></td><td class="n"><button type="button" class="pq" data-a="editaSocio" data-id="${l.s.id}">✏️</button> <button type="button" class="pq" data-a="pdfInvestidor" data-id="${l.s.id}">🖨 Relatório</button></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td class="n">${num(somaP)}%</td><td class="n">${brl(lin.reduce((a, l) => a + l.ap, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.dev, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.luc, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.saldo, 0))}</td><td></td></tr></tfoot></table>` : '<p class="vazio">Nenhum sócio. Toque em <b>+ Novo sócio</b>.</p>'}</div>
+    <div class="cx"><h2>Por obra</h2>${D.obras.map(o => { const r = resultado(o), pt = partObra(o); return `<h3>${esc(o.nome)} — lucro ${brl(r.lucro)}</h3><table class="t"><thead><tr><th>Sócio</th><th class="n">% na obra</th><th class="n">Aportou na obra</th><th class="n">Parte do lucro</th></tr></thead><tbody>${pt.map(p => `<tr><td>${esc(p.s.nome)}</td><td class="n">${num(Math.round(p.pct * 10) / 10)}%</td><td class="n">${brl(p.aporte)}</td><td class="n">${brl(r.lucro * p.pct / 100)}</td></tr>`).join('')}</tbody></table>
+      ${r.lucro > 0 && ehAdmin() ? `<div class="rodF"><button type="button" class="bt" data-a="distribui" data-id="${o.id}">💸 Programar a distribuição do lucro de ${esc(o.nome)}</button></div>` : ''}`; }).join('') || '<p class="vazio">Nenhuma obra.</p>'}</div>`;
+}
+
+// ---------- ⚙️ AUTOMÁTICOS (F8 compras • F9 folha • F10 locações • F11 vendas • F12 parcelas) ----------
+const AUTO = {
+  locacao: { t: '🏠 Locação mensal (F10)', d: 'Container, andaime ou máquina: gera a conta de cada mês. Quando publicar, vem sozinho de Locações.' },
+  folha: { t: '👷 Folha da quinzena (F9)', d: 'Gera os 2 pagamentos de cada mês (dia 5 e 20). Quando publicar, vem sozinho de Mão de obra.' },
+  compra: { t: '🛒 Compra parcelada (F8 / F12)', d: 'Uma compra em vários boletos (valores podem ser diferentes). Quando publicar, vem sozinho de Compras › Comprados.' },
+  venda: { t: '🔑 Venda de unidade (F11)', d: 'Gera entrada, parcelas e financiamento do cliente, mais a comissão e o RET de cada recebimento. Quando publicar, vem sozinho de Vendas.' }
+};
+function tAuto() {
+  const lst = D.fontes.slice().sort((a, b) => String(b._em).localeCompare(String(a._em)));
+  return `<div class="duas">${Object.entries(AUTO).map(([k, a]) => `<div class="cx"><h2>${a.t}</h2><p class="sub">${a.d}</p><button type="button" class="bt go" data-a="novaFonte" data-k="${k}">+ Novo</button></div>`).join('')}</div>
+    <div class="cx"><h2>Automáticos cadastrados (${lst.length})</h2>${lst.length ? `<table class="t"><thead><tr><th>Tipo</th><th>Descrição</th><th>Obra</th><th class="n">Lançamentos</th><th class="n">Já pagos/recebidos</th><th></th></tr></thead><tbody>${lst.map(f => { const g = D.lanc.filter(x => x.fonte === f.id);
+      return `<tr><td>${AUTO[f.k].t.split(' (')[0]}</td><td>${esc(f.nome)}</td><td>${esc(f.obra || '—')}</td><td class="n">${g.length}</td><td class="n">${g.filter(efetivado).length}</td><td class="n"><button type="button" class="pq" data-a="apagaFonte" data-id="${f.id}">🗑 apagar os em aberto</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="vazio">Nenhum automático ainda.</p>'}</div>`;
+}
+// gera os lançamentos de um automático
+function gerar(k, f) {
+  const L = [], base = { origem: { locacao: 'Locações', folha: 'Mão de obra', compra: 'Compras', venda: 'Vendas' }[k], obra: f.obra, conta: f.conta || null, hist: [{ em: new Date().toISOString(), por: eu(), o: 'gerado automaticamente' }] };
+  if (k === 'locacao') for (let m = f.de; m <= f.ate; m = somaMes(m, 1)) L.push({ ...base, tipo: 'pagar', descricao: f.nome, valor: f.valor, vencimento: diaDoMes(m, f.dia || 10), categoria: 'Locações e containers', sub: f.sub, pessoa: f.pessoa, forma: 'Boleto' });
+  if (k === 'folha') for (let m = f.de; m <= f.ate; m = somaMes(m, 1)) [5, 20].forEach((d, i) => L.push({ ...base, tipo: 'pagar', descricao: `${f.nome} — ${i + 1}ª quinzena`, valor: f.valor, vencimento: diaDoMes(m, d), categoria: 'Mão de obra', sub: 'Folha própria', pessoa: f.pessoa || 'Equipe própria', forma: 'Pix' }));
+  if (k === 'compra') f.parcelas.forEach((v, i) => L.push({ ...base, tipo: 'pagar', descricao: `${f.nome}${f.parcelas.length > 1 ? ` (${i + 1}/${f.parcelas.length})` : ''}`, valor: v, vencimento: somaDias(f.venc, i * (f.intervalo || 30)), categoria: 'Material', sub: f.sub, pessoa: f.pessoa, forma: 'Boleto', parcela: f.parcelas.length > 1 ? `${i + 1}/${f.parcelas.length}` : '' }));
+  if (k === 'venda') {
+    const ent = r2(f.valor * f.entrada / 100), np = +f.nparc || 0, vp = np ? r2(f.valor * f.pparc / 100 / np) : 0, fin = r2(f.valor - ent - vp * np), rec = [];
+    rec.push({ descricao: `Entrada / sinal — ${f.unidade}`, sub: 'Entrada / sinal', valor: ent, vencimento: f.data });
+    for (let i = 1; i <= np; i++) rec.push({ descricao: `Parcela ${i}/${np} — ${f.unidade}`, sub: 'Parcela', valor: vp, vencimento: somaDias(f.data, 30 * i) });
+    if (fin > 0) rec.push({ descricao: `Financiamento (banco) — ${f.unidade}`, sub: 'Financiamento (banco)', valor: fin, vencimento: f.fin });
+    rec.forEach(r => { L.push({ ...base, tipo: 'receber', categoria: 'Clientes', pessoa: f.pessoa, forma: 'Transferência', ...r });
+      if (f.ret) L.push({ ...base, tipo: 'pagar', categoria: 'Impostos sobre venda', sub: 'RET 4%', descricao: `RET ${num(f.ret)}% — ${r.descricao.split(' — ')[0].toLowerCase()} ${f.unidade}`, valor: r2(r.valor * f.ret / 100), vencimento: diaDoMes(somaMes(r.vencimento.slice(0, 7), 1), 20), pessoa: 'Receita Federal', forma: 'Boleto' }); });
+    if (f.comissao) L.push({ ...base, tipo: 'pagar', categoria: 'Comissão de venda', sub: 'Corretor / imobiliária', descricao: `Comissão ${num(f.comissao)}% — ${f.unidade}`, valor: r2(f.valor * f.comissao / 100), vencimento: somaDias(f.data, 5), pessoa: f.corretor || 'Corretor', forma: 'Pix' });
+  }
+  return L;
+}
+
+// ---------- 📑 RELATÓRIOS (F18) e BUSCA (F19) ----------
+function tRelat() {
+  const q = semAcento(F.rb || '').toUpperCase(), res = (F.rb || F.rde || F.rate || F.rmin || F.rmax) ? D.lanc.filter(x => (!q || semAcento([x.descricao, x.pessoa, x.obra, x.categoria, x.sub].join(' ')).toUpperCase().includes(q))
+    && (!F.rde || x.vencimento >= F.rde) && (!F.rate || x.vencimento <= F.rate) && (!F.rmin || +x.valor >= +F.rmin) && (!F.rmax || +x.valor <= +F.rmax)).sort((a, b) => a.vencimento.localeCompare(b.vencimento)) : null;
+  return `<div class="duas"><div class="cx"><h2>🖨 Relatórios em PDF</h2>
+      <div class="form"><div class="l2"><label for="rConta">Extrato da conta</label>${selConta('rConta', F.conta, 'Escolha…')}</div><div><label for="rDe">De</label><input type="date" id="rDe" value="${F.mes}-01"></div><div><label for="rAte">Até</label><input type="date" id="rAte" value="${diaDoMes(F.mes, 31)}"></div></div><div class="rodF"><button type="button" class="bt" data-a="pdfExtrato2">Extrato da conta</button><button type="button" class="bt" data-a="pdfFornec">Pagamentos por fornecedor</button></div>
+      <div class="form" style="margin-top:8px"><div class="l2"><label for="rDias">Contas a pagar dos próximos</label><select id="rDias"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></div><div class="l2" style="align-self:end"><button type="button" class="bt" data-a="pdfApagar">Contas a pagar</button></div></div>
+      <p class="sub" style="margin-top:10px">O resultado da obra fica em 🏗 Obras e o relatório de cada sócio em 👥 Sócios.</p></div>
+    <div class="cx"><h2>🔍 Busca (F19)</h2><div class="form"><div class="l2"><label for="rB">Texto</label><input id="rB" value="${esc(F.rb || '')}" placeholder="Fornecedor, descrição, obra…"></div><div><label for="rmin">Valor de</label><input id="rmin" inputmode="decimal" value="${F.rmin || ''}"></div><div><label for="rmax">até</label><input id="rmax" inputmode="decimal" value="${F.rmax || ''}"></div>
+      <div class="l2"><label for="rbDe">Vencimento de</label><input type="date" id="rbDe" value="${F.rde || ''}"></div><div class="l2"><label for="rbAte">até</label><input type="date" id="rbAte" value="${F.rate || ''}"></div></div>
+      <div class="rodF"><button type="button" class="bt" data-a="limpaBusca">Limpar</button><button type="button" class="bt go" data-a="busca">Buscar</button>${res ? `<button type="button" class="bt" data-a="excel">⬇ Excel</button>` : ''}</div></div></div>
+    ${res ? `<div class="cx"><h2>${res.length} resultados • saídas ${brl(res.filter(x => x.tipo === 'pagar').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0))} • entradas ${brl(res.filter(x => x.tipo === 'receber').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0))}</h2>${res.slice(0, 200).map(x => linha(x, false)).join('')}${res.length > 200 ? '<p class="sub">Mostrando 200. Baixe o Excel para ver todos.</p>' : ''}</div>` : ''}`;
+}
+
+// ============================================================ JANELAS (formulários) ============================================================
+function janela(html) {
+  document.querySelector('.modal')?.remove();
+  const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div role="dialog" aria-modal="true">${html}</div>`; document.body.append(m);
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+  setTimeout(() => m.querySelector('input,select')?.focus(), 30); return m;
+}
+const fecha = () => document.querySelector('.modal')?.remove();
+const opts = (l, v) => l.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('');
+const cab = t => `<div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 10px"><h2 style="margin:0;font-size:17px">${t}</h2><button type="button" class="pq" data-x aria-label="Fechar">✕</button></div>`;
+
+// lançamento (novo / editar) — F5 categorias e subcategorias • F13 anexos • F16 histórico
+function formLanc(tipo, x, pre = {}) {
+  const e = x || {}, cats = Object.keys(PLANO[tipo]), cat = e.categoria || pre.categoria || (tipo === 'receber' ? F.rec : 'Material');
+  const m = janela(`${cab(x ? '✏️ ' + esc(x.descricao) : tipo === 'pagar' ? '⬆ Novo pagamento' : '⬇ Novo recebimento')}
+    ${x && travado(x) ? '<div class="alerta">🔒 Mês fechado: este lançamento não pode ser alterado.</div>' : ''}
+    <div class="form"><div class="l4"><label for="lD">Descrição</label><input id="lD" value="${esc(e.descricao || pre.descricao || '')}" placeholder="${tipo === 'pagar' ? 'Ex.: Boleto GORDIM — areia e brita' : 'Ex.: Entrada do apto 101'}"></div>
+      <div><label for="lV">Valor (R$)</label><input id="lV" inputmode="decimal" value="${e.valor ? vf(e.valor) : ''}" style="text-align:right;font-weight:700"></div><div><label for="lVe">Vencimento</label><input type="date" id="lVe" value="${e.vencimento || pre.vencimento || hoje()}"></div>
+      <div class="l2"><label for="lO">Obra</label>${selObra('lO', e.obra ?? pre.obra ?? '')}</div>
+      <div class="l2"><label for="lC">Categoria</label><select id="lC">${opts(cats, cat)}</select></div><div class="l2"><label for="lS">Subcategoria</label><select id="lS">${opts(PLANO[tipo][cat], e.sub || pre.sub)}</select></div>
+      <div class="l2" id="lSocW" ${cat === CAP ? '' : 'hidden'}><label for="lSoc">Sócio</label>${selSocio('lSoc', e.socio ?? pre.socio)}</div>
+      <div class="l2"><label for="lP">${tipo === 'pagar' ? 'Fornecedor' : 'Cliente / pagador'}</label><input id="lP" value="${esc(e.pessoa || '')}"></div>
+      <div class="l2"><label for="lCt">Conta</label>${selConta('lCt', e.conta ?? (D.contas.length === 1 ? D.contas[0].id : F.ultConta))}</div>
+      <div><label for="lF">Forma</label><select id="lF"><option value="">—</option>${opts(['Pix', 'Boleto', 'Transferência', 'Cartão', 'Dinheiro', 'Cheque'], e.forma)}</select></div>
+      ${x ? '<div></div>' : '<div><label for="lR">Repetir (meses)</label><input id="lR" type="number" min="1" max="36" value="1"></div>'}
+      <div class="l4"><label for="lOb">Observação</label><input id="lOb" value="${esc(e.obs || '')}"></div>
+      <div class="l4"><label>📎 Anexos — boleto, nota fiscal, comprovante (foto ou PDF) (F13)</label><input type="file" id="lA" accept="image/*,application/pdf" multiple>
+        <div class="anx">${(e.anexos || []).map((a, i) => `<span><a href="#" data-a="verAnexo" data-c="${esc(a.caminho)}">📄 ${esc(a.nome)}</a> <a href="#" data-a="tiraAnexo" data-i="${i}" aria-label="Tirar">✕</a></span>`).join('')}</div></div></div>
+    ${x?.hist?.length ? `<div class="hist">🕘 ${x.hist.map(h => `${fmtDH(h.em)} • ${esc(h.por)} • ${esc(h.o)}`).join('<br>🕘 ')}</div>` : ''}
+    <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button>${!x || !travado(x) ? `<button type="button" class="bt go" data-a="salvaLanc">💾 Salvar</button>` : ''}</div>`);
+  m.dataset.tipo = tipo; m.dataset.id = x?.id || ''; m._anexos = [...(e.anexos || [])];
+  m.querySelector('#lC').onchange = () => { const c = m.querySelector('#lC').value; m.querySelector('#lS').innerHTML = opts(PLANO[tipo][c]); m.querySelector('#lSocW').hidden = c !== CAP; };
+}
+async function salvaLanc(m) {
+  const tipo = m.dataset.tipo, id = +m.dataset.id || null, x = id ? D.lanc.find(l => l.id === id) : null, g = s => m.querySelector(s);
+  const d = { tipo, descricao: g('#lD').value.trim(), valor: r2(lerV(g('#lV').value)), vencimento: g('#lVe').value, obra: g('#lO').value === '__nova' ? '' : g('#lO').value, categoria: g('#lC').value, sub: g('#lS').value,
+    socio: g('#lC').value === CAP ? (+g('#lSoc').value || null) : null, pessoa: g('#lP').value.trim(), conta: +g('#lCt').value || null, forma: g('#lF').value, obs: g('#lOb').value.trim() };
+  if (!d.descricao) return toast('Escreva a descrição.'); if (!(d.valor > 0)) return toast('Coloque o valor.'); if (!d.vencimento) return toast('Coloque o vencimento.');
+  if (d.categoria === CAP && !d.socio) return toast('Escolha o sócio.');
+  if (mesFechado(d.vencimento.slice(0, 7))) return toast(`🔒 ${nomeMes(d.vencimento.slice(0, 7))} está fechado.`);
+  F.ultConta = d.conta;
+  const arqs = [...g('#lA').files], anexos = [...m._anexos];
+  for (const a of arqs) { const ext = (a.name.split('.').pop() || 'jpg').toLowerCase(), c = `fin2/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    ok(await sb.storage.from('dev').upload(c, a, { contentType: a.type || (ext === 'pdf' ? 'application/pdf' : 'image/jpeg') })); anexos.push({ caminho: c, nome: a.name }); }
+  d.anexos = anexos;
+  if (x) { const mudouV = +x.valor !== d.valor; Object.assign(x, d); if (mudouV && precisaAprov(x)) { x.aprovado_em = null; x.aprovado_por = null; } hist(x, 'alterou'); await salvarLanc(x); toast('Salvo.'); }
+  else { const n = Math.max(1, Math.min(36, parseInt(g('#lR')?.value) || 1)), novos = [];
+    for (let k = 0; k < n; k++) { const v = new Date(d.vencimento + 'T12:00'); v.setMonth(v.getMonth() + k); novos.push({ ...d, vencimento: v.toISOString().slice(0, 10), parcela: n > 1 ? `${k + 1}/${n}` : '', origem: 'manual', hist: [{ em: new Date().toISOString(), por: eu(), o: 'criou' }] }); }
+    D.lanc.push(...await TESTE.salvarVarios(ABA, 'lanc', novos)); toast(n > 1 ? `${n} lançamentos criados.` : precisaAprov(novos[0]) ? 'Lançado. Acima do limite: precisa da aprovação de outro sócio.' : 'Lançado.'); F.mes = d.vencimento.slice(0, 7); }
+  fecha(); render();
+}
+// F1: baixa com a data e o valor reais (juros / multa / desconto) • F12: baixa em lote
+function formBaixa(ids) {
+  const l = ids.map(id => D.lanc.find(x => x.id === id)).filter(Boolean), um = l.length === 1 ? l[0] : null, t = l[0].tipo;
+  const pend = l.filter(x => !aprovado(x)); if (pend.length) return toast(`${pend.length} ainda ${pend.length === 1 ? 'aguarda' : 'aguardam'} aprovação de outro sócio.`);
+  const m = janela(`${cab(um ? `✓ ${t === 'pagar' ? 'Pagar' : 'Receber'}: ${esc(um.descricao)}` : `✓ ${t === 'pagar' ? 'Pagar' : 'Receber'} ${l.length} lançamentos`)}
+    <p class="sub">${um ? `Previsto: ${brl(um.valor)}, vencimento ${fmtData(um.vencimento)}` : `Total previsto: ${brl(l.reduce((a, x) => a + +x.valor, 0))}`}</p>
+    <div class="form"><div class="l2"><label for="bD">Data em que ${t === 'pagar' ? 'pagou' : 'recebeu'}</label><input type="date" id="bD" value="${hoje()}"></div><div class="l2"><label for="bC">Conta</label>${selConta('bC', um?.conta ?? (l.every(x => x.conta === l[0].conta) ? l[0].conta : null), um ? 'Escolha…' : 'A conta de cada lançamento')}</div>
+      ${um ? `<div class="l2"><label for="bV">Valor ${t === 'pagar' ? 'pago' : 'recebido'}</label><input id="bV" inputmode="decimal" value="${vf(um.valor)}" style="text-align:right;font-weight:700"></div><div class="l2" id="bDif" style="align-self:end;font-size:13px"></div>` : ''}</div>
+    <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="confBaixa">✓ Confirmar</button></div>`);
+  m._ids = ids;
+  const dif = () => { const d = m.querySelector('#bDif'); if (!d) return; const v = lerV(m.querySelector('#bV').value) - um.valor; d.innerHTML = Math.abs(v) < 0.01 ? '' : v > 0 ? `<b style="color:#b4532a">+ ${brl(v)} de juros/multa</b>` : `<b style="color:#2f7a3f">− ${brl(-v)} de desconto</b>`; };
+  m.querySelector('#bV')?.addEventListener('input', dif);
+}
+async function confBaixa(m) {
+  const data = m.querySelector('#bD').value, ct = +m.querySelector('#bC').value || null, um = m._ids.length === 1;
+  if (!data) return toast('Coloque a data.'); if (mesFechado(data.slice(0, 7))) return toast(`🔒 ${nomeMes(data.slice(0, 7))} está fechado.`);
+  for (const id of m._ids) { const x = D.lanc.find(l => l.id === id); if (!x || efetivado(x)) continue; if (!ct && !x.conta) return toast('Escolha a conta.');
+    x.pago_em = data; if (ct) x.conta = ct; x.valor_pago = um ? r2(lerV(m.querySelector('#bV').value)) : null; if (x.valor_pago != null && Math.abs(x.valor_pago - x.valor) < 0.005) x.valor_pago = null;
+    hist(x, `${x.tipo === 'pagar' ? 'pagou' : 'recebeu'} em ${fmtData(data)}${x.valor_pago != null ? ' • ' + brl(x.valor_pago) : ''}`); await salvarLanc(x); }
+  F.sel.clear(); fecha(); render(); toast('Baixa registrada.');
+}
+function formConta(c) {
+  janela(`${cab(c ? '✏️ Editar conta' : '🏦 Nova conta')}<div class="form"><div class="l2"><label for="cN">Nome</label><input id="cN" value="${esc(c?.nome || '')}" placeholder="Ex.: Itaú — conta da construtora"></div>
+    <div class="l2"><label for="cT">Tipo (F14)</label><select id="cT">${Object.entries(TIPO_CONTA).map(([k, t]) => `<option value="${k}" ${k === (c?.tipo || 'corrente') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="l2"><label for="cB">Banco</label><input id="cB" value="${esc(c?.banco || '')}"></div><div class="l2"><label for="cA">Agência / conta</label><input id="cA" value="${esc(c?.numero || '')}"></div>
+    <div class="l2"><label for="cS">Saldo inicial</label><input id="cS" inputmode="decimal" value="${c ? vf(c.saldo_inicial) : ''}" placeholder="0,00"></div><div class="l2"><label for="cDt">Saldo na data</label><input type="date" id="cDt" value="${c?.data_inicial || hoje()}"></div></div>
+    <div class="rodF">${c ? `<button type="button" class="bt" data-a="apagaConta" data-id="${c.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaConta" data-id="${c?.id || ''}">💾 Salvar</button></div>`);
+}
+function formObra(o) {
+  janela(`${cab(o ? '✏️ Editar obra' : '🏗 Nova obra')}<div class="form"><div class="l2"><label for="oN">Nome</label><input id="oN" value="${esc(o?.nome || '')}"></div><div class="l2"><label for="oE">Endereço</label><input id="oE" value="${esc(o?.endereco || '')}"></div>
+    <div><label for="oB">Blocos</label><input id="oB" type="number" min="0" value="${o?.blocos ?? ''}"></div><div><label for="oI">Início</label><input type="date" id="oI" value="${o?.inicio || hoje()}"></div><div><label for="oP">Entrega prevista</label><input type="date" id="oP" value="${o?.entrega || ''}"></div>
+    <div><label for="oS">Situação</label><select id="oS"><option value="andamento">Em andamento</option><option value="entregue" ${o?.situacao === 'entregue' ? 'selected' : ''}>Entregue</option></select></div></div>
+    <p class="sub" style="margin-top:8px">O orçamento por categoria se coloca na tela da obra.</p>
+    <div class="rodF">${o ? `<button type="button" class="bt" data-a="apagaObra" data-id="${o.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaObra" data-id="${o?.id || ''}">💾 Salvar</button></div>`);
+}
+function formSocio(s) {
+  janela(`${cab(s ? '✏️ Editar sócio' : '👤 Novo sócio')}<div class="form"><div class="l3"><label for="sN">Nome</label><input id="sN" value="${esc(s?.nome || '')}"></div><div><label for="sP">Participação (%)</label><input id="sP" inputmode="decimal" value="${s ? num(s.participacao) : ''}"></div></div>
+    <div class="rodF">${s ? `<button type="button" class="bt" data-a="apagaSocio" data-id="${s.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaSocio" data-id="${s?.id || ''}">💾 Salvar</button></div>`);
+}
+function formTransf() {
+  janela(`${cab('🔁 Transferir entre contas (F14)')}<p class="sub">Não é gasto nem receita: só muda o dinheiro de conta.</p><div class="form"><div class="l2"><label for="tDe">De</label>${selConta('tDe', F.conta)}</div><div class="l2"><label for="tPa">Para</label>${selConta('tPa', null)}</div>
+    <div class="l2"><label for="tV">Valor</label><input id="tV" inputmode="decimal" style="text-align:right;font-weight:700"></div><div class="l2"><label for="tD">Data</label><input type="date" id="tD" value="${hoje()}"></div><div class="l4"><label for="tO">Descrição</label><input id="tO" value="Transferência entre contas"></div></div>
+    <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaTransf">🔁 Transferir</button></div>`);
+}
+function formFonte(k) {
+  const mesI = hoje().slice(0, 7), c = selConta('fCt', D.contas[0]?.id), ob = selObra('fO', D.obras[0]?.nome || '', 'Escritório / geral', false);
+  const campos = {
+    locacao: `<div class="l2"><label for="fN">Descrição</label><input id="fN" value="Aluguel de 2 containers"></div><div class="l2"><label for="fO">Obra</label>${ob}</div><div class="l2"><label for="fS">Tipo</label><select id="fS">${opts(PLANO.pagar['Locações e containers'])}</select></div><div class="l2"><label for="fP">Fornecedor</label><input id="fP"></div>
+      <div><label for="fV">Valor por mês</label><input id="fV" inputmode="decimal"></div><div><label for="fDia">Dia do vencimento</label><input id="fDia" type="number" min="1" max="31" value="10"></div><div><label for="fDe">De (mês)</label><input type="month" id="fDe" value="${mesI}"></div><div><label for="fAte">Até (mês)</label><input type="month" id="fAte" value="${somaMes(mesI, 11)}"></div>`,
+    folha: `<div class="l2"><label for="fN">Descrição</label><input id="fN" value="Folha"></div><div class="l2"><label for="fO">Obra</label>${ob}</div><div class="l2"><label for="fV">Valor por quinzena</label><input id="fV" inputmode="decimal"></div><div></div><div></div><div><label for="fDe">De (mês)</label><input type="month" id="fDe" value="${mesI}"></div><div><label for="fAte">Até (mês)</label><input type="month" id="fAte" value="${somaMes(mesI, 11)}"></div>`,
+    compra: `<div class="l2"><label for="fN">Descrição</label><input id="fN" placeholder="Ex.: Esquadrias de alumínio"></div><div class="l2"><label for="fP">Fornecedor</label><input id="fP"></div><div class="l2"><label for="fO">Obra</label>${ob}</div><div class="l2"><label for="fS">Tipo de material</label><select id="fS">${opts(PLANO.pagar.Material)}</select></div>
+      <div><label for="fV">Total da compra</label><input id="fV" inputmode="decimal"></div><div><label for="fNp">Parcelas</label><input id="fNp" type="number" min="1" max="24" value="3"></div><div><label for="fVe">1º vencimento</label><input type="date" id="fVe" value="${somaDias(hoje(), 30)}"></div><div><label for="fInt">A cada (dias)</label><input id="fInt" type="number" min="1" value="30"></div>
+      <div class="l4"><label for="fPar">Valor de cada parcela (separe por ;) — pode mudar</label><input id="fPar" placeholder="preenche sozinho ao colocar o total"></div>`,
+    venda: `<div class="l2"><label for="fO">Obra</label>${ob}</div><div><label for="fU">Unidade</label><input id="fU" placeholder="Ex.: Bloco 1 apto 101"></div><div><label for="fV">Valor da venda</label><input id="fV" inputmode="decimal"></div>
+      <div class="l2"><label for="fP">Cliente</label><input id="fP"></div><div><label for="fDv">Data da venda</label><input type="date" id="fDv" value="${hoje()}"></div><div><label for="fEn">Entrada (%)</label><input id="fEn" inputmode="decimal" value="10"></div>
+      <div><label for="fNp">Parcelas mensais</label><input id="fNp" type="number" min="0" value="0"></div><div><label for="fPp">% em parcelas</label><input id="fPp" inputmode="decimal" value="0"></div><div class="l2"><label for="fFi">Financiamento (data prevista)</label><input type="date" id="fFi" value="${somaDias(hoje(), 180)}"></div>
+      <div><label for="fCo">Comissão (%)</label><input id="fCo" inputmode="decimal" value="5"></div><div><label for="fCr">Corretor</label><input id="fCr"></div><div><label for="fRet">RET (%)</label><input id="fRet" inputmode="decimal" value="4"></div><div></div>` };
+  const m = janela(`${cab(AUTO[k].t)}<p class="sub">${AUTO[k].d}</p><div class="form">${campos[k]}<div class="l2"><label for="fCt">Conta</label>${c}</div></div>
+    <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaFonte" data-k="${k}">⚙️ Gerar lançamentos</button></div>`);
+  if (k === 'compra') { const pr = () => { const t = lerV(m.querySelector('#fV').value), n = Math.max(1, parseInt(m.querySelector('#fNp').value) || 1); if (t > 0) { const v = r2(t / n); m.querySelector('#fPar').value = Array.from({ length: n }, (_, i) => vf(i < n - 1 ? v : r2(t - v * (n - 1)))).join('; '); } };
+    m.querySelector('#fV').addEventListener('input', pr); m.querySelector('#fNp').addEventListener('input', pr); }
+}
+async function salvaFonte(m, k) {
+  const g = s => m.querySelector(s)?.value ?? '', f = { k, nome: g('#fN').trim() || (k === 'venda' ? `Venda ${g('#fU')}` : ''), obra: g('#fO'), conta: +g('#fCt') || null, pessoa: g('#fP').trim(), sub: g('#fS'), valor: r2(lerV(g('#fV'))) };
+  if (!(f.valor > 0)) return toast('Coloque o valor.');
+  if (k === 'locacao' || k === 'folha') { Object.assign(f, { de: g('#fDe'), ate: g('#fAte'), dia: +g('#fDia') || 10 }); if (!f.de || !f.ate || f.ate < f.de) return toast('Confira os meses.'); }
+  if (k === 'compra') { f.parcelas = g('#fPar').split(';').map(v => r2(lerV(v))).filter(v => v > 0); f.venc = g('#fVe'); f.intervalo = +g('#fInt') || 30;
+    if (!f.parcelas.length) return toast('Coloque as parcelas.'); if (Math.abs(f.parcelas.reduce((a, v) => a + v, 0) - f.valor) > 0.05) return toast(`As parcelas somam ${brl(f.parcelas.reduce((a, v) => a + v, 0))}, diferente do total.`); }
+  if (k === 'venda') { Object.assign(f, { unidade: g('#fU').trim(), data: g('#fDv'), entrada: lerV(g('#fEn')) || 0, nparc: +g('#fNp') || 0, pparc: lerV(g('#fPp')) || 0, fin: g('#fFi'), comissao: lerV(g('#fCo')) || 0, corretor: g('#fCr').trim(), ret: lerV(g('#fRet')) || 0 });
+    if (!f.unidade) return toast('Coloque a unidade.'); if (f.entrada + f.pparc > 100) return toast('Entrada + parcelas passam de 100%.'); }
+  const fo = await TESTE.salvar(ABA, 'fontes', f); D.fontes.push(fo);
+  const L = gerar(k, f).map(x => ({ ...x, fonte: fo.id })); D.lanc.push(...await TESTE.salvarVarios(ABA, 'lanc', L));
+  fecha(); render(); toast(`${L.length} lançamentos gerados.`);
+}
+
+// ============================================================ PDFs (F18) e Excel ============================================================
+async function pdfBase(titulo, sub) {
+  const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  try { doc.addImage(await logoPdf(), 'JPEG', 14, 10, 34, 21); } catch (e) {}
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(titulo, 54, 17); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(sub, 54, 23, { maxWidth: 142 });
+  return doc;
+}
+const tbl = (doc, y, head, body, foot, extra = {}) => doc.autoTable({ startY: y, margin: { left: 14, right: 14, bottom: 16 }, styles: { fontSize: 8.5, cellPadding: 1.6 }, headStyles: { fillColor: [95, 111, 85] }, footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold' }, head: [head], body, foot: foot ? [foot] : undefined, showFoot: 'lastPage', ...extra });
+const R = v => ({ content: brl(v), styles: { halign: 'right' } });
+function fimPdf(doc, txt, nome) { const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(110); doc.text('TMC Engenharia • ' + txt + ' • AMBIENTE DE TESTE', 14, 290); doc.text(`Página ${i} de ${n}`, 196, 290, { align: 'right' }); } doc.save(nomeArquivo(...nome)); }
+async function pdfExtrato(cid, de, ate) {
+  const c = D.contas.find(x => x.id === cid); if (!c) return toast('Escolha a conta.');
+  const l = D.lanc.filter(x => efetivado(x) && dtEf(x) >= de && dtEf(x) <= ate && movConta(x, cid) !== 0).sort((a, b) => dtEf(a).localeCompare(dtEf(b)));
+  let s = saldoConta(c, somaDias(de, -1)); const s0 = s;
+  const doc = await pdfBase('EXTRATO DA CONTA', `${c.nome} (${TIPO_CONTA[c.tipo || 'corrente']}) • ${fmtData(de)} a ${fmtData(ate)}`);
+  tbl(doc, 36, ['Data', 'Descrição', 'Obra / categoria', { content: 'Valor', styles: { halign: 'right' } }, { content: 'Saldo', styles: { halign: 'right' } }],
+    [['', 'Saldo anterior', '', '', R(s0)], ...l.map(x => { const v = movConta(x, cid); s += v; return [fmtData(dtEf(x)), x.descricao + (x.conferido ? ' (conferido)' : ''), x.tipo === 'transf' ? 'Transferência' : `${x.obra || 'Escritório'} • ${x.categoria}`, R(v), R(s)]; })], ['', 'Saldo final', '', '', R(s)]);
+  fimPdf(doc, 'Extrato ' + c.nome, ['extrato', c.nome, de, ate]);
+}
+async function pdfFornec(de, ate) {
+  const l = D.lanc.filter(x => x.tipo === 'pagar' && !cap(x) && efetivado(x) && dtEf(x) >= de && dtEf(x) <= ate), g = {};
+  l.forEach(x => { const k = x.pessoa || '(sem fornecedor)'; (g[k] ??= []).push(x); });
+  const doc = await pdfBase('PAGAMENTOS POR FORNECEDOR', `${fmtData(de)} a ${fmtData(ate)} • ${l.length} pagamentos • ${brl(l.reduce((a, x) => a + vEf(x), 0))}`), body = [];
+  Object.entries(g).sort((a, b) => b[1].reduce((s, x) => s + vEf(x), 0) - a[1].reduce((s, x) => s + vEf(x), 0)).forEach(([f, xs]) => {
+    body.push([{ content: `${f} — ${xs.length} pagamentos`, colSpan: 3, styles: { fontStyle: 'bold', fillColor: [239, 232, 220] } }, { ...R(xs.reduce((a, x) => a + vEf(x), 0)), styles: { halign: 'right', fontStyle: 'bold', fillColor: [239, 232, 220] } }]);
+    xs.forEach(x => body.push([fmtData(dtEf(x)), x.descricao, `${x.obra || 'Escritório'} • ${x.categoria}`, R(vEf(x))])); });
+  tbl(doc, 36, ['Data', 'Descrição', 'Obra / categoria', { content: 'Valor', styles: { halign: 'right' } }], body, ['', 'Total', '', R(l.reduce((a, x) => a + vEf(x), 0))]);
+  fimPdf(doc, 'Pagamentos por fornecedor', ['pagamentos_fornecedor', de, ate]);
+}
+async function pdfApagar(dias) {
+  const ate = somaDias(hoje(), dias), l = D.lanc.filter(x => x.tipo === 'pagar' && !efetivado(x) && x.vencimento <= ate).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  const doc = await pdfBase('CONTAS A PAGAR', `Até ${fmtData(ate)} (próximos ${dias} dias, incluindo vencidas) • ${l.length} contas • saldo nas contas hoje ${brl(saldoTotal())}`);
+  tbl(doc, 36, ['Vencimento', 'Descrição', 'Fornecedor', 'Obra', 'Conta', { content: 'Valor', styles: { halign: 'right' } }],
+    l.map(x => [fmtData(x.vencimento) + (x.vencimento < hoje() ? ' (vencida)' : ''), x.descricao + (!aprovado(x) ? ' • aguarda aprovação' : ''), x.pessoa || '', x.obra || 'Escritório', nomeConta(x.conta), R(x.valor)]), ['', 'Total', '', '', '', R(l.reduce((a, x) => a + +x.valor, 0))]);
+  fimPdf(doc, 'Contas a pagar', ['contas_a_pagar', hoje()]);
+}
+async function pdfResultado(o) {
+  const r = resultado(o), doc = await pdfBase('RESULTADO DA OBRA', `${o.nome} • ${o.blocos || '?'} blocos • ${o.inicio ? fmtData(o.inicio) : ''} a ${o.entrega ? fmtData(o.entrega) : ''} • gerado em ${new Date().toLocaleDateString('pt-BR')}`);
+  tbl(doc, 36, ['Resultado', { content: 'Valor', styles: { halign: 'right' } }], [['Vendas (recebido + a receber)', R(r.recV + r.aRec)], ...(r.outras ? [['Outras receitas', R(r.outras)]] : []), ['(-) Custos da obra', R(-r.custoObra)], ['(-) Custos de venda (comissão e impostos)', R(-r.custoVenda)], ['(-) Administrativo rateado', R(-r.adm)]],
+    [`(=) Lucro • margem ${num(Math.round(r.margem * 10) / 10)}% • retorno sobre o capital ${num(Math.round(r.retorno * 10) / 10)}%`, R(r.lucro)], { columnStyles: { 1: { cellWidth: 40 } } });
+  tbl(doc, doc.lastAutoTable.finalY + 6, ['Categoria', { content: 'Previsto', styles: { halign: 'right' } }, { content: 'Realizado', styles: { halign: 'right' } }, { content: '%', styles: { halign: 'right' } }],
+    CATS_ORC.map(c => { const p = +r.orc[c] || 0, re = (r.porCat[c] ? r.porCat[c].pago + r.porCat[c].aberto : 0) + (c === 'Administrativo' ? r.adm : 0); return [c, R(p), R(re), { content: p ? Math.round(re / p * 100) + '%' : re ? 'não orçado' : '—', styles: { halign: 'right' } }]; }), ['Total', R(r.orcTotal), R(r.custoObra + r.custoVenda + r.adm), { content: r.orcTotal ? Math.round((r.custoObra + r.custoVenda + r.adm) / r.orcTotal * 100) + '%' : '—', styles: { halign: 'right' } }]);
+  tbl(doc, doc.lastAutoTable.finalY + 6, ['Sócio', { content: '% na obra', styles: { halign: 'right' } }, { content: 'Aportou', styles: { halign: 'right' } }, { content: 'Parte do lucro', styles: { halign: 'right' } }],
+    partObra(o).map(p => [p.s.nome, { content: num(Math.round(p.pct * 10) / 10) + '%', styles: { halign: 'right' } }, R(p.aporte), R(r.lucro * p.pct / 100)]));
+  fimPdf(doc, 'Resultado ' + o.nome, ['resultado', o.nome]);
+}
+async function pdfInvestidor(s) {
+  const l = D.lanc.filter(x => x.socio === s.id && cap(x) && efetivado(x)).sort((a, b) => dtEf(a).localeCompare(dtEf(b)));
+  const doc = await pdfBase('RELATÓRIO DO SÓCIO / INVESTIDOR', `${s.nome} • participação ${num(+s.participacao || 0)}% • gerado em ${new Date().toLocaleDateString('pt-BR')}`);
+  tbl(doc, 36, ['Data', 'Movimento', 'Obra', { content: 'Valor', styles: { halign: 'right' } }], l.map(x => [fmtData(dtEf(x)), x.tipo === 'receber' ? `Aporte (${x.sub})` : x.sub, x.obra || 'Empresa', R((x.tipo === 'receber' ? 1 : -1) * vEf(x))]),
+    ['', 'Capital na empresa (aportes - devoluções - lucros pagos)', '', R(l.reduce((a, x) => a + (x.tipo === 'receber' ? 1 : -1) * vEf(x), 0))]);
+  tbl(doc, doc.lastAutoTable.finalY + 6, ['Obra', { content: '% na obra', styles: { halign: 'right' } }, { content: 'Lucro da obra', styles: { halign: 'right' } }, { content: 'Parte do sócio', styles: { halign: 'right' } }],
+    D.obras.map(o => { const r = resultado(o), p = partObra(o).find(x => x.s.id === s.id); return [o.nome, { content: num(Math.round((p?.pct || 0) * 10) / 10) + '%', styles: { halign: 'right' } }, R(r.lucro), R(r.lucro * (p?.pct || 0) / 100)]; }));
+  fimPdf(doc, 'Relatório de ' + s.nome, ['relatorio_socio', s.nome]);
+}
+async function excel(l) {
+  await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+  const rows = l.map(x => ({ Tipo: x.tipo === 'pagar' ? 'Pagamento' : x.tipo === 'receber' ? 'Recebimento' : 'Transferência', Vencimento: x.vencimento, 'Data efetiva': dtEf(x) || '', Descrição: x.descricao, Obra: x.obra || 'Escritório', Categoria: x.categoria || '', Subcategoria: x.sub || '', 'Fornecedor/cliente': x.pessoa || '', Sócio: nomeSocio(x.socio), Conta: nomeConta(x.conta), Previsto: +x.valor, Efetivo: efetivado(x) ? vEf(x) : '', Situação: efetivado(x) ? 'efetivado' : 'em aberto' }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Lançamentos'); XLSX.writeFile(wb, 'financeiro2_' + hoje() + '.xlsx');
+}
+
+// ============================================================ EVENTOS ============================================================
+async function criarObraRapida(sel) {
+  const nome = UP(String(await campoNaPagina(sel.parentElement, { rotulo: 'Nome da nova obra:', botao: 'Criar obra' }) || '').trim());
+  if (!nome) { sel.value = ''; return; }
+  if (!D.obras.some(o => o.nome === nome)) D.obras.push(await TESTE.salvar(ABA, 'obras', { nome, inicio: hoje(), situacao: 'andamento', orcamento: {} }));
+  sel.querySelector('[value="__nova"]').insertAdjacentHTML('beforebegin', `<option>${esc(nome)}</option>`); sel.value = nome;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a],[data-aba]'); if (!b) return; const d = b.dataset, a = d.a, m = b.closest('.modal'), id = +d.id;
+  if (d.aba) { F.aba = d.aba; memF2.gravar('aba', F.aba); F.sel.clear(); return render(); }
+  if (b.tagName === 'A' || b.tagName === 'SPAN') e.preventDefault();
+  try {
+    if (a === 'mes') { F.mes = somaMes(F.mes, +d.k); F.sel.clear(); return render(); }
+    if (a === 'sit') { F.sit = d.k; return render(); } if (a === 'rec') { F.rec = d.c; F.sel.clear(); return render(); }
+    if (a === 'limpaPer') { F.de = F.ate = ''; return render(); } if (a === 'limpaSel') { F.sel.clear(); return render(); }
+    if (a === 'todosSel') { const on = b.checked; filtrados().filter(x => !efetivado(x)).forEach(x => on ? F.sel.add(x.id) : F.sel.delete(x.id)); return render(); }
+    if (a === 'novo') return formLanc(F.aba);
+    if (a === 'edita') { const x = D.lanc.find(l => l.id === id); return x.tipo === 'transf' ? toast('Transferência: apague e faça de novo.') : formLanc(x.tipo, x); }
+    if (a === 'duplica') { const x = D.lanc.find(l => l.id === id); return formLanc(x.tipo, null, { ...x, descricao: x.descricao + ' (cópia)', vencimento: x.vencimento }); }
+    if (a === 'salvaLanc') return await salvaLanc(m);
+    if (a === 'baixa') return formBaixa([id]); if (a === 'baixaLote') return formBaixa([...F.sel]); if (a === 'confBaixa') return await confBaixa(m);
+    if (a === 'estorna') { const x = D.lanc.find(l => l.id === id); if (!await confirmar(`Voltar "${x.descricao}" para em aberto?`)) return; x.pago_em = null; x.valor_pago = null; x.conferido = false; hist(x, 'estornou'); await salvarLanc(x); return render(); }
+    if (a === 'aprova') { const x = D.lanc.find(l => l.id === id); x.aprovado_em = new Date().toISOString(); x.aprovado_por = eu(); hist(x, 'aprovou'); await salvarLanc(x); toast('Aprovado.'); return render(); }
+    if (a === 'apaga') { const x = D.lanc.find(l => l.id === id); if (!await confirmar(`Apagar "${x.descricao}" (${brl(x.valor)})?`)) return; await TESTE.apagar(x.id); D.lanc = D.lanc.filter(l => l !== x); return render(); }
+    if (a === 'verAnexo') { const r = ok(await sb.storage.from('dev').createSignedUrl(d.c, 600)); return window.open(r.signedUrl, '_blank'); }
+    if (a === 'tiraAnexo') { m._anexos.splice(+d.i, 1); b.closest('span').remove(); return; }
+    // contas
+    if (a === 'conta') { if (e.target.closest('[data-a="editaConta"]')) return; F.conta = id; F.conc = null; return render(); }
+    if (a === 'editaConta') { e.stopPropagation(); return formConta(D.contas.find(c => c.id === id)); }
+    if (a === 'novaConta') return formConta(null);
+    if (a === 'salvaConta') { const g = s => m.querySelector(s).value, c = { nome: g('#cN').trim(), tipo: g('#cT'), banco: g('#cB').trim(), numero: g('#cA').trim(), saldo_inicial: r2(lerV(g('#cS')) || 0), data_inicial: g('#cDt') || hoje() };
+      if (!c.nome) return toast('Coloque o nome.'); const ex = D.contas.find(x => x.id === id);
+      if (ex) Object.assign(ex, await TESTE.salvar(ABA, 'contas', { ...ex, ...c }, ex.id)); else { const n = await TESTE.salvar(ABA, 'contas', c); D.contas.push(n); F.conta = n.id; } fecha(); return render(); }
+    if (a === 'apagaConta') { const c = D.contas.find(x => x.id === id), n = D.lanc.filter(x => x.conta === id || x.conta_dest === id).length; if (n) return toast(`${n} lançamentos usam esta conta. Mude-os antes.`);
+      if (!await confirmar(`Apagar a conta "${c.nome}"?`)) return; await TESTE.apagar(id); D.contas = D.contas.filter(x => x !== c); fecha(); return render(); }
+    if (a === 'transf') return formTransf();
+    if (a === 'salvaTransf') { const g = s => m.querySelector(s).value, t = { tipo: 'transf', conta: +g('#tDe'), conta_dest: +g('#tPa'), valor: r2(lerV(g('#tV'))), vencimento: g('#tD'), pago_em: g('#tD'), descricao: g('#tO').trim() || 'Transferência', categoria: 'Transferência', origem: 'manual' };
+      if (!t.conta || !t.conta_dest || t.conta === t.conta_dest) return toast('Escolha duas contas diferentes.'); if (!(t.valor > 0)) return toast('Coloque o valor.'); if (mesFechado(t.vencimento.slice(0, 7))) return toast('🔒 Mês fechado.');
+      await novoLanc(t); fecha(); render(); return toast('Transferência feita.'); }
+    if (a === 'pdfExtrato') return await pdfExtrato(F.conta, F.mes + '-01', diaDoMes(F.mes, 31));
+    if (a === 'fechaConc') { F.conc = null; return render(); }
+    if (a === 'marcaConc') { for (const r of F.conc.res.filter(r => r.lanc)) { r.lanc.conferido = true; hist(r.lanc, 'conferido com o extrato'); await salvarLanc(r.lanc); } toast('Marcados como conferidos.'); F.conc = null; return render(); }
+    if (a === 'criaDoExt') { const r = F.conc.res[+d.i]; return formLanc(r.valor < 0 ? 'pagar' : 'receber', null, { descricao: r.desc, vencimento: r.data, categoria: r.valor < 0 ? 'Juros e tarifas' : 'Financeiro' }) || setTimeout(() => { const mm = document.querySelector('.modal'); mm.querySelector('#lV').value = vf(Math.abs(r.valor)); mm.querySelector('#lCt').value = F.conta; }, 40); }
+    // obras
+    if (a === 'verObra') { F.aba = 'obras'; F.obraSel = id; return render(); }
+    if (a === 'novaObra') return formObra(null); if (a === 'editaObra') return formObra(D.obras.find(o => o.id === id));
+    if (a === 'salvaObra') { const g = s => m.querySelector(s).value, o = { nome: UP(g('#oN').trim()), endereco: g('#oE').trim(), blocos: +g('#oB') || null, inicio: g('#oI'), entrega: g('#oP'), situacao: g('#oS') }; if (!o.nome) return toast('Coloque o nome.');
+      const ex = D.obras.find(x => x.id === id); if (D.obras.some(x => x.nome === o.nome && x !== ex)) return toast('Já existe uma obra com esse nome.');
+      if (ex) { const ant = ex.nome; Object.assign(ex, await TESTE.salvar(ABA, 'obras', { ...ex, ...o }, ex.id)); if (ant !== o.nome) for (const x of D.lanc.filter(l => l.obra === ant)) { x.obra = o.nome; await salvarLanc(x); } }
+      else { const n = await TESTE.salvar(ABA, 'obras', { ...o, orcamento: {}, fisico: {} }); D.obras.push(n); F.obraSel = n.id; } fecha(); return render(); }
+    if (a === 'apagaObra') { const o = D.obras.find(x => x.id === id); if (!await confirmar(`Apagar a obra "${o.nome}"? Os lançamentos continuam com o nome dela.`)) return; await TESTE.apagar(id); D.obras = D.obras.filter(x => x !== o); fecha(); return render(); }
+    if (a === 'salvaOrc') { const o = D.obras.find(x => x.id === F.obraSel); o.orcamento = {}; document.querySelectorAll('[data-orc]').forEach(i => { const v = lerV(i.value); if (v > 0) o.orcamento[i.dataset.orc] = r2(v); }); Object.assign(o, await TESTE.salvar(ABA, 'obras', o, o.id)); toast('Orçamento salvo.'); return render(); }
+    if (a === 'salvaFis') { const o = D.obras.find(x => x.id === F.obraSel); o.fisico = {}; document.querySelectorAll('[data-fis]').forEach(i => { const v = lerV(i.value); if (!isNaN(v)) o.fisico[i.dataset.fis] = Math.max(0, Math.min(100, v)); }); Object.assign(o, await TESTE.salvar(ABA, 'obras', o, o.id)); toast('Andamento salvo.'); return render(); }
+    if (a === 'pdfResultado') return await pdfResultado(D.obras.find(o => o.id === F.obraSel));
+    // sócios
+    if (a === 'novoSocio') return formSocio(null); if (a === 'editaSocio') return formSocio(D.socios.find(s => s.id === id));
+    if (a === 'salvaSocio') { const s = { nome: m.querySelector('#sN').value.trim(), participacao: lerV(m.querySelector('#sP').value) || 0 }; if (!s.nome) return toast('Coloque o nome.'); const ex = D.socios.find(x => x.id === id);
+      if (ex) Object.assign(ex, await TESTE.salvar(ABA, 'socios', { ...ex, ...s }, ex.id)); else D.socios.push(await TESTE.salvar(ABA, 'socios', s)); fecha(); return render(); }
+    if (a === 'apagaSocio') { if (D.lanc.some(x => x.socio === id)) return toast('Este sócio tem lançamentos.'); await TESTE.apagar(id); D.socios = D.socios.filter(x => x.id !== id); fecha(); return render(); }
+    if (a === 'novoCap') return formLanc(d.t, null, { categoria: CAP, sub: d.s || 'Aporte de capital', descricao: d.t === 'receber' ? 'Aporte de capital' : d.s });
+    if (a === 'pdfInvestidor') return await pdfInvestidor(D.socios.find(s => s.id === id));
+    if (a === 'distribui') { const o = D.obras.find(x => x.id === id), r = resultado(o), pt = partObra(o).filter(p => p.pct > 0);
+      if (!await confirmar(`Programar a distribuição do lucro de ${o.nome} (${brl(r.lucro)})?\n\n${pt.map(p => `• ${p.s.nome}: ${brl(r.lucro * p.pct / 100)} (${num(Math.round(p.pct * 10) / 10)}%)`).join('\n')}\n\nFicam como pagamentos em aberto (Capital › Distribuição de lucro), para você pagar quando quiser.`, { botao: 'Programar', tom: 'ok' })) return;
+      D.lanc.push(...await TESTE.salvarVarios(ABA, 'lanc', pt.map(p => ({ tipo: 'pagar', descricao: `Distribuição de lucro — ${o.nome} — ${p.s.nome}`, valor: r2(r.lucro * p.pct / 100), vencimento: somaDias(hoje(), 7), obra: o.nome, categoria: CAP, sub: 'Distribuição de lucro', socio: p.s.id, origem: 'manual', hist: [{ em: new Date().toISOString(), por: eu(), o: 'programou a distribuição' }] }))));
+      toast('Distribuição programada em ⬆ Pagamentos.'); return render(); }
+    // automáticos
+    if (a === 'novaFonte') return formFonte(d.k); if (a === 'salvaFonte') return await salvaFonte(m, d.k);
+    if (a === 'apagaFonte') { const f = D.fontes.find(x => x.id === id), ab = D.lanc.filter(x => x.fonte === id && !efetivado(x));
+      if (!await confirmar(`Apagar "${f.nome}" e os ${ab.length} lançamentos dele ainda em aberto? Os já pagos/recebidos ficam.`)) return;
+      await TESTE.apagarVarios(ab.map(x => x.id)); await TESTE.apagar(id); D.lanc = D.lanc.filter(x => !ab.includes(x)); D.fontes = D.fontes.filter(x => x !== f); return render(); }
+    // relatórios
+    if (a === 'pdfExtrato2') return await pdfExtrato(+$('rConta').value, $('rDe').value, $('rAte').value);
+    if (a === 'pdfFornec') return await pdfFornec($('rDe').value, $('rAte').value);
+    if (a === 'pdfApagar') return await pdfApagar(+$('rDias').value);
+    if (a === 'busca') { F.rb = $('rB').value.trim(); F.rde = $('rbDe').value; F.rate = $('rbAte').value; F.rmin = lerV($('rmin').value) || ''; F.rmax = lerV($('rmax').value) || ''; return render(); }
+    if (a === 'limpaBusca') { F.rb = F.rde = F.rate = F.rmin = F.rmax = ''; return render(); }
+    if (a === 'excel') { const q = semAcento(F.rb || '').toUpperCase(); return await excel(D.lanc.filter(x => (!q || semAcento([x.descricao, x.pessoa, x.obra, x.categoria, x.sub].join(' ')).toUpperCase().includes(q)) && (!F.rde || x.vencimento >= F.rde) && (!F.rate || x.vencimento <= F.rate) && (!F.rmin || +x.valor >= +F.rmin) && (!F.rmax || +x.valor <= +F.rmax))); }
+    // painel
+    if (a === 'salvaCfg') { const c = { ...cfg(), limite: lerV($('cfL').value) || 0, alerta: lerV($('cfA').value) || 0 }; D.cfg = { ...(D.cfg || {}), ...c }; await salvarCfg(); toast('Ajustes salvos.'); return render(); }
+    if (a === 'fechaMes') { const ms = somaMes(hoje().slice(0, 7), -1); if (!await confirmar(`Fechar ${nomeMes(ms)}?\n\nOs lançamentos desse mês não poderão mais ser alterados (só o administrador reabre).`, { botao: 'Fechar o mês', tom: 'at' })) return;
+      D.cfg = { ...cfg(), ...(D.cfg || {}), fechados: [...new Set([...cfg().fechados, ms])] }; await salvarCfg(); return render(); }
+    if (a === 'reabre') { D.cfg = { ...cfg(), ...(D.cfg || {}), fechados: cfg().fechados.filter(x => x !== d.m) }; await salvarCfg(); return render(); }
+    if (a === 'seed') { b.disabled = true; b.textContent = 'Carregando a simulação…'; await seed(); toast('Simulação carregada.'); return render(); }
+    if (a === 'zera') { if (!await confirmar('Apagar TUDO do Financeiro 2 (só os dados de teste desta aba)?', { botao: 'Apagar tudo', perigo: true })) return; await TESTE.limpar(ABA); D = { contas: [], obras: [], socios: [], lanc: [], fontes: [], cfg: null }; return render(); }
+  } catch (err) { console.error(err); toast('Não foi possível: ' + msg(err)); }
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.sel) { t.checked ? F.sel.add(+t.dataset.sel) : F.sel.delete(+t.dataset.sel); return render(); }
+  if (t.id === 'fMes' && t.value) { F.mes = t.value; return render(); }
+  if (t.id === 'fDe' || t.id === 'fAte') { F[t.id === 'fDe' ? 'de' : 'ate'] = t.value; return render(); }
+  if (t.id === 'fObra') { F.obra = t.value; return render(); }
+  if (t.id === 'fObraSel') { F.obraSel = +t.value; return render(); }
+  if (t.value === '__nova') return criarObraRapida(t).catch(err => toast(msg(err)));
+  if (t.id === 'fExt' && t.files[0]) { const lin = lerExtrato(await t.files[0].text()); if (!lin.length) return toast('Não consegui ler o extrato (use CSV ou OFX do banco).'); F.conc = conciliar(F.conta, lin); return render(); }
+});
+let tB; document.addEventListener('input', e => { if (e.target.id === 'fBusca') { clearTimeout(tB); tB = setTimeout(() => { const p = e.target.selectionStart; F.busca = e.target.value; render(); const i = $('fBusca'); i.focus(); i.setSelectionRange(p, p); }, 250); } });
+
+// ============================================================ SIMULAÇÃO DE EXEMPLO (a mesma do PDF, com as datas até hoje) ============================================================
+async function seed() {
+  const M = k => somaMes(hoje().slice(0, 7), k - 10), dt = (k, d) => diaDoMes(M(k), d), O = 'RESIDENCIAL GIRASSOL';
+  const [pedro, marcos] = await TESTE.salvarVarios(ABA, 'socios', [{ nome: 'Pedro (sócio engenheiro)', participacao: 50 }, { nome: 'Marcos', participacao: 50 }]);
+  const [cc, apl] = await TESTE.salvarVarios(ABA, 'contas', [{ nome: 'Itaú — conta da construtora', tipo: 'corrente', banco: 'Itaú', numero: '0987 / 11223-4', saldo_inicial: 0, data_inicial: dt(0, 1) }, { nome: 'Itaú — aplicação', tipo: 'aplicacao', banco: 'Itaú', numero: 'CDB', saldo_inicial: 0, data_inicial: dt(0, 1) }]);
+  const fis = {}; [3, 7, 12, 18, 26, 35, 44, 53, 62, 70, 76].forEach((v, k) => { if (M(k) <= hoje().slice(0, 7)) fis[M(k)] = v; });
+  const [ob] = await TESTE.salvarVarios(ABA, 'obras', [{ nome: O, endereco: 'Rua das Acácias, 120 — Messejana', blocos: 2, inicio: dt(0, 1), entrega: dt(13, 28), situacao: 'andamento', fisico: fis,
+    orcamento: { 'Terreno': 280000, 'Documentação e projetos': 55000, 'Material': 760000, 'Mão de obra': 520000, 'Locações e containers': 48000, 'Administrativo': 36000, 'Impostos da obra': 61000, 'Imprevistos': 40000, 'Comissão de venda': 114000, 'Impostos sobre venda': 91200 } }]);
+  const fontes = [
+    { k: 'folha', nome: 'Folha', obra: O, conta: cc.id, valor: 24930, de: M(2), ate: M(12) },
+    { k: 'locacao', nome: 'Aluguel de 2 containers', obra: O, conta: cc.id, sub: 'Containers', pessoa: 'Loc Container CE', valor: 2400, dia: 10, de: M(1), ate: M(12) },
+    { k: 'locacao', nome: 'Aluguel de andaimes', obra: O, conta: cc.id, sub: 'Andaimes e equipamentos', pessoa: 'Andaimes Forte', valor: 4400, dia: 15, de: M(4), ate: M(11) },
+    { k: 'compra', nome: 'Esquadrias de alumínio', obra: O, conta: cc.id, sub: 'Acabamento', pessoa: 'Alumínio Nordeste', valor: 64000, parcelas: [24000, 20000, 20000], venc: dt(9, 12), intervalo: 30 },
+    ...['101', '102', '201', '202', 'B2-101', 'B2-102', 'B2-201', 'B2-202'].map((u, i) => ({ k: 'venda', nome: `Venda apto ${u}`, obra: O, conta: cc.id, unidade: `apto ${u}`, pessoa: `Cliente apto ${u}`, valor: 285000, data: dt(4 + i, 10), entrada: 10, nparc: 0, pparc: 0, fin: dt(i < 6 ? 12 : 14, 18), comissao: 5, corretor: 'Imobiliária Lar', ret: 4 }))];
+  const fs = await TESTE.salvarVarios(ABA, 'fontes', fontes); D.fontes = fs;
+  const L = fs.flatMap(f => gerar(f.k, f).map(x => ({ ...x, fonte: f.id })));
+  const P = (k, d, desc, v, cat, sub, pessoa, obra = O, forma = 'Pix') => L.push({ tipo: 'pagar', descricao: desc, valor: v, vencimento: dt(k, d), obra, categoria: cat, sub, pessoa, forma, conta: cc.id, origem: 'manual' });
+  const Rc = (k, d, desc, v, cat, sub, extra) => L.push({ tipo: 'receber', descricao: desc, valor: v, vencimento: dt(k, d), obra: O, categoria: cat, sub, conta: cc.id, origem: 'manual', ...extra });
+  Rc(0, 2, 'Aporte inicial — Pedro', 500000, CAP, 'Aporte de capital', { socio: pedro.id }); Rc(0, 2, 'Aporte inicial — Marcos', 500000, CAP, 'Aporte de capital', { socio: marcos.id });
+  Rc(6, 1, 'Novo aporte — Pedro', 500000, CAP, 'Aporte de capital', { socio: pedro.id }); Rc(6, 1, 'Novo aporte — Marcos', 500000, CAP, 'Aporte de capital', { socio: marcos.id });
+  P(0, 8, 'Compra do terreno (escritura)', 280000, 'Terreno', 'Compra do terreno', 'Vendedor do terreno', O, 'Transferência'); P(0, 12, 'Cartório — escritura e registro', 18400, 'Documentação e projetos', 'Cartório', 'Cartório 2º Ofício');
+  P(1, 15, 'Projetos arquitetônico e complementares', 26000, 'Documentação e projetos', 'Projetos', 'Arq. Lima Projetos'); P(2, 6, 'Alvará de construção', 9800, 'Documentação e projetos', 'Alvará e licenças', 'Prefeitura', O, 'Boleto');
+  P(13, 20, 'Habite-se e averbação', 8200, 'Documentação e projetos', 'Habite-se', 'Prefeitura', O, 'Boleto');
+  const mat = [0, 0, 64200, 91800, 103500, 96400, 88700, 92300, 84600, 79900, 61250, 49700], forn = ['GORDIM', 'KING CIMENTOS', 'DEP. SÃO JOSÉ', 'CERÂMICA BOA VISTA', 'AÇO NORTE'], subs = ['Básico (cimento, areia, brita)', 'Estrutura (aço, laje)', 'Alvenaria', 'Acabamento'];
+  mat.forEach((v, k) => v && [0.38, 0.27, 0.21, 0.14].forEach((p, i) => P(k, 5 + i * 6, `Material — ${forn[(k + i) % 5]}`, r2(v * p), 'Material', subs[i], forn[(k + i) % 5], O, 'Boleto')));
+  for (let k = 0; k <= 13; k++) { P(k, 10, 'Contador', 1500, 'Administrativo', 'Contador', 'Contabilidade Silva', ''); P(k, 25, 'Escritório, combustível e telefone', 1500, 'Administrativo', 'Escritório', 'Diversos', '', 'Cartão'); }
+  [[3, 6200], [5, 7400], [7, 8100], [9, 9300], [11, 10100], [13, 15600]].forEach(([k, v]) => P(k, 20, 'INSS e ISS da obra', v, 'Impostos da obra', 'INSS e ISS', 'Receita Federal / Prefeitura', O, 'Boleto'));
+  P(6, 18, 'Conserto de vazamento na laje', 7400, 'Imprevistos', 'Consertos', 'Hidro Fix'); P(9, 12, 'Troca de 120 m² de cerâmica com defeito', 11300, 'Imprevistos', 'Retrabalho', 'CERÂMICA BOA VISTA');
+  P(10, 14, 'Elevador de carga — locação e montagem', 45000, 'Locações e containers', 'Máquinas', 'Elevamax', O, 'Boleto');   // acima do limite: precisa de aprovação
+  L.push({ tipo: 'transf', descricao: 'Aplicação do caixa parado', valor: 300000, vencimento: dt(0, 3), pago_em: dt(0, 3), conta: cc.id, conta_dest: apl.id, categoria: 'Transferência', origem: 'manual' });
+  L.push({ tipo: 'transf', descricao: 'Resgate da aplicação', valor: 300000, vencimento: dt(5, 28), pago_em: dt(5, 28), conta: apl.id, conta_dest: cc.id, categoria: 'Transferência', origem: 'manual' });
+  for (let k = 1; k <= 5; k++) L.push({ tipo: 'receber', descricao: 'Rendimento do CDB', valor: 2850, vencimento: dt(k, 28), obra: O, categoria: 'Financeiro', sub: 'Rendimento de aplicação', conta: apl.id, origem: 'manual' });
+  // o que já venceu fica pago na data do vencimento (deixa 2 vencidos e o elevador para mostrar os avisos)
+  const deixa = new Set(['INSS e ISS da obra@' + dt(9, 20)]);
+  L.forEach(x => { x.hist ??= [{ em: new Date().toISOString(), por: 'Simulação', o: 'criou' }];
+    if (x.tipo !== 'transf' && x.vencimento < hoje() && !deixa.has(x.descricao + '@' + x.vencimento) && !(x.descricao.startsWith('Material') && x.vencimento.slice(0, 7) === hoje().slice(0, 7) && x.vencimento > somaDias(hoje(), -5))) { x.pago_em = x.vencimento; x.conta ??= cc.id; } });
+  const pg = L.find(x => x.descricao === 'Alvará de construção'); if (pg) { pg.valor_pago = 10290; pg.hist.push({ em: new Date().toISOString(), por: 'Simulação', o: 'pagou com 5% de multa (atraso)' }); }
+  const ds = L.find(x => x.descricao.startsWith('Material — AÇO NORTE')); if (ds) ds.valor_pago = r2(ds.valor * 0.97);
+  D.lanc = await TESTE.salvarVarios(ABA, 'lanc', L);
+  D.socios = [pedro, marcos]; D.contas = [cc, apl]; D.obras = [ob]; F.conta = cc.id; F.obraSel = ob.id;
+  D.cfg = await TESTE.salvar(ABA, 'cfg', { limite: 20000, alerta: 150000, fechados: [M(0), M(1)] });
+}
+
+// ============================================================ ABRIR ============================================================
+(async () => {
+  await abrirDev();
+  try {
+    const [contas, obras, socios, lanc, fontes, cf] = await Promise.all(['contas', 'obras', 'socios', 'lanc', 'fontes', 'cfg'].map(c => TESTE.listar(ABA, c)));
+    D = { contas, obras, socios, lanc, fontes, cfg: cf[0] || null };
+  } catch (e) { toast('Rode o banco_de_dados.sql novo no Supabase: ' + msg(e)); }
+  render(); TMC.mostrarPagina();
+})().catch(TMC.falhaAoAbrir);
