@@ -60,6 +60,8 @@ small.fora{display:block;font-size:11px;color:#8a4b0f}small.fora a{color:#174a8c
 .ent .t i{display:block;font-size:12px;font-style:normal;background:var(--fundo);border-radius:4px;padding:2px 6px;margin-top:3px}
 .ent .v{text-align:right;white-space:nowrap}
 .ent .v b{display:block}
+.ent .btnChegou{margin-top:6px;border:0;border-radius:999px;background:var(--oliva);color:#fff;font-weight:600;padding:8px 14px;font-size:14px;cursor:pointer}
+.ent .desf{margin-top:4px;border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;padding:2px 0}
 .ent .v small{color:#6b7163;font-size:12px}
 .ent .del{border:1px solid var(--borda);background:#fff;border-radius:6px;padding:3px 7px;margin-top:4px}
 .pill{font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px}
@@ -78,7 +80,7 @@ small.fora{display:block;font-size:11px;color:#8a4b0f}small.fora a{color:#174a8c
 .abas button{flex:1;min-width:0;border:1px solid var(--oliva);background:#fff;color:var(--oliva);border-radius:10px;padding:9px 6px;font-size:14px}
 .abas button[aria-pressed="true"]{background:var(--oliva);color:#fff;font-weight:600}
 .tela{display:flex;flex-direction:column;gap:12px}
-@media (max-width:560px){.abas{display:grid;grid-template-columns:1fr 1fr}.abas button{font-size:13px;padding:8px 3px}}
+@media (max-width:560px){.abas{display:grid;grid-template-columns:1fr 1fr}.abas button:last-child:nth-child(odd){grid-column:1/-1}.abas button{font-size:13px;padding:8px 3px}}
 /* ✅ Comprados */
 .cpF{display:flex;gap:8px;flex-wrap:wrap}.cpF select{flex:1 1 170px;padding:9px;border:1px solid var(--borda);border-radius:8px;background:#fff;font:inherit}
 .cpK{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.cpK div{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:10px 12px}.cpK small{display:block;color:#6b7163;font-size:12.5px}.cpK b{font-size:19px}.cpK .g b{color:#2f7a3f}.cpK .r b{color:#b4532a}
@@ -184,7 +186,7 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
   <a class="btnlink" id="linkInicio" href="index.html" hidden>Início</a>
   <button id="btnSair" type="button">Sair</button>
 </header>
-<div class="abas" id="abas"><button type="button" data-aba="compras" aria-pressed="true">🛒 Lista de compras</button><button type="button" data-aba="cotacoes" aria-pressed="false">📨 Cotações</button><button type="button" data-aba="comprados" aria-pressed="false">✅ Comprados</button><button type="button" data-aba="chegada" aria-pressed="false">🚚 Entregas</button></div>
+<div class="abas" id="abas"><button type="button" data-aba="compras" aria-pressed="true">🛒 Lista de compras</button><button type="button" data-aba="cotacoes" aria-pressed="false">📨 Cotações</button><button type="button" data-aba="comprados" aria-pressed="false">✅ Comprados</button><button type="button" data-aba="chegada" aria-pressed="false">🚚 Entregas</button><button type="button" data-aba="pagamentos" aria-pressed="false">💰 Pagamentos</button></div>
 <main>
   <section class="card obrabox">
     <label class="f" for="obra" style="margin-top:0">1. Obra</label>
@@ -193,46 +195,58 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
   </section>
   <div class="tela" id="telaChegada">
 
+  <section class="card">
+    <h2 id="tituloAg">2. Aguardando chegada</h2>
+    <div id="aguardando"></div>
+    <p class="nota">Quando o material chegar, toque em <b>🚚 Chegou</b>: a data e a hora ficam gravadas na hora, ele entra no <b>estoque da obra</b> e vai para <b>💰 Pagamentos</b>.</p>
+  </section>
   <section class="card editor">
-    <h2>2. Registrar material que chegou</h2>
+    <h2>3. Solicitar material</h2>
     <label class="f" for="forn">Fornecedor</label><input type="text" id="forn" list="fornList" autocomplete="off" autocapitalize="characters" placeholder="Nome do fornecedor"><datalist id="fornList"></datalist>
     <label class="f">Material</label>
     <div class="mats" id="mats"></div>
     <div class="grid2">
       <div><label class="f" for="qtd" id="lbQtd">Quantidade (carradas)</label>
         <div class="qtd"><button type="button" id="menos" aria-label="Diminuir">−</button><input id="qtd" inputmode="decimal" value="1" aria-label="Quantidade"><button type="button" id="mais" aria-label="Aumentar">+</button></div></div>
-      <div><label class="f" for="obs">Observação (opcional)</label><textarea id="obs" lang="pt-BR" spellcheck="true" placeholder="Ex.: caminhão chegou com meia carrada, faltou 1 saco"></textarea></div>
+      <div><label class="f" for="obs">Observação (opcional)</label><textarea id="obs" lang="pt-BR" spellcheck="true" placeholder="Ex.: entregar de manhã, descarregar no bloco 2"></textarea></div>
     </div>
     <div class="preco" id="precoBox" hidden>
       <div><label class="f" for="precoUn" id="lbPreco">Preço unitário (R$)</label><input id="precoUn" inputmode="decimal" placeholder="0,00"></div>
       <div><label class="f" for="unidade">Unidade</label><input type="text" id="unidade" list="unidList" autocomplete="off"><datalist id="unidList"><option value="saco"><option value="milheiro"><option value="unidade"><option value="m²"><option value="caixa"><option value="lata"><option value="galão"></datalist></div>
     </div>
-    <div class="calc"><div><small>Data e hora (automática)</small><div id="agora"></div></div><div style="text-align:right"><small id="conta"></small><b id="valor"></b></div></div>
+    <div class="calc"><div><small>Pedido em (automático)</small><div id="agora"></div></div><div style="text-align:right"><small id="conta"></small><b id="valor"></b></div></div>
     <p class="err" id="erro" role="alert"></p>
-    <button class="btn" id="registrar" type="button">Registrar chegada</button>
+    <button class="btn" id="registrar" type="button">Solicitar material</button>
   </section>
 
   <section class="card">
-    <h2 id="tituloEnt">Entregas</h2>
-    <div class="filtros"><div class="chips" id="status"></div><select id="fFornecedor" aria-label="Fornecedor"></select></div>
-    <div class="resumo" id="resumo"></div>
-    <div id="lista"></div>
+    <h2 id="tituloCh">4. Chegaram</h2>
+    <div id="chegaram"></div>
   </section>
 
   <section class="card" id="secTotais" hidden>
     <h2 id="tituloTot">Comprado nesta obra</h2>
     <div id="totais"></div>
-    <p class="nota">Soma de tudo o que <b>chegou</b> nesta obra (pago ou a pagar). Cada entrega entra no <b>estoque da obra</b> assim que é registrada. Com o tempo, vira a base para saber quanto um bloco (4 apartamentos) gasta.</p>
+    <p class="nota">Soma de tudo o que <b>chegou</b> nesta obra (pago ou a pagar). Cada entrega entra no <b>estoque da obra</b> quando você toca em <b>Chegou</b>. Com o tempo, vira a base para saber quanto um bloco (4 apartamentos) gasta.</p>
   </section>
   <section class="card" id="secPrecos">
     <h2>Tabela de preços (por carrada)</h2>
     <div class="precos" id="precos"></div>
-    <p class="nota">Cada entrega guarda o preço do dia em que chegou. Mudar o preço aqui vale só para as próximas entregas.</p>
+    <p class="nota">Cada entrega guarda o preço do dia em que foi solicitada. Mudar o preço aqui vale só para as próximas entregas.</p>
   </section>
   </div>
   <div class="tela" id="telaCompras" hidden><div class="tela" id="appC"></div></div>
   <div class="tela" id="telaCot" hidden></div>
   <div class="tela" id="telaComp" hidden></div>
+  <div class="tela" id="telaPag" hidden>
+  <section class="card">
+    <h2 id="tituloEnt">Pagamentos</h2>
+    <div class="filtros"><div class="chips" id="status"></div><select id="fFornecedor" aria-label="Fornecedor"></select></div>
+    <div class="resumo" id="resumo"></div>
+    <div id="lista"></div>
+    <p class="nota">Aqui só aparece o material que <b>já chegou</b>. Marque as entregas, gere o PDF para o fornecedor conferir e, depois de pagar, toque em <b>✓ Marcar como pagas</b> (só Irisvan e Tiago).</p>
+  </section>
+  </div>
 </main>
 <div class="fab"><button class="btn" id="gerar" type="button" style="margin-top:0"></button></div>
 </div>
@@ -268,8 +282,8 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
 <script>
 const mem = memoria('tmc_mat_');
 let perfil, editor = false, aoVivo = false, obras = [], precos = [], entregas = [];
-{ const q = new URLSearchParams(location.search); if (q.get('obra')) mem.gravar('obra', q.get('obra')); if (q.get('aba')) mem.gravar('aba2', q.get('aba') === 'compras' ? 'compras' : 'chegada'); }   // vindo de um aviso do Início
-const ABAS_C = ['compras', 'cotacoes', 'comprados', 'chegada'];   // 🛒 Lista → 📨 Cotações → ✅ Comprados • 🚚 Entregas
+{ const q = new URLSearchParams(location.search); if (q.get('obra')) mem.gravar('obra', q.get('obra')); if (q.get('aba')) mem.gravar('aba2', ['compras', 'pagamentos'].includes(q.get('aba')) ? q.get('aba') : 'chegada'); }   // vindo de um aviso do Início
+const ABAS_C = ['compras', 'cotacoes', 'comprados', 'chegada', 'pagamentos'];   // 🛒 Lista → 📨 Cotações → ✅ Comprados • 🚚 Entregas (pedido → chegou) → 💰 Pagamentos
 const st = { obra: mem.ler('obra'), material: '', status: 'apagar', fornecedor: '', sel: new Set(), aba: ABAS_C.includes(new URLSearchParams(location.search).get('aba')) ? new URLSearchParams(location.search).get('aba') : ABAS_C.includes(mem.ler('aba2')) ? mem.ler('aba2') : 'compras' };
 const data = d => new Date(d).toLocaleDateString('pt-BR');
 const hora = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -280,6 +294,7 @@ const precoDe = m => precos.find(p => p.material === m)?.preco ?? 0;
 // Carradas (areia, brita…): preço fixo da tabela, por carrada. As duas ficam na mesma aba 🚚 Entregas de material.
 const OUTROS = [{ m: 'CIMENTO', un: 'saco' }, { m: 'GESSO', un: 'saco' }, { m: 'TELHA', un: 'milheiro' }, { m: 'TIJOLO', un: 'milheiro' }, { m: 'TIJOLO BRANCO', un: 'milheiro' }, { m: 'CERÂMICA', un: 'm²' }, { m: 'TINTA', un: 'lata' }];
 const unid = x => x.unidade || 'carrada';
+const chegou = x => !!x.chegada_em, quando = x => x.chegada_em || x.criado_em;   // pedido → chegou (data e hora da chegada)
 const ehOutros = () => OUTROS.some(o => o.m === st.material);          // material escolhido é de outro fornecedor
 const ultimo = m => entregas.find(x => x.material === m && unid(x) !== 'carrada');           // entregas vêm da mais nova para a mais antiga
 // valor em reais: "1.250" e "1.250,50" = milhar com ponto; "2,5" ou "2.5" = decimal
@@ -303,7 +318,7 @@ function prepara() {
   obras = obras.filter(o => !o.finalizada_em || entregas.some(x => x.obra === o.nome && !x.pago_em));
   if (!obras.some(o => o.nome === st.obra)) st.obra = obras[0]?.nome || '';
   st.material = precos[0]?.material || '';
-  entregas.filter(x => !x.pago_em).forEach(x => st.sel.add(x.id));     // a pagar já vêm marcadas para o PDF
+  entregas.filter(x => chegou(x) && !x.pago_em).forEach(x => st.sel.add(x.id));     // chegou e não foi paga: já vem marcada para o PDF
 }
 
 // ===== REGISTRAR CHEGADA =====
@@ -342,40 +357,42 @@ $('registrar').onclick = async () => {
   $('erro').textContent = '';
   const b = $('registrar'); b.disabled = true;
   try {
-    // data e hora vêm do servidor (criado_em = agora)
+    // pedido: data e hora vêm do servidor (criado_em = agora). Chegada fica vazia até tocar em "Chegou".
     const nova = ok(await sb.from('material_entregas').insert({ obra: st.obra, fornecedor, material: st.material, quantidade: q, preco, unidade, observacao: $('obs').value.trim(), criado_por: perfil.nome }).select().single());
     nova.quantidade = +nova.quantidade; nova.preco = +nova.preco;
-    entregas.unshift(nova); st.sel.add(nova.id);
+    entregas.unshift(nova);
     $('qtd').value = '1'; $('obs').value = ''; desenhaMats(); calcula(); render();
-    toast(`Registrado em ${st.obra}: ${num(q)} × ${st.material} — ${brl(valor(nova))}. Já entrou no estoque da obra.`);
-  } catch (e) { $('erro').textContent = 'Não foi possível registrar: ' + msg(e); }
+    toast(`Solicitado para ${st.obra}: ${num(q)} × ${st.material} — ${brl(valor(nova))}. Quando chegar, toque em 🚚 Chegou.`);
+  } catch (e) { $('erro').textContent = 'Não foi possível solicitar: ' + msg(e); }
   b.disabled = false;
 };
 
 // ===== ENTREGAS =====
 const daObra = () => entregas.filter(x => x.obra === st.obra);
+const chegaram = () => daObra().filter(chegou);                       // 💰 Pagamentos: só o que já chegou
 const doFiltro = l => l.filter(x => !st.fornecedor || x.fornecedor === st.fornecedor);
-const selecionadas = () => doFiltro(daObra()).filter(x => !x.pago_em && st.sel.has(x.id));
+const selecionadas = () => doFiltro(chegaram()).filter(x => !x.pago_em && st.sel.has(x.id));
 // Cópia no aparelho: a página abre na hora com ela e se atualiza com o banco em seguida
 const guardar = () => ({ obras, precos, entregas });
 const restaurar = d => { ({ obras, precos, entregas } = d); prepara(); };
 function render() {
   if (aoVivo) copia.gravarDepois('material', perfil, guardar);     // mantém a cópia com as últimas entregas
   $('obra').innerHTML = obras.map(o => `<option value="${esc(o.nome)}" ${o.nome === st.obra ? 'selected' : ''}>${esc(o.nome)}${o.finalizada_em ? ' (entregue, entrega a pagar)' : ''}</option>`).join('') || '<option value="">Cadastre a obra em Obras › Cadastro</option>';
-  $('tituloEnt').textContent = `3. Entregas de ${st.obra || '—'}`;
-  $('registrar').textContent = `Registrar chegada em ${st.obra || '—'}`;
-  const todosForn = [...new Set(entregas.map(x => x.fornecedor))].sort(), fornObra = [...new Set(daObra().map(x => x.fornecedor))].sort();
+  $('tituloEnt').textContent = `Pagamentos de ${st.obra || '—'}`;
+  $('registrar').textContent = `Solicitar material para ${st.obra || '—'}`;
+  desenhaChegada();
+  const todosForn = [...new Set(entregas.map(x => x.fornecedor))].sort(), fornObra = [...new Set(chegaram().map(x => x.fornecedor))].sort();
   $('fornList').innerHTML = todosForn.map(f => `<option value="${esc(f)}">`).join('');
   if (st.fornecedor && !fornObra.includes(st.fornecedor)) st.fornecedor = '';
   $('fFornecedor').innerHTML = '<option value="">Todos os fornecedores</option>' + fornObra.map(f => `<option ${f === st.fornecedor ? 'selected' : ''}>${esc(f)}</option>`).join('');
   $('status').innerHTML = [['apagar', 'A pagar'], ['pagas', 'Pagas'], ['todas', 'Todas']].map(([k, t]) => `<button type="button" data-s="${k}" aria-pressed="${k === st.status}">${t}</button>`).join('');
-  const apagar = doFiltro(daObra()).filter(x => !x.pago_em);
-  const lista = doFiltro(daObra()).filter(x => st.status === 'todas' || (st.status === 'pagas') === !!x.pago_em);
+  const apagar = doFiltro(chegaram()).filter(x => !x.pago_em);
+  const lista = doFiltro(chegaram()).filter(x => st.status === 'todas' || (st.status === 'pagas') === !!x.pago_em);
   $('resumo').innerHTML = `<div><small>A pagar${st.fornecedor ? ' • ' + esc(st.fornecedor) : ''}</small><b>${brl(somaValor(apagar))}</b></div><div><small>Entregas a pagar</small><b>${apagar.length}</b></div>`;
   $('lista').innerHTML = lista.map(x => `<div class="ent">${x.pago_em ? '<span class="vazio-ck"></span>' : `<input type="checkbox" data-sel="${x.id}" ${st.sel.has(x.id) ? 'checked' : ''} aria-label="Incluir no PDF">`}
-    <div class="t"><b>${num(x.quantidade)} × ${esc(x.material)}</b><small>${data(x.criado_em)} às ${hora(x.criado_em)} • ${esc(x.fornecedor)}${x.criado_por ? ' • ' + esc(x.criado_por) : ''}</small>${x.observacao ? `<i>📝 ${esc(x.observacao)}</i>` : ''}${x.pago_em ? `<small class="pagoPor">💰 Marcada como paga por <span style="font-weight:700">${esc(x.pago_por || "—")}</span> em ${data(x.pago_em)} às ${hora(x.pago_em)}</small>` : ''}</div>
+    <div class="t"><b>${num(x.quantidade)} × ${esc(x.material)}</b><small>Chegou ${data(x.chegada_em)} às ${hora(x.chegada_em)} • ${esc(x.fornecedor)}${x.chegada_por ? ' • ' + esc(x.chegada_por) : ''}</small>${x.observacao ? `<i>📝 ${esc(x.observacao)}</i>` : ''}${x.pago_em ? `<small class="pagoPor">💰 Marcada como paga por <span style="font-weight:700">${esc(x.pago_por || "—")}</span> em ${data(x.pago_em)} às ${hora(x.pago_em)}</small>` : ''}</div>
     <div class="v"><b>${brl(valor(x))}</b><small>${brl(x.preco)}/${esc(unid(x))}</small><br><span class="pill ${x.pago_em ? 'pago' : 'apagar'}">${x.pago_em ? 'paga em ' + data(x.pago_em) : 'a pagar'}</span>
-      ${x.pago_em ? '' : `<br><button class="del editor" data-del="${x.id}" type="button" aria-label="Excluir entrega">🗑</button>`}</div></div>`).join('')
+</div></div>`).join('')
     || `<p class="vazio">Nenhuma entrega ${st.status === 'pagas' ? 'paga' : st.status === 'apagar' ? 'a pagar' : ''} em ${esc(st.obra)}.</p>`;
   $('precos').innerHTML = precos.map(p => `<span>${esc(p.material)}</span>${editor ? `<input inputmode="decimal" data-preco="${esc(p.material)}" value="${num(p.preco)}" aria-label="Preço de ${esc(p.material)}">` : `<b>${brl(p.preco)}</b>`}`).join('');
   const sel = selecionadas();
@@ -387,7 +404,7 @@ function render() {
 // Outros fornecedores: total pago na obra por material e quanto dá por bloco (base para o modelo de 1 bloco)
 function desenhaTotais() {
   const o = obras.find(x => x.nome === st.obra), tot = {};
-  daObra().forEach(x => { const k = x.material + '|' + unid(x); const r = (tot[k] ??= { m: x.material, un: unid(x), q: 0, v: 0 }); r.q += x.quantidade; r.v += valor(x); });
+  chegaram().forEach(x => { const k = x.material + '|' + unid(x); const r = (tot[k] ??= { m: x.material, un: unid(x), q: 0, v: 0 }); r.q += x.quantidade; r.v += valor(x); });
   const l = Object.values(tot).sort((a, b) => a.m.localeCompare(b.m));
   $('tituloTot').textContent = `Comprado em ${st.obra || '—'}`;
   $('totais').innerHTML = l.length ? `<div class="tot">${l.map(r => `<span>${esc(r.m)}</span><b>${num(r.q)} ${esc(r.un)}</b><small>${o?.blocos ? `${num(r.q / o.blocos)} por bloco` : brl(r.v)}</small>`).join('')}</div>
@@ -396,9 +413,9 @@ function desenhaTotais() {
 // ===== ABAS: 🛒 Lista de compras | 🚚 Entregas de material (carradas e outros fornecedores) =====
 function mostraAba() {
   document.querySelectorAll('#abas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.aba === st.aba));
-  $('telaChegada').hidden = st.aba !== 'chegada'; $('telaCompras').hidden = st.aba !== 'compras'; $('telaCot').hidden = st.aba !== 'cotacoes'; $('telaComp').hidden = st.aba !== 'comprados';
+  $('telaChegada').hidden = st.aba !== 'chegada'; $('telaPag').hidden = st.aba !== 'pagamentos'; $('telaCompras').hidden = st.aba !== 'compras'; $('telaCot').hidden = st.aba !== 'cotacoes'; $('telaComp').hidden = st.aba !== 'comprados';
   document.querySelector('.obrabox').hidden = st.aba === 'cotacoes' || st.aba === 'comprados';   // Cotações e Comprados mostram todas as obras
-  document.querySelector('.fab').hidden = st.aba !== 'chegada';
+  document.querySelector('.fab').hidden = st.aba !== 'pagamentos';
   if (st.aba === 'compras') renderC(); else $('fabC').hidden = true;
   if (st.aba === 'cotacoes') abreCotacoes();
   if (st.aba === 'comprados') rComprados();
@@ -420,12 +437,45 @@ $('obra').onchange = () => { st.obra = $('obra').value; mem.gravar('obra', st.ob
 $('status').onclick = e => { const b = e.target.closest('button'); if (b) { st.status = b.dataset.s; render(); } };
 $('fFornecedor').onchange = () => { st.fornecedor = $('fFornecedor').value; render(); };
 $('lista').onchange = e => { const id = +e.target.dataset.sel; if (!id) return; e.target.checked ? st.sel.add(id) : st.sel.delete(id); render(); };
-$('lista').onclick = async e => {
-  const b = e.target.closest('[data-del]'); if (!b) return;
-  const x = entregas.find(y => y.id == b.dataset.del);
-  if (!await confirmar(`Excluir a entrega de ${num(x.quantidade)} × ${x.material} (${data(x.criado_em)} às ${hora(x.criado_em)})?\n\nA entrada dela no estoque da obra também sai.`)) return;
-  try { ok(await sb.from('material_entregas').delete().eq('id', x.id)); entregas = entregas.filter(y => y.id !== x.id); st.sel.delete(x.id); render(); toast('Entrega excluída.'); }
-  catch (err) { toast('Não foi possível excluir: ' + msg(err)); }
+// 🚚 Entregas: pedidos aguardando (Chegou / cancelar) e o que chegou (desfazer chegada, se ainda não foi paga)
+function linhaEnt(x, botoes) {
+  return `<div class="ent"><div class="t"><b>${num(x.quantidade)} × ${esc(x.material)}</b><small>${esc(x.fornecedor)} • pedido ${data(x.criado_em)} às ${hora(x.criado_em)}${x.criado_por ? ' por ' + esc(x.criado_por) : ''}</small>`
+    + (chegou(x) ? `<small>🚚 Chegou ${data(x.chegada_em)} às ${hora(x.chegada_em)}${x.chegada_por ? ' • ' + esc(x.chegada_por) : ''}</small>` : '')
+    + (x.observacao ? `<i>📝 ${esc(x.observacao)}</i>` : '') + `</div><div class="v"><b>${brl(valor(x))}</b><small>${brl(x.preco)}/${esc(unid(x))}</small>${botoes}</div></div>`;
+}
+function desenhaChegada() {
+  const ag = daObra().filter(x => !chegou(x)).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+  const ch = chegaram().sort((a, b) => quando(b).localeCompare(quando(a))), mostra = st.verTudo ? ch : ch.slice(0, 10);
+  $('tituloAg').textContent = `2. Aguardando chegada${ag.length ? ' (' + ag.length + ')' : ''}`;
+  $('tituloCh').textContent = `4. Chegaram em ${st.obra || '—'}`;
+  $('aguardando').innerHTML = ag.map(x => linhaEnt(x, `<br><button class="btnChegou editor" data-chegou="${x.id}" type="button">🚚 Chegou</button><button class="del editor" data-del="${x.id}" type="button" aria-label="Cancelar pedido">🗑</button>`)).join('')
+    || `<p class="vazio">Nenhum material aguardando em ${esc(st.obra || '—')}.</p>`;
+  $('chegaram').innerHTML = mostra.map(x => linhaEnt(x, `<br><span class="pill ${x.pago_em ? 'pago' : 'apagar'}">${x.pago_em ? 'paga em ' + data(x.pago_em) : 'a pagar'}</span>`
+      + (x.pago_em ? '' : `<br><button class="desf editor" data-desf="${x.id}" type="button">↩ não chegou</button>`))).join('')
+    + (ch.length > 10 && !st.verTudo ? `<button class="claro" id="verTudo" type="button" style="margin-top:8px">Ver todas (${ch.length})</button>` : '')
+    || `<p class="vazio">Nada chegou ainda em ${esc(st.obra || '—')}.</p>`;
+}
+async function mudaChegada(x, chegada) {
+  const r = ok(await sb.from('material_entregas').update(chegada ? { chegada_em: new Date().toISOString(), chegada_por: perfil.nome } : { chegada_em: null, chegada_por: null }).eq('id', x.id).select().single());
+  Object.assign(x, r, { quantidade: +r.quantidade, preco: +r.preco });
+  chegada ? st.sel.add(x.id) : st.sel.delete(x.id);
+  render();
+}
+$('telaChegada').onclick = async e => {
+  if (e.target.id === 'verTudo') { st.verTudo = true; return render(); }
+  const b = e.target.closest('[data-chegou],[data-del],[data-desf]'); if (!b) return;
+  const x = entregas.find(y => y.id == (b.dataset.chegou || b.dataset.del || b.dataset.desf)); if (!x) return;
+  b.disabled = true;
+  try {
+    if (b.dataset.chegou) { await mudaChegada(x, true); toast(`Chegou: ${num(x.quantidade)} × ${x.material} em ${data(x.chegada_em)} às ${hora(x.chegada_em)}. Entrou no estoque e foi para 💰 Pagamentos.`); }
+    else if (b.dataset.desf) {
+      if (!await confirmar(`${num(x.quantidade)} × ${x.material} NÃO chegou?\n\nVolta para "Aguardando chegada", sai do estoque da obra e sai de Pagamentos.`)) return (b.disabled = false);
+      await mudaChegada(x, false); toast('Voltou para aguardando chegada.');
+    } else {
+      if (!await confirmar(`Cancelar o pedido de ${num(x.quantidade)} × ${x.material} (${x.fornecedor}), feito em ${data(x.criado_em)} às ${hora(x.criado_em)}?`)) return (b.disabled = false);
+      ok(await sb.from('material_entregas').delete().eq('id', x.id)); entregas = entregas.filter(y => y.id !== x.id); st.sel.delete(x.id); render(); toast('Pedido cancelado.');
+    }
+  } catch (err) { b.disabled = false; toast('Não foi possível: ' + msg(err)); }
 };
 $('precos').onchange = async e => {
   const m = e.target.dataset.preco, v = lerNum(e.target.value); if (!m) return;
@@ -436,18 +486,18 @@ $('precos').onchange = async e => {
 
 // ===== PRÉVIA E PDF =====
 function resumoPdf(sel) {
-  const datas = sel.map(x => x.criado_em).sort(), porMat = {};
+  const datas = sel.map(quando).sort(), porMat = {};
   sel.forEach(x => { const r = (porMat[x.material] ??= { q: 0, v: 0 }); r.q += x.quantidade; r.v += valor(x); });
   return { fornecedores: [...new Set(sel.map(x => x.fornecedor))].join(', '), periodo: `${data(datas[0])} a ${data(datas.at(-1))}`,
            agora: new Date(), porMat, total: somaValor(sel), carradas: sel.filter(x => unid(x) === 'carrada').reduce((a, x) => a + x.quantidade, 0),
-           linhas: sel.slice().sort((a, b) => a.criado_em.localeCompare(b.criado_em)) };
+           linhas: sel.slice().sort((a, b) => quando(a).localeCompare(quando(b))) };
 }
 function folha(sel) {
   const r = resumoPdf(sel);
   return `<div class="fh"><img src="logo.jpg" alt="TMC Engenharia"><div><h3>ENTREGAS DE MATERIAL — PARA PAGAMENTO</h3><div>Conferência do fornecedor antes do pagamento</div></div></div>
     <div class="fi"><span><small>Fornecedor</small>${esc(r.fornecedores)}</span><span><small>Obra</small>${esc(st.obra)}</span><span><small>Período</small>${r.periodo}</span><span><small>Gerado em</small>${data(r.agora)} às ${hora(r.agora)}</span></div>
     <table><thead><tr><th>Data</th><th>Hora</th><th>Material</th><th class="n">Qtd.</th><th class="n">Valor un.</th><th class="n">Valor</th><th>Observação</th></tr></thead>
-      <tbody>${r.linhas.map(x => `<tr><td>${data(x.criado_em)}</td><td>${hora(x.criado_em)}</td><td>${esc(x.material)}</td><td class="n">${num(x.quantidade)}</td><td class="n">${brl(x.preco)}/${esc(unid(x))}</td><td class="n">${brl(valor(x))}</td><td class="obs">${esc(x.observacao) || '—'}</td></tr>`).join('')}</tbody>
+      <tbody>${r.linhas.map(x => `<tr><td>${data(quando(x))}</td><td>${hora(quando(x))}</td><td>${esc(x.material)}</td><td class="n">${num(x.quantidade)}</td><td class="n">${brl(x.preco)}/${esc(unid(x))}</td><td class="n">${brl(valor(x))}</td><td class="obs">${esc(x.observacao) || '—'}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="5" class="n">TOTAL A PAGAR</td><td class="n">${brl(r.total)}</td><td></td></tr></tfoot></table>
     <div class="fres"><div><h5>Resumo por material</h5><ul>${Object.entries(r.porMat).map(([m, v]) => `<li><span>${esc(m)} (${num(v.q)})</span><span>${brl(v.v)}</span></li>`).join('')}</ul></div>
       <div><h5>Totais</h5><ul><li><span>Entregas</span><span>${sel.length}</span></li>${r.carradas ? `<li><span>Carradas</span><span>${num(r.carradas)}</span></li>` : ''}<li><span><b>Total</b></span><span><b>${brl(r.total)}</b></span></li></ul></div></div>
@@ -463,7 +513,7 @@ async function gerarPdf(sel) {
   doc.text(`Período: ${r.periodo}`, 120, 38); doc.text(`Gerado em: ${data(r.agora)} às ${hora(r.agora)}`, 120, 43);
   doc.autoTable({ startY: 48, margin: { left: M, right: M, bottom: 16 }, headStyles: { fillColor: OLIVA }, styles: { fontSize: 8.5, cellPadding: 1.6, valign: 'top' },
     head: [['Data', 'Hora', 'Material', 'Qtd.', 'Valor un.', 'Valor', 'Observação']],
-    body: r.linhas.map(x => [data(x.criado_em), hora(x.criado_em), x.material, num(x.quantidade), `${brl(x.preco)}/${unid(x)}`, brl(valor(x)), x.observacao || '—']),
+    body: r.linhas.map(x => [data(quando(x)), hora(quando(x)), x.material, num(x.quantidade), `${brl(x.preco)}/${unid(x)}`, brl(valor(x)), x.observacao || '—']),
     foot: [[{ content: 'TOTAL A PAGAR', colSpan: 5, styles: { halign: 'right' } }, brl(r.total), '']],
     footStyles: { fillColor: [239, 232, 220], textColor: 20, fontStyle: 'bold', fontSize: 10 },
     columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 13 }, 2: { cellWidth: 30 }, 3: { halign: 'right', cellWidth: 12 }, 4: { halign: 'right', cellWidth: 24 }, 5: { halign: 'right', cellWidth: 26 }, 6: { textColor: 90 } } });

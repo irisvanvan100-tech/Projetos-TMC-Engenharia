@@ -256,7 +256,7 @@ const LEITURAS = {
     const [st, ps] = await Promise.all([todos(() => sb.from('crono_status').select('obra,setor,item,apto,nivel')), todos(() => sb.from('crono_pesos_obra').select('obra,setor,peso'))]);
     return { st, ps };
   },
-  material: () => todos(() => sb.from('material_entregas').select('obra,quantidade,preco').is('pago_em', null)),
+  material: () => todos(() => sb.from('material_entregas').select('obra,quantidade,preco').is('pago_em', null).not('chegada_em', 'is', null)),
   retrabalhos: () => todos(() => sb.from('pendencias').select('obra,responsavel,material').is('resolvido_em', null)).catch(() => todos(() => sb.from('pendencias').select('obra,responsavel,material'))),   // só as abertas
   estoque: async () => {
     const [mv, mo, mt, pa] = await Promise.all([movsResumo(), todos(() => sb.from('modelo_bloco').select('material,quantidade,perda')).catch(() => []), todos(() => sb.from('materiais').select('nome,categoria')).catch(() => []),
@@ -398,7 +398,7 @@ desenha = () => { if (!quadroPendente) quadroPendente = requestAnimationFrame(()
 // ===== PRECISA DA SUA ATENÇÃO: o que pede ação nesta obra, com a cor do significado =====
 function desenhaAtencao(n, ob) {
   const l = [], tag = (c, t) => `<span class="tag ${c}">${t}</span>`;
-  if (ob && n.material?.n) l.push([tag('mal', 'A pagar'), `${n.material.n} ${n.material.n === 1 ? 'entrega' : 'entregas'} de material`, reais(n.material.v), 'material.html?aba=chegada']);
+  if (ob && n.material?.n) l.push([tag('mal', 'A pagar'), `${n.material.n} ${n.material.n === 1 ? 'entrega' : 'entregas'} de material`, reais(n.material.v), 'material.html?aba=pagamentos']);
   if (ob && D.terc) { const t = D.terc.filter(x => mesma(x.obra, ob.nome)); if (t.length) l.push([tag('mal', 'A pagar'), `${t.length} ${t.length === 1 ? 'serviço' : 'serviços'} de terceirizado concluído${t.length === 1 ? '' : 's'}`, reais(t.reduce((a, x) => a + (+x.valor || 0), 0)), 'folha_ponto.html']); }
   if (ob && n.estoque?.neg.length) { const g = n.estoque.neg; l.push([tag('mal', 'Estoque'), `Saldo negativo: ${g.slice(0, 2).map(m => bonito(m).toLowerCase()).join(', ')}${g.length > 2 ? ` e mais ${g.length - 2}` : ''}`, `${g.length} ${g.length === 1 ? 'material' : 'materiais'}`, 'estoque.html']); }
   if (ob && n.fisico?.total && !n.fisico.frente) l.push([tag('at', 'Atenção'), 'Pago mais do que o executado', reais(-n.fisico.folga), 'fisico_financeiro.html']);

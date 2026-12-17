@@ -469,6 +469,15 @@ create table if not exists material_entregas (
 -- unidade do preço: 'carrada' (areia, brita…) ou saco, milheiro, m², lata… (cimento, gesso, telha, tijolo, cerâmica, tinta)
 alter table material_entregas add column if not exists unidade text not null default 'carrada';
 create index if not exists material_entregas_idx on material_entregas (obra, criado_em desc);
+-- Pedido → chegada → pagamento: a entrega nasce como SOLICITADA (criado_em = data do pedido, chegada_em vazio).
+-- Quando o material chega, clica em "Chegou": chegada_em = agora, entra no estoque e vai para Compras › Pagamentos.
+-- Entregas registradas antes desta regra já tinham chegado: chegada = data do registro (feito uma vez só, ao criar a coluna).
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'material_entregas' and column_name = 'chegada_em') then
+    alter table material_entregas add column chegada_em timestamptz, add column chegada_por text;
+    update material_entregas set chegada_em = criado_em, chegada_por = criado_por;
+  end if;
+end $$;
 
 -- Compras: o material entra no estoque da obra JÁ NA CHEGADA (quando a entrega é registrada), porque já está na obra.
 -- Vale para carradas (areia, brita, arisco…) e outros fornecedores (cimento, gesso, telha…). Pagar controla só o dinheiro.
@@ -479,20 +488,41 @@ drop function if exists entrega_paga_no_estoque();
 create or replace function entrega_no_estoque() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  -- só entra no estoque o que CHEGOU (chegada_em preenchido); pedido ainda não chegou = nada no estoque
   if tg_op = 'DELETE' then
     delete from movimentos where nota = 'Compras: entrega nº ' || old.id;
     return null;
   end if;
+  if new.chegada_em is null then
+    delete from movimentos where nota = 'Compras: entrega nº ' || new.id;
+    return null;
+  end if;
   insert into materiais (nome, categoria) values (new.material, 'MATERIAL') on conflict (nome) do nothing;
-  if tg_op = 'INSERT' then
-    insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario)
-    values ('E', new.material, new.quantidade, new.preco, new.fornecedor, 'Compras: entrega nº ' || new.id, new.obra, coalesce(new.criado_por, 'Compras'));
+  if tg_op = 'INSERT' or old.chegada_em is null then
+    insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario, criado_em)
+    values ('E', new.material, new.quantidade, new.preco, new.fornecedor, 'Compras: entrega nº ' || new.id, new.obra,
+            coalesce(new.chegada_por, new.criado_por, 'Compras'), new.chegada_em);
   else
-    update movimentos set material = new.material, quantidade = new.quantidade, preco = new.preco, fornecedor = new.fornecedor, obra = new.obra
+    update movimentos set material = new.material, quantidade = new.quantidade, preco = new.preco, fornecedor = new.fornecedor, obra = new.obra, criado_em = new.chegada_em
     where nota = 'Compras: entrega nº ' || new.id;
   end if;
   return null;
 end $$;
+-- "Chegou": data e hora vêm do banco (não do celular) e o nome de quem clicou também
+create or replace function entrega_chegada_quem() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.chegada_em is not null and old.chegada_em is null then
+    new.chegada_em := now();
+    if auth.uid() is not null then new.chegada_por := coalesce((select nome from perfis where id = auth.uid()), new.chegada_por); end if;
+  elsif new.chegada_em is null then
+    if old.pago_em is not null then raise exception 'Entrega já paga: desfaça o pagamento antes.'; end if;
+    new.chegada_por := null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists entrega_chegada_quem on material_entregas;
+create trigger entrega_chegada_quem before update of chegada_em on material_entregas for each row execute function entrega_chegada_quem();
 -- Marcar entrega como paga (ou desfazer): só o admin e quem tem paga_entregas (Irisvan e Tiago). O nome de quem marcou é gravado pelo banco.
 create or replace function entrega_pagamento_quem() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -577,9 +607,9 @@ update materiais set categoria = 'MATERIAL' where categoria = 'COMPRAS';
 -- entregas registradas antes desta regra (pagas ou não): entram no estoque uma vez só
 insert into materiais (nome, categoria) select distinct material, 'MATERIAL' from material_entregas on conflict (nome) do nothing;
 insert into movimentos (tipo, material, quantidade, preco, fornecedor, nota, obra, usuario, criado_em)
-select 'E', e.material, e.quantidade, e.preco, e.fornecedor, 'Compras: entrega nº ' || e.id, e.obra, coalesce(e.criado_por, 'Compras'), e.criado_em
+select 'E', e.material, e.quantidade, e.preco, e.fornecedor, 'Compras: entrega nº ' || e.id, e.obra, coalesce(e.criado_por, 'Compras'), e.chegada_em
 from material_entregas e
-where not exists (select 1 from movimentos m where m.nota = 'Compras: entrega nº ' || e.id);
+where e.chegada_em is not null and not exists (select 1 from movimentos m where m.nota = 'Compras: entrega nº ' || e.id);
 insert into material_precos (material, preco, ordem) select * from (values
   ('AREIA GROSSA', 1000, 1), ('ARISCO', 600, 2), ('BRITA 1/2', 1350, 3), ('BRITA 5/8', 1250, 4), ('PEDRA', 1100, 5), ('ATERRO', 300, 6)
 ) v where not exists (select 1 from material_precos)
@@ -1666,7 +1696,7 @@ drop trigger if exists todoist_lista_comprada on listas_compra;
 create trigger todoist_lista_comprada after update of comprada_em on listas_compra for each row
   when (old.comprada_em is null and new.comprada_em is not null) execute function todoist_lista_comprada();
 
--- 1b) entrega de material registrada (Compras › Entregas) → uma tarefa por entrega em "Entregas aguardadas" (você conclui no Todoist)
+-- 1b) material solicitado (Compras › Entregas) → uma tarefa por entrega em "Entregas aguardadas" (você conclui no Todoist)
 create or replace function todoist_entrega() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare proj text; un text; brl text := ''; q text;
@@ -1679,7 +1709,7 @@ begin
     || ' (R$ ' || translate(to_char(new.preco, 'FM999,999,990.00'), ',.', '.,') || ' por ' || coalesce(nullif(new.unidade, ''), 'carrada') || ')'; end if;
   insert into todoist_fila (entrega_id, obra, projeto, titulo, descricao) values (new.id, new.obra, proj,
     '🚚 ' || new.fornecedor || ' — ' || q || ' ' || un || ' de ' || new.material || ' (' || new.obra || ')',
-    'Entrega nº ' || new.id || ' registrada no sistema TMC em ' || to_char(new.criado_em at time zone 'America/Fortaleza', 'DD/MM/YYYY "às" HH24:MI')
+    'Entrega nº ' || new.id || case when new.chegada_em is null then ' solicitada' else ' registrada' end || ' no sistema TMC em ' || to_char(new.criado_em at time zone 'America/Fortaleza', 'DD/MM/YYYY "às" HH24:MI')
     || coalesce(' por ' || nullif(new.criado_por, ''), '') || E'\nObra: ' || new.obra || E'\nFornecedor: ' || new.fornecedor
     || E'\nMaterial: ' || q || ' ' || un || ' de ' || new.material || brl || coalesce(E'\nObs.: ' || nullif(trim(new.observacao), ''), ''));
   return new;
