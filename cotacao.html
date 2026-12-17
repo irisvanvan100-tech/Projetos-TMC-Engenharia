@@ -362,7 +362,7 @@ async function pdfCotacao(c, f) {
 const celular = () => /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 async function enviarPdf(x, w) {
   const c = cotAtual(), f = fornDe(x.fornecedor_id), { blob, nome } = await pdfCotacao(c, f), arq = new File([blob], nome, { type: 'application/pdf' });
-  const txt = `Olá${f.contato ? ' ' + f.contato : ''}! Aqui é da TMC Engenharia. Segue em PDF o pedido de cotação de ${c.itens.length} itens para a obra ${c.obra}${c.prazo_resposta ? `, com resposta até ${fmtData(c.prazo_resposta)}` : ''}. Por favor, mande o preço de cada item, o prazo, o frete e a forma de pagamento. Obrigado!`;
+  const txt = `Olá, ${f.nome}! Tudo bem?\n\nAqui é do setor de compras da TMC Engenharia.\n\nSegue em anexo o pedido de cotação para a obra ${c.obra}.\n\nPor gentileza, enviar a cotação com os valores.\n\nObrigado!`;
   let foi = false;
   if (!w && navigator.canShare?.({ files: [arq] }) && celular()) {
     try { await navigator.share({ files: [arq], text: txt }); foi = true; } catch (e) { if (e.name === 'AbortError') return; }
