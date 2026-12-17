@@ -28,14 +28,14 @@ function rP() {
   const semPreco = itens.filter(x => x.preco_ref == null).length;
   const lista = porOrdemCat(filtraCat(itens, cp.catMod, cp.buscaMod).filter(x => !cp.semPreco || x.preco_ref == null));
   const fora = materiais.filter(m => !modelo.some(x => x.material === m.nome));
-  const dis = editor ? '' : 'disabled';
+  const pode = editor || !!(perfil?.admin || perfil?.paga_entregas), dis = pode ? '' : 'disabled';   // Irisvan e Tiago alteram o modelo
   return `<div class="card"><b>Modelo de 1 bloco (4 apartamentos)</b>
     <p class="muted">Quantidade de cada material para 1 bloco. O previsto de cada obra é calculado com estes números. O preço daqui só é usado enquanto o material não tiver compra registrada no estoque. A lista de compras fica na página <b>Compras</b>.</p>
     <label class="muted" for="perdaPad">Perda padrão (%)</label><input id="perdaPad" inputmode="decimal" value="${num(perdaPadrao)}" ${dis} style="max-width:120px"></div>
-  <div class="card editor"><b>Acrescentar material ao modelo</b>
+  ${pode ? `<div class="card"><b>Acrescentar material ao modelo</b>
     <div class="row"><select id="mNovo"><option value="">— material —</option>${fora.map(m => `<option>${esc(m.nome)}</option>`).join('')}</select>
     <input id="mNovoQ" inputmode="decimal" placeholder="Qtd./bloco" style="max-width:120px"></div>
-    <button class="btn" id="mAdd">Acrescentar</button></div>
+    <button class="btn" id="mAdd">Acrescentar</button></div>` : ''}
   <div class="card"><input id="mBusca" placeholder="🔍 Buscar material" value="${esc(cp.buscaMod)}" autocomplete="off">
     ${chipsCat(itens, cp.catMod, 'data-mcat')}
     <label class="ck"><input type="checkbox" id="mSemPreco" ${cp.semPreco ? 'checked' : ''}> Mostrar só os sem preço (${semPreco})</label>
@@ -45,7 +45,7 @@ function rP() {
       <label>Tam. m<input data-mod="${esc(x.material)}" data-campo="comprimento" value="${x.comprimento ? num(x.comprimento) : ''}" inputmode="decimal" placeholder="—" title="Só para peça com tamanho (trilho): o preço passa a ser por metro" ${dis}></label>
       <label>Preço R$${x.comprimento ? '/m' : ''}<input data-mod="${esc(x.material)}" data-campo="preco_ref" value="${x.preco_ref != null ? num(x.preco_ref) : ''}" inputmode="decimal" placeholder="—" ${dis}></label>
       <label>Perda %<input data-mod="${esc(x.material)}" data-campo="perda" value="${x.perda != null ? num(x.perda) : ''}" inputmode="decimal" placeholder="${num(perdaPadrao)}" ${dis}></label>
-      <button class="pq editor" data-mdel="${esc(x.material)}" aria-label="Tirar do modelo">✕</button></div></div>`).join('') || '<p class="muted">Nenhum material.</p>'}</div></div>
+      ${pode ? `<button class="pq" data-mdel="${esc(x.material)}" aria-label="Tirar do modelo">✕</button>` : ''}</div></div>`).join('') || '<p class="muted">Nenhum material.</p>'}</div></div>
 `;
 }
 async function salvaCampoModelo(material, campo, valor) {

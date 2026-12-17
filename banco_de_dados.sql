@@ -1075,9 +1075,16 @@ alter table perfis enable row level security;
 create policy "ver proprio perfil" on perfis for select to authenticated using (id = (select auth.uid()));
 
 -- Materiais do Estoque: editores cadastram; renomear e apagar só o administrador
--- Modelo do bloco: todos que usam leem (Estoque, Compras, Orçamentos); só o administrador altera
+-- Modelo do bloco: todos que usam leem (Estoque, Compras, Orçamentos); só o Irisvan e o Tiago (admin ou paga_entregas) alteram
 drop policy "alterar modelo_bloco" on modelo_bloco;
-create policy "admin altera modelo" on modelo_bloco for all to authenticated using ((select eh_admin())) with check ((select eh_admin()));
+create policy "admin altera modelo" on modelo_bloco for all to authenticated
+  using ((select coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false)))
+  with check ((select coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false)));
+-- perda padrão do modelo (parametros): o Tiago também altera
+drop policy if exists "tiago altera parametros" on parametros;
+create policy "tiago altera parametros" on parametros for all to authenticated
+  using ((select coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false)))
+  with check ((select coalesce((select admin or paga_entregas from perfis where id = auth.uid()), false)));
 drop policy "alterar materiais" on materiais;
 create policy "cadastrar materiais" on materiais for insert to authenticated with check ((select pode_editar_modulo('estoque')));
 create policy "admin altera materiais" on materiais for update to authenticated using ((select eh_admin())) with check ((select eh_admin()));

@@ -136,7 +136,7 @@ tr.tot td{border-top:2px solid var(--borda);background:var(--fundo)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=20261216b"></script>
 <script src="comum.js?v=20261217a"></script>
-<script src="estoque_modelo.js?v=20261207d"></script>
+<script src="estoque_modelo.js?v=20261217a"></script>
 <script>
 
 // res = estoque somado pelo banco (1 linha por obra + material + tipo); movs = só os últimos lançamentos (aba Movimentos)
@@ -562,8 +562,8 @@ function rM() {
     <div class="hBusca"><input id="buscaH" placeholder="🔍 Buscar material no histórico" value="${esc(st.buscaH || '')}" autocomplete="off"><button type="button" class="hPdf" id="btnPdfH" title="Baixar PDF ${t === 'E' ? 'das entradas' : 'das saídas'}" aria-label="Baixar PDF ${t === 'E' ? 'das entradas' : 'das saídas'}">📄 PDF</button></div>
     <div id="hist">${linhasHist()}</div></div>`;
 }
-// Modelo do bloco: só o administrador vê e altera (o banco também só deixa o admin alterar)
-const veModelo = () => !!perfil?.admin;
+// Modelo do bloco: só o Irisvan e o Tiago (admin ou paga_entregas) veem e alteram (o banco também só deixa eles alterarem)
+const veModelo = () => !!(perfil?.admin || perfil?.paga_entregas);
 function render() {
   const ml = $('ml'); if (ml) st.lista = ml.value;
   document.querySelector('[data-tela="p"]').hidden = !veModelo(); if (st.tela === 'p' && !veModelo()) st.tela = 's';
