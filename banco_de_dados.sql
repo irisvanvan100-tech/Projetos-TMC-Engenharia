@@ -472,6 +472,9 @@ create index if not exists material_entregas_idx on material_entregas (obra, cri
 -- Pedido → chegada → pagamento: a entrega nasce como SOLICITADA (criado_em = data do pedido, chegada_em vazio).
 -- Quando o material chega, clica em "Chegou": chegada_em = agora, entra no estoque e vai para Compras › Pagamentos.
 -- Entregas registradas antes desta regra já tinham chegado: chegada = data do registro (feito uma vez só, ao criar a coluna).
+-- vários itens no mesmo pedido: as linhas do pedido têm o mesmo "pedido" (chegam juntas ou item por item)
+alter table material_entregas add column if not exists pedido text;
+create index if not exists material_entregas_pedido_idx on material_entregas (pedido);
 do $$ begin
   if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'material_entregas' and column_name = 'chegada_em') then
     alter table material_entregas add column chegada_em timestamptz, add column chegada_por text;
@@ -1699,19 +1702,25 @@ create trigger todoist_lista_comprada after update of comprada_em on listas_comp
 -- 1b) material solicitado (Compras › Entregas) → uma tarefa por entrega em "Entregas aguardadas" (você conclui no Todoist)
 create or replace function todoist_entrega() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare proj text; un text; brl text := ''; q text;
+declare proj text; linhas text; tot numeric; n int;
 begin
+  -- pedido com vários itens: UMA tarefa por pedido (a primeira linha do pedido monta a tarefa com todos os itens)
+  if new.pedido is not null and exists (select 1 from material_entregas where pedido = new.pedido and id < new.id) then return new; end if;
   select nullif(trim(todoist_projeto), '') into proj from crono_obras where upper(trim(nome)) = upper(trim(new.obra)) limit 1;
   if proj is null then return new; end if;
-  q := regexp_replace(translate(to_char(new.quantidade, 'FM999,999,990.99'), ',.', '.,'), ',$', '');   -- 2 / 1,5 / 1.000
-  un := coalesce(nullif(new.unidade, ''), 'carrada'); if new.quantidade <> 1 and un in ('carrada', 'saco', 'milheiro', 'lata') then un := un || 's'; end if;
-  if new.preco > 0 then brl := E'\nValor: R$ ' || translate(to_char(new.quantidade * new.preco, 'FM999,999,990.00'), ',.', '.,')
-    || ' (R$ ' || translate(to_char(new.preco, 'FM999,999,990.00'), ',.', '.,') || ' por ' || coalesce(nullif(new.unidade, ''), 'carrada') || ')'; end if;
+  select string_agg('• ' || regexp_replace(translate(to_char(e.quantidade, 'FM999,999,990.99'), ',.', '.,'), ',$', '') || ' '
+           || case when e.quantidade <> 1 and coalesce(nullif(e.unidade, ''), 'carrada') in ('carrada', 'saco', 'milheiro', 'lata') then coalesce(nullif(e.unidade, ''), 'carrada') || 's' else coalesce(nullif(e.unidade, ''), 'carrada') end
+           || ' de ' || e.material
+           || case when e.preco > 0 then ' — R$ ' || translate(to_char(e.quantidade * e.preco, 'FM999,999,990.00'), ',.', '.,') else '' end, E'\n' order by e.id),
+         sum(e.quantidade * e.preco), count(*)
+    into linhas, tot, n
+    from material_entregas e where (new.pedido is not null and e.pedido = new.pedido) or e.id = new.id;
   insert into todoist_fila (entrega_id, obra, projeto, titulo, descricao) values (new.id, new.obra, proj,
-    '🚚 ' || new.fornecedor || ' — ' || q || ' ' || un || ' de ' || new.material || ' (' || new.obra || ')',
-    'Entrega nº ' || new.id || case when new.chegada_em is null then ' solicitada' else ' registrada' end || ' no sistema TMC em ' || to_char(new.criado_em at time zone 'America/Fortaleza', 'DD/MM/YYYY "às" HH24:MI')
+    '🚚 ' || new.fornecedor || ' — ' || case when n = 1 then regexp_replace(substr(linhas, 3), ' — R\$.*$', '') else n || ' itens' end || ' (' || new.obra || ')',
+    'Pedido solicitado no sistema TMC em ' || to_char(new.criado_em at time zone 'America/Fortaleza', 'DD/MM/YYYY "às" HH24:MI')
     || coalesce(' por ' || nullif(new.criado_por, ''), '') || E'\nObra: ' || new.obra || E'\nFornecedor: ' || new.fornecedor
-    || E'\nMaterial: ' || q || ' ' || un || ' de ' || new.material || brl || coalesce(E'\nObs.: ' || nullif(trim(new.observacao), ''), ''));
+    || E'\n\n' || linhas || case when n > 1 and tot > 0 then E'\nTotal: R$ ' || translate(to_char(tot, 'FM999,999,990.00'), ',.', '.,') else '' end
+    || coalesce(E'\nObs.: ' || nullif(trim(new.observacao), ''), ''));
   return new;
 exception when others then return new;   -- nunca atrapalha a entrega
 end $$;

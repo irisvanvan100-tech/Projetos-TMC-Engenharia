@@ -60,7 +60,24 @@ small.fora{display:block;font-size:11px;color:#8a4b0f}small.fora a{color:#174a8c
 .ent .t i{display:block;font-size:12px;font-style:normal;background:var(--fundo);border-radius:4px;padding:2px 6px;margin-top:3px}
 .ent .v{text-align:right;white-space:nowrap}
 .ent .v b{display:block}
-.ent .btnChegou{margin-top:6px;border:0;border-radius:999px;background:var(--oliva);color:#fff;font-weight:600;padding:8px 14px;font-size:14px;cursor:pointer}
+.addBox{display:flex;align-items:flex-end}
+.btnAdd{width:100%;border:1px dashed var(--oliva);background:#fff;color:var(--oliva);border-radius:10px;padding:11px 10px;font-size:15px;font-weight:600;cursor:pointer}
+.itensPed{margin-top:12px;border:1px solid var(--borda);border-radius:10px;padding:4px 12px}
+.itensPed>p{margin:8px 0 2px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.itensPed .it{display:flex;gap:10px;align-items:center;border-top:1px solid #eee;padding:8px 0}
+.itensPed .it:first-of-type{border-top:0}
+.itensPed .it span{flex:1;min-width:0}.itensPed .it small{color:var(--muted)}
+.itensPed .it button{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer;padding:0 4px}
+.ped{border-top:1px solid #eee;padding:10px 0}
+.ped .cab{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ped .cab small{display:block;color:#6b7163;font-size:12px}
+.ped .li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0 3px 10px;border-left:3px solid var(--borda);margin-top:4px}
+.ped .li small{color:#6b7163}
+.ped .li .so{border:0;background:none;color:var(--oliva);font-size:12px;text-decoration:underline;cursor:pointer;padding:0;margin-left:6px}
+.ped .obsPed{display:block;font-size:12px;font-style:normal;background:var(--fundo);border-radius:4px;padding:2px 6px;margin-top:3px}
+.ped .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:6px;align-items:center}
+.ped .acoes .btnChegou{margin-top:0}
+.ent .btnChegou,.ped .btnChegou{margin-top:6px;border:0;border-radius:999px;background:var(--oliva);color:#fff;font-weight:600;padding:8px 14px;font-size:14px;cursor:pointer}
 .ent .desf{margin-top:4px;border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;padding:2px 0}
 .ent .v small{color:#6b7163;font-size:12px}
 .ent .del{border:1px solid var(--borda);background:#fff;border-radius:6px;padding:3px 7px;margin-top:4px}
@@ -208,12 +225,14 @@ body:has(.fabC:not([hidden])) main{padding-bottom:80px}
     <div class="grid2">
       <div><label class="f" for="qtd" id="lbQtd">Quantidade (carradas)</label>
         <div class="qtd"><button type="button" id="menos" aria-label="Diminuir">−</button><input id="qtd" inputmode="decimal" value="1" aria-label="Quantidade"><button type="button" id="mais" aria-label="Aumentar">+</button></div></div>
-      <div><label class="f" for="obs">Observação (opcional)</label><textarea id="obs" lang="pt-BR" spellcheck="true" placeholder="Ex.: entregar de manhã, descarregar no bloco 2"></textarea></div>
+      <div class="addBox"><button type="button" class="btnAdd" id="addItem">+ Adicionar ao pedido</button></div>
     </div>
     <div class="preco" id="precoBox" hidden>
       <div><label class="f" for="precoUn" id="lbPreco">Preço unitário (R$)</label><input id="precoUn" inputmode="decimal" placeholder="0,00"></div>
       <div><label class="f" for="unidade">Unidade</label><input type="text" id="unidade" list="unidList" autocomplete="off"><datalist id="unidList"><option value="saco"><option value="milheiro"><option value="unidade"><option value="m²"><option value="caixa"><option value="lata"><option value="galão"></datalist></div>
     </div>
+    <div class="itensPed" id="itensPed" hidden></div>
+    <label class="f" for="obs">Observação (opcional)</label><textarea id="obs" lang="pt-BR" spellcheck="true" placeholder="Ex.: entregar de manhã, descarregar no bloco 2"></textarea>
     <div class="calc"><div><small>Pedido em (automático)</small><div id="agora"></div></div><div style="text-align:right"><small id="conta"></small><b id="valor"></b></div></div>
     <p class="err" id="erro" role="alert"></p>
     <button class="btn" id="registrar" type="button">Solicitar material</button>
@@ -284,7 +303,7 @@ const mem = memoria('tmc_mat_');
 let perfil, editor = false, aoVivo = false, obras = [], precos = [], entregas = [];
 { const q = new URLSearchParams(location.search); if (q.get('obra')) mem.gravar('obra', q.get('obra')); if (q.get('aba')) mem.gravar('aba2', ['compras', 'pagamentos'].includes(q.get('aba')) ? q.get('aba') : 'chegada'); }   // vindo de um aviso do Início
 const ABAS_C = ['compras', 'cotacoes', 'comprados', 'chegada', 'pagamentos'];   // 🛒 Lista → 📨 Cotações → ✅ Comprados • 🚚 Entregas (pedido → chegou) → 💰 Pagamentos
-const st = { obra: mem.ler('obra'), material: '', status: 'apagar', fornecedor: '', sel: new Set(), aba: ABAS_C.includes(new URLSearchParams(location.search).get('aba')) ? new URLSearchParams(location.search).get('aba') : ABAS_C.includes(mem.ler('aba2')) ? mem.ler('aba2') : 'compras' };
+const st = { obra: mem.ler('obra'), material: '', status: 'apagar', fornecedor: '', sel: new Set(), itens: [], aba: ABAS_C.includes(new URLSearchParams(location.search).get('aba')) ? new URLSearchParams(location.search).get('aba') : ABAS_C.includes(mem.ler('aba2')) ? mem.ler('aba2') : 'compras' };
 const data = d => new Date(d).toLocaleDateString('pt-BR');
 const hora = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const valor = x => x.quantidade * x.preco;
@@ -341,28 +360,51 @@ function calcula() {
   const q = lerNum($('qtd').value) || 0, p = precoAtual(), un = ehOutros() ? ($('unidade').value.trim() || 'unidade') : 'carrada';
   $('lbQtd').textContent = `Quantidade (${un === 'carrada' ? 'carradas' : un})`; $('lbPreco').textContent = `Preço por ${un} (R$)`;
   $('agora').textContent = `${data(Date.now())} às ${hora(Date.now())}`;
-  $('conta').textContent = `${num(q)} ${un === 'carrada' ? '' : un + ' '}× ${brl(p)}`; $('valor').textContent = brl(q * p);
+  if (st.itens.length) { $('conta').textContent = `Pedido com ${st.itens.length} ${st.itens.length === 1 ? 'item' : 'itens'}`; $('valor').textContent = brl(st.itens.reduce((a, i) => a + i.quantidade * i.preco, 0)); }
+  else { $('conta').textContent = `${num(q)} ${un === 'carrada' ? '' : un + ' '}× ${brl(p)}`; $('valor').textContent = brl(q * p); }
+  desenhaItens();
 }
 $('mats').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (OUTROS.some(o => o.m === b.dataset.m)) escolheOutro(b.dataset.m); else st.material = b.dataset.m; desenhaMats(); calcula(); };
 $('qtd').oninput = calcula; $('precoUn').oninput = calcula; $('unidade').oninput = calcula;
 $('menos').onclick = () => { $('qtd').value = num(Math.max(0.5, (lerNum($('qtd').value) || 1) - 1)); calcula(); };
 $('mais').onclick = () => { $('qtd').value = num((lerNum($('qtd').value) || 0) + 1); calcula(); };
+// Pedido com vários itens: escolhe o material, a quantidade e "+ Adicionar ao pedido"; repete; depois "Solicitar pedido"
+function itemAtual() {
+  const q = lerNum($('qtd').value), preco = precoAtual(), unidade = ehOutros() ? ($('unidade').value.trim() || 'unidade') : 'carrada';
+  if (!st.material) { $('erro').textContent = 'Escolha o material.'; return null; }
+  if (!(q > 0)) { $('erro').textContent = 'Informe a quantidade.'; $('qtd').focus(); return null; }
+  if (ehOutros() && !(preco > 0)) { $('erro').textContent = `Informe o preço por ${unidade} que o fornecedor está cobrando.`; $('precoUn').focus(); return null; }
+  $('erro').textContent = '';
+  return { material: st.material, quantidade: q, preco, unidade };
+}
+function desenhaItens() {
+  const b = $('itensPed'); b.hidden = !st.itens.length;
+  b.innerHTML = st.itens.length ? `<p>Itens do pedido</p>` + st.itens.map((i, k) => `<div class="it"><span><b>${num(i.quantidade)} × ${esc(i.material)}</b><br><small>${brl(i.preco)}/${esc(i.unidade)}</small></span><b>${brl(i.quantidade * i.preco)}</b><button type="button" data-tira="${k}" aria-label="Tirar ${esc(i.material)} do pedido">✕</button></div>`).join('') : '';
+  const n = st.itens.length;
+  $('registrar').textContent = n ? `Solicitar pedido • ${n} ${n === 1 ? 'item' : 'itens'} para ${st.obra || '—'}` : `Solicitar material para ${st.obra || '—'}`;
+  $('addItem').textContent = n ? '+ Adicionar outro item' : '+ Adicionar ao pedido';
+}
+$('addItem').onclick = () => {
+  const i = itemAtual(); if (!i) return;
+  const igual = st.itens.find(x => x.material === i.material && x.unidade === i.unidade && x.preco === i.preco);
+  igual ? (igual.quantidade += i.quantidade) : st.itens.push(i);
+  $('qtd').value = '1'; calcula(); toast(`${num(i.quantidade)} × ${i.material} no pedido. Escolha o próximo ou toque em Solicitar.`);
+};
+$('itensPed').onclick = e => { const b = e.target.closest('[data-tira]'); if (!b) return; st.itens.splice(+b.dataset.tira, 1); calcula(); };
 $('registrar').onclick = async () => {
-  const q = lerNum($('qtd').value), fornecedor = UP($('forn').value.trim());
+  const fornecedor = UP($('forn').value.trim());
   if (!st.obra) { $('erro').textContent = 'Cadastre a obra em Obras › Cadastro primeiro.'; return; }
   if (!fornecedor) { $('erro').textContent = 'Informe o fornecedor.'; return $('forn').focus(); }
-  if (!(q > 0)) { $('erro').textContent = 'Informe a quantidade.'; return $('qtd').focus(); }
-  const preco = precoAtual(), unidade = ehOutros() ? ($('unidade').value.trim() || 'unidade') : 'carrada';
-  if (ehOutros() && !(preco > 0)) { $('erro').textContent = `Informe o preço por ${unidade} que o fornecedor está cobrando.`; return $('precoUn').focus(); }
+  const itens = st.itens.length ? st.itens : [itemAtual()]; if (!itens[0]) return;
   $('erro').textContent = '';
   const b = $('registrar'); b.disabled = true;
   try {
-    // pedido: data e hora vêm do servidor (criado_em = agora). Chegada fica vazia até tocar em "Chegou".
-    const nova = ok(await sb.from('material_entregas').insert({ obra: st.obra, fornecedor, material: st.material, quantidade: q, preco, unidade, observacao: $('obs').value.trim(), criado_por: perfil.nome }).select().single());
-    nova.quantidade = +nova.quantidade; nova.preco = +nova.preco;
-    entregas.unshift(nova);
-    $('qtd').value = '1'; $('obs').value = ''; desenhaMats(); calcula(); render();
-    toast(`Solicitado para ${st.obra}: ${num(q)} × ${st.material} — ${brl(valor(nova))}. Quando chegar, toque em 🚚 Chegou.`);
+    // um pedido = várias linhas com o mesmo nº de pedido. Data e hora vêm do servidor (criado_em = agora); a chegada fica vazia até "Chegou".
+    const pedido = crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2), obs = $('obs').value.trim();
+    const novas = ok(await sb.from('material_entregas').insert(itens.map(i => ({ obra: st.obra, fornecedor, ...i, observacao: obs, criado_por: perfil.nome, pedido }))).select());
+    novas.forEach(x => { x.quantidade = +x.quantidade; x.preco = +x.preco; }); entregas.unshift(...novas);
+    st.itens = []; $('qtd').value = '1'; $('obs').value = ''; desenhaMats(); calcula(); render();
+    toast(`Pedido para ${st.obra}: ${novas.length} ${novas.length === 1 ? 'item' : 'itens'} — ${brl(somaValor(novas))}. Quando chegar, toque em 🚚 Chegou.`);
   } catch (e) { $('erro').textContent = 'Não foi possível solicitar: ' + msg(e); }
   b.disabled = false;
 };
@@ -379,8 +421,7 @@ function render() {
   if (aoVivo) copia.gravarDepois('material', perfil, guardar);     // mantém a cópia com as últimas entregas
   $('obra').innerHTML = obras.map(o => `<option value="${esc(o.nome)}" ${o.nome === st.obra ? 'selected' : ''}>${esc(o.nome)}${o.finalizada_em ? ' (entregue, entrega a pagar)' : ''}</option>`).join('') || '<option value="">Cadastre a obra em Obras › Cadastro</option>';
   $('tituloEnt').textContent = `Pagamentos de ${st.obra || '—'}`;
-  $('registrar').textContent = `Solicitar material para ${st.obra || '—'}`;
-  desenhaChegada();
+  desenhaItens(); desenhaChegada();
   const todosForn = [...new Set(entregas.map(x => x.fornecedor))].sort(), fornObra = [...new Set(chegaram().map(x => x.fornecedor))].sort();
   $('fornList').innerHTML = todosForn.map(f => `<option value="${esc(f)}">`).join('');
   if (st.fornecedor && !fornObra.includes(st.fornecedor)) st.fornecedor = '';
@@ -446,34 +487,38 @@ function linhaEnt(x, botoes) {
 function desenhaChegada() {
   const ag = daObra().filter(x => !chegou(x)).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
   const ch = chegaram().sort((a, b) => quando(b).localeCompare(quando(a))), mostra = st.verTudo ? ch : ch.slice(0, 10);
-  $('tituloAg').textContent = `2. Aguardando chegada${ag.length ? ' (' + ag.length + ')' : ''}`;
+  $('tituloAg').textContent = `2. Aguardando chegada${ag.length ? ' (' + new Set(ag.map(x => x.pedido || 'e' + x.id)).size + ')' : ''}`;
   $('tituloCh').textContent = `4. Chegaram em ${st.obra || '—'}`;
-  $('aguardando').innerHTML = ag.map(x => linhaEnt(x, `<br><button class="btnChegou editor" data-chegou="${x.id}" type="button">🚚 Chegou</button><button class="del editor" data-del="${x.id}" type="button" aria-label="Cancelar pedido">🗑</button>`)).join('')
+  const peds = []; ag.forEach(x => { const k = x.pedido || 'e' + x.id, g = peds.find(p => p.k === k); g ? g.l.push(x) : peds.push({ k, l: [x] }); });
+  $('aguardando').innerHTML = peds.map(({ k, l }) => { const x = l[0], ids = l.map(y => y.id).join(',');
+    return `<div class="ped"><div class="cab"><div><b>${esc(x.fornecedor)}</b><small>Pedido ${data(x.criado_em)} às ${hora(x.criado_em)}${x.criado_por ? ' por ' + esc(x.criado_por) : ''} • ${l.length} ${l.length === 1 ? 'item' : 'itens'}</small>${x.observacao ? `<i class="obsPed">📝 ${esc(x.observacao)}</i>` : ''}</div><b>${brl(somaValor(l))}</b></div>`
+      + l.map(y => `<div class="li"><span>${num(y.quantidade)} × ${esc(y.material)} <small>${brl(y.preco)}/${esc(unid(y))}</small>${l.length > 1 ? `<button class="so editor" data-chegou="${y.id}" type="button">só este chegou</button>` : ''}</span><b>${brl(valor(y))}</b></div>`).join('')
+      + `<div class="acoes"><button class="del editor" data-del="${ids}" type="button" aria-label="Cancelar pedido">🗑</button><button class="btnChegou editor" data-chegou="${ids}" type="button">🚚 Chegou${l.length > 1 ? ' tudo' : ''}</button></div></div>`; }).join('')
     || `<p class="vazio">Nenhum material aguardando em ${esc(st.obra || '—')}.</p>`;
   $('chegaram').innerHTML = mostra.map(x => linhaEnt(x, `<br><span class="pill ${x.pago_em ? 'pago' : 'apagar'}">${x.pago_em ? 'paga em ' + data(x.pago_em) : 'a pagar'}</span>`
       + (x.pago_em ? '' : `<br><button class="desf editor" data-desf="${x.id}" type="button">↩ não chegou</button>`))).join('')
     + (ch.length > 10 && !st.verTudo ? `<button class="claro" id="verTudo" type="button" style="margin-top:8px">Ver todas (${ch.length})</button>` : '')
     || `<p class="vazio">Nada chegou ainda em ${esc(st.obra || '—')}.</p>`;
 }
-async function mudaChegada(x, chegada) {
-  const r = ok(await sb.from('material_entregas').update(chegada ? { chegada_em: new Date().toISOString(), chegada_por: perfil.nome } : { chegada_em: null, chegada_por: null }).eq('id', x.id).select().single());
-  Object.assign(x, r, { quantidade: +r.quantidade, preco: +r.preco });
-  chegada ? st.sel.add(x.id) : st.sel.delete(x.id);
+async function mudaChegada(l, chegada) {
+  const rs = ok(await sb.from('material_entregas').update(chegada ? { chegada_em: new Date().toISOString(), chegada_por: perfil.nome } : { chegada_em: null, chegada_por: null }).in('id', l.map(x => x.id)).select());
+  rs.forEach(r => { const x = entregas.find(y => y.id === r.id); if (!x) return; Object.assign(x, r, { quantidade: +r.quantidade, preco: +r.preco }); chegada ? st.sel.add(x.id) : st.sel.delete(x.id); });
   render();
 }
 $('telaChegada').onclick = async e => {
   if (e.target.id === 'verTudo') { st.verTudo = true; return render(); }
   const b = e.target.closest('[data-chegou],[data-del],[data-desf]'); if (!b) return;
-  const x = entregas.find(y => y.id == (b.dataset.chegou || b.dataset.del || b.dataset.desf)); if (!x) return;
+  const ids = String(b.dataset.chegou || b.dataset.del || b.dataset.desf).split(','), l = entregas.filter(y => ids.includes(String(y.id))); if (!l.length) return;
+  const nomes = l.map(x => `${num(x.quantidade)} × ${x.material}`).join(', ');
   b.disabled = true;
   try {
-    if (b.dataset.chegou) { await mudaChegada(x, true); toast(`Chegou: ${num(x.quantidade)} × ${x.material} em ${data(x.chegada_em)} às ${hora(x.chegada_em)}. Entrou no estoque e foi para 💰 Pagamentos.`); }
+    if (b.dataset.chegou) { await mudaChegada(l, true); toast(`Chegou: ${nomes} em ${data(l[0].chegada_em)} às ${hora(l[0].chegada_em)}. Entrou no estoque e foi para 💰 Pagamentos.`); }
     else if (b.dataset.desf) {
-      if (!await confirmar(`${num(x.quantidade)} × ${x.material} NÃO chegou?\n\nVolta para "Aguardando chegada", sai do estoque da obra e sai de Pagamentos.`)) return (b.disabled = false);
-      await mudaChegada(x, false); toast('Voltou para aguardando chegada.');
+      if (!await confirmar(`${nomes} NÃO chegou?\n\nVolta para "Aguardando chegada", sai do estoque da obra e sai de Pagamentos.`)) return (b.disabled = false);
+      await mudaChegada(l, false); toast('Voltou para aguardando chegada.');
     } else {
-      if (!await confirmar(`Cancelar o pedido de ${num(x.quantidade)} × ${x.material} (${x.fornecedor}), feito em ${data(x.criado_em)} às ${hora(x.criado_em)}?`)) return (b.disabled = false);
-      ok(await sb.from('material_entregas').delete().eq('id', x.id)); entregas = entregas.filter(y => y.id !== x.id); st.sel.delete(x.id); render(); toast('Pedido cancelado.');
+      if (!await confirmar(`Cancelar o pedido de ${l[0].fornecedor}, feito em ${data(l[0].criado_em)} às ${hora(l[0].criado_em)}?\n\n${nomes}`)) return (b.disabled = false);
+      ok(await sb.from('material_entregas').delete().in('id', l.map(x => x.id))); entregas = entregas.filter(y => !l.includes(y)); l.forEach(x => st.sel.delete(x.id)); render(); toast('Pedido cancelado.');
     }
   } catch (err) { b.disabled = false; toast('Não foi possível: ' + msg(err)); }
 };
