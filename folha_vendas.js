@@ -28,7 +28,7 @@ const FV_CSS = `.fv{width:1000px;background:#fff;color:#000;font-family:Calibri,
 .fv .fo{display:grid;grid-template-columns:1fr 260px;font-size:12px;border-top:1px solid #333}.fv .fo ol{margin:6px 0;padding-left:20px;line-height:1.6;columns:2}
 .fv .fl{border-left:1px solid #333}.fv .fl div{display:flex;gap:6px;align-items:center;padding:3px 8px}.fv .fl i{width:60px;height:16px;border:1px solid #333}
 .fv .fp{background:#a8d08d;text-align:center;font-weight:800;padding:6px;border-top:1px solid #333}.fv .fpl{display:grid;grid-template-columns:1fr 1fr}.fv .fpl.um{grid-template-columns:1fr}.fv .fpl img{width:100%;display:block}
-.fv .atu{font-size:11px;text-align:right;padding:4px 8px;color:#333}`;
+.fv .obsl{padding:4px 0 6px 18px;display:flex;flex-direction:column;gap:3px}.fv .atu{font-size:11px;text-align:right;padding:4px 8px;color:#333}`;
 function fvEstilo() { if (!document.getElementById('fvCss')) document.head.insertAdjacentHTML('beforeend', `<style id="fvCss">${FV_CSS}</style>`); }
 // d = { obra, blocos, emp, porUn: { 'Bloco 1 • Apto 101': linha de vendas }, atualizado }
 function folhaVendas(d) {
@@ -45,7 +45,7 @@ function folhaVendas(d) {
     ${e.bairro || e.cidade || e.loteamento ? `<div class="fm"><div>BAIRRO: ${esc(String(e.bairro).toUpperCase())}</div><div>CIDADE: ${esc(String(e.cidade).toUpperCase())}</div><div>LOTEAMENTO: ${esc(String(e.loteamento).toUpperCase())}</div></div>` : ''}
     <div class="fb ${fotos.length ? '' : 'so'}"><div><div class="tv">TABELA DE VENDAS</div><table><tr><th>LANÇAMENTOS</th><th>AP</th><th>TIPOLOGIA</th><th>ÁREA</th><th>VENDA</th><th>LAUDOS</th><th>SINAL</th></tr>${linhas}</table></div>
       ${fotos.length ? `<div class="fi">${fotos.map(img).join('')}</div>` : ''}</div>
-    <div class="fo"><div style="padding:4px 10px"><b>OBSERVAÇÕES:</b><ol>${e.entrega ? `<li>ENTREGAS: ${esc(String(e.entrega).toUpperCase())}</li>` : ''}${obs.map(o => `<li>${esc(o.toUpperCase())}</li>`).join('')}<li>UNIDADES HABITACIONAIS: ${d.blocos * 4}</li></ol></div>
+    <div class="fo"><div style="padding:4px 10px"><b>OBSERVAÇÕES:</b><div class="obsl">${[...(e.entrega ? [`ENTREGAS: ${String(e.entrega).toUpperCase()}`] : []), ...obs.map(o => o.toUpperCase()), `UNIDADES HABITACIONAIS: ${d.blocos * 4}`].map((t, i) => `<div>${i + 1}. ${esc(t)}</div>`).join('')}</div></div>
       <div class="fl"><b style="display:block;padding:4px 8px">QUADRO DE LEGENDA</b>${[['disp', '#00b050'], ['res', '#ffc000'], ['vend', '#ff0000'], ['breve', '#fff']].map(([s, cor]) => `<div><i style="background:${cor}"></i>${FV_NOME[s].toUpperCase()} (${c[s]})</div>`).join('')}</div></div>
     ${plantas.length ? `<div class="fp">${esc(plantas.map(p => String(p.titulo || 'Planta').toUpperCase()).join(' • '))}</div><div class="fpl ${plantas.length === 1 ? 'um' : ''}">${plantas.slice(0, 2).map(p => img(p.path)).join('')}</div>` : ''}
     <div class="atu">Atualizado em ${fmtDH(d.atualizado || new Date())} • TMC Engenharia</div></div>`;
@@ -53,10 +53,13 @@ function folhaVendas(d) {
 // Desenha a folha fora da tela e devolve o canvas (para PDF ou imagem)
 async function fvCanvas(html) {
   await carregarScript(LIBS_PDF.html2canvas);
-  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-20000px;top:0'; box.innerHTML = html; document.body.appendChild(box);
+  // A folha fica no canto (0,0), atrás da página, e a "foto" é tirada com a LARGURA DA FOLHA — não a da janela.
+  // (No celular e no Safari, com a janela estreita, a foto saía cortada pela metade.)
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;pointer-events:none'; box.innerHTML = html; document.body.appendChild(box);
   try {
     await Promise.all([...box.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
-    return await html2canvas(box.firstElementChild, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false });
+    const el = box.firstElementChild, w = el.offsetWidth, h = el.offsetHeight;
+    return await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, width: w, height: h, windowWidth: w + 40, windowHeight: Math.max(h, innerHeight), x: 0, y: 0, scrollX: 0, scrollY: 0 });
   } finally { box.remove(); }
 }
 async function fvPdf(html, nome) {
