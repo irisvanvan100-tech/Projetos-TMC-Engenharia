@@ -64,14 +64,16 @@ create table if not exists prestacao_recebimentos (
 );
 alter table lancamentos add column if not exists prestacao_id bigint references prestacoes(id);   -- vazio = está na prestação aberta
 create index if not exists lancamentos_prestacao_idx on lancamentos (prestacao_id);
--- primeira vez: cria a nº 1 (aberta) e o "Recebido (caixa)" de antes vira o primeiro recebimento dela
+-- primeira vez: cria a nº 1 (aberta)
 do $$ begin
-  if not exists (select 1 from prestacoes) then
-    insert into prestacoes (numero) values (1);
-    insert into prestacao_recebimentos (prestacao_id, data, valor, obs)
-    select (select id from prestacoes where numero = 1), current_date, recebido, 'Recebido (caixa) de antes das prestações numeradas' from caixa where recebido > 0;
-  end if;
+  if not exists (select 1 from prestacoes) then insert into prestacoes (numero) values (1); end if;
 end $$;
+-- FUNDO FIXO DE CAIXA (ex.: R$ 2.000): gasta, presta contas e recebe a REPOSIÇÃO (prestacao_recebimentos) para o caixa voltar ao fundo.
+-- Saldo em caixa = fundo − o que falta repor das prestações fechadas − o que já gastou na aberta.
+alter table caixa add column if not exists fundo numeric(12,2) not null default 2000;
+insert into caixa (id, recebido, fundo) values (1, 0, 2000) on conflict (id) do nothing;
+-- (correção) o "Recebido (caixa)" antigo NÃO é reposição: tira o recebimento que a 1ª versão criou com ele
+delete from prestacao_recebimentos where obs = 'Recebido (caixa) de antes das prestações numeradas';
 create index if not exists comprovantes_lanc_idx on comprovantes (lancamento_id);
 
 -- Categorias iniciais: só entram na primeira vez (tabela vazia). O que você excluir pelo sistema não volta.

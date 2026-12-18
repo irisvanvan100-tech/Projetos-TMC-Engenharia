@@ -79,7 +79,7 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 <div class="hide"><b id="cRec"></b><button id="bRec"></button><b id="cGasto"></b><b id="cSaldo"></b><b id="cSem"></b><b id="cQtd"></b></div>
 <div class="cards" id="cards"></div>
 <section id="sPrest" style="border:2px solid var(--olive)"></section>
-<section id="sAnt" class="hide"><h2>🗂 Prestações anteriores</h2><div class="scroll"><table><thead><tr><th>Nº</th><th>Período</th><th>Prestou em</th><th class="r">Prestado</th><th class="r">Recebido</th><th class="r">Falta</th><th>Situação</th><th></th></tr></thead><tbody id="tAnt"></tbody></table></div></section>
+<section id="sAnt" class="hide"><h2>🗂 Prestações anteriores</h2><div class="scroll"><table><thead><tr><th>Nº</th><th>Período</th><th>Prestou em</th><th class="r">Prestado</th><th class="r">Reposto</th><th class="r">Falta repor</th><th>Situação</th><th></th></tr></thead><tbody id="tAnt"></tbody></table></div></section>
 <div class="grid2">
   <section><h2>Por obra</h2><div class="scroll"><table><thead><tr><th>Obra</th><th class="r">Gasto</th><th class="r">Sem comp.</th></tr></thead><tbody id="tObra"></tbody></table></div></section>
   <section><h2>Por categoria</h2><div id="tCat"></div></section>
@@ -127,7 +127,7 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
   <div id="fLista" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px;background:#fff"></div>
   <p id="fTot" style="font-weight:700;margin:10px 0"></p>
   <p id="fJa" style="font-size:13px;margin:0 0 8px;color:var(--mute)"></p>
-  <label>Recebeu mais algum valor desta prestação? (opcional)<input id="fRec" inputmode="decimal" placeholder="R$ 0,00"></label>
+  <label>Já recebeu a reposição (toda ou uma parte)? (opcional)<input id="fRec" inputmode="decimal" placeholder="R$ 0,00"></label>
   <div id="fConta" style="margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.7"></div>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="sec" id="fCancela" type="button">Cancelar</button><button id="fOk" type="button"></button></div></dialog>
 <div class="overlay" id="ovPdf" role="dialog" aria-modal="true" aria-label="Prévia do PDF" hidden>
@@ -147,7 +147,7 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 <script src="comum.js?v=20261218a"></script>
 <script>
 const BUCKET = "comprovantes";
-let prests = [], recs = [], aberta = null, selP = null, todosL = [], euNome = '';   // prestações numeradas; selP = a que está na tela
+let fundo = 2000, prests = [], recs = [], aberta = null, selP = null, todosL = [], euNome = '';   // prestações numeradas; selP = a que está na tela
 let leitor = false, rows = [], obras = [], cad = [], antigas = [], cats = [], recebido = 0, fotos = [], urls = {}, pend = [], alvo = null, fotoAberta = null;
 const st = t => { $("st").textContent = t || ""; };
 
@@ -159,7 +159,7 @@ async function load() {
     sb.from("crono_obras").select("nome,finalizada_em").order("nome"),   // as mesmas obras de Obras › Cadastro
     sb.from("categorias").select("nome").order("nome"),
     sb.from("lancamentos").select("*").order("data", {ascending:false}).order("id", {ascending:false}),
-    sb.from("caixa").select("recebido").eq("id", 1),
+    sb.from("caixa").select("*").eq("id", 1),
     sb.from("comprovantes").select("*").order("id"),
     sb.from("obras").select("nome").order("nome"),                       // obras antigas, que não estão no sistema
     sb.from("prestacoes").select("*").order("numero"),
@@ -173,7 +173,7 @@ async function load() {
   prests = pr.error ? [] : pr.data; recs = rc.error ? [] : rc.data.map(x => ({ ...x, valor: +x.valor }));
   aberta = prests.find(x => !x.fechada_em) || null; todosL = l.data;
   if (!selP || !prests.some(x => x.id === selP)) selP = aberta?.id ?? null;
-  rows = todosL.filter(r => !aberta || prestDe(r) === selP); recebido = k.data.length ? +k.data[0].recebido : 0; fotos = fo.data; urls = {};
+  rows = todosL.filter(r => !aberta || prestDe(r) === selP); recebido = k.data.length ? +k.data[0].recebido : 0; fundo = k.data.length && k.data[0].fundo != null ? +k.data[0].fundo : 2000; fotos = fo.data; urls = {};
   if (fotos.length) { const {data} = await sb.storage.from(BUCKET).createSignedUrls(fotos.map(f => f.caminho), 3600);
     (data || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; }); }
   const sel = $("flt").value;
@@ -196,10 +196,13 @@ function rPrest() {
   const fech = prests.filter(x => x.fechada_em), p = prests.find(x => x.id === selP), lp = deP(selP);
   const prestado = fech.reduce((a, x) => a + somaV(deP(x.id)), 0), recebidoT = recs.reduce((a, x) => a + x.valor, 0), falta = Math.max(0, prestado - recebidoT);
   const faltam = fech.filter(x => somaV(deP(x.id)) - recDe(x.id).reduce((a, y) => a + y.valor, 0) > 0.005);
-  $("cards").innerHTML = `<div class="card" style="border:2px solid var(--olive)"><small>${ehAberta() ? "Prestação atual" : "Prestação"} • nº ${p.numero}</small><b>${brl(somaV(lp))}</b><span style="font-size:12px;color:var(--mute)">${ehAberta() ? "aberta" : "prestou em " + dataBR(p.fechada_em)} • ${lp.length} lançamento${lp.length === 1 ? "" : "s"}</span></div>
-    <div class="card sand"><small>Falta receber</small><b>${brl(falta)}</b><span style="font-size:12px">${faltam.length ? "da" + (faltam.length > 1 ? "s" : "") + " prestaç" + (faltam.length > 1 ? "ões" : "ão") + " nº " + faltam.map(x => x.numero).join(", ") : "nada pendente"}</span></div>
-    <div class="card"><small>Já recebido</small><b>${brl(recebidoT)}</b><span style="font-size:12px;color:var(--mute)">de ${brl(prestado)} prestados</span></div>
+  const gastoAb = somaV(deP(aberta.id)), saldo = fundo - falta - gastoAb, pv = somaV(lp), rv = recDe(selP).reduce((a, y) => a + y.valor, 0);
+  $("cards").innerHTML = `<div class="card sand"><small>Fundo do caixa</small><b>${brl(fundo)}</b><button class="sec edit" id="bFundo" type="button" style="margin-top:6px;padding:3px 10px;font-size:12px">Editar</button></div>
+    <div class="card" style="border:2px solid var(--olive)"><small>Saldo em caixa hoje</small><b class="${saldo < 0 ? "bad" : ""}">${brl(saldo)}</b><span style="font-size:12px;color:var(--mute)">fundo − falta repor − gasto da nº ${aberta.numero}</span></div>
+    <div class="card"><small>Falta repor</small><b class="${falta > 0.005 ? "bad" : ""}">${brl(falta)}</b><span style="font-size:12px;color:var(--mute)">${faltam.length ? "da" + (faltam.length > 1 ? "s" : "") + " prestaç" + (faltam.length > 1 ? "ões" : "ão") + " nº " + faltam.map(x => x.numero).join(", ") : "nada pendente"}</span></div>
+    <div class="card"><small>${ehAberta() ? "Gasto na prestação atual" : "Prestação"} • nº ${p.numero}</small><b>${brl(pv)}</b><span style="font-size:12px;color:var(--mute)">${ehAberta() ? lp.length + " lançamento" + (lp.length === 1 ? "" : "s") : `reposto ${brl(rv)} • falta ${brl(Math.max(0, pv - rv))}`}</span></div>
     <div class="card"><small>Sem comprovante</small><b>${brl(somaV(lp.filter(r => !r.comprovante)))}</b><span style="font-size:12px;color:var(--mute)">nesta prestação</span></div>`;
+  if (saldo < 0) $("cards").insertAdjacentHTML("beforeend", `<div class="card" style="grid-column:1/-1;border-color:var(--bad);color:var(--bad)">⚠️ Os gastos passaram do fundo de ${brl(fundo)} em <b>${brl(-saldo)}</b>.</div>`);
   const opc = prests.slice().reverse().map(x => `<option value="${x.id}" ${x.id === selP ? "selected" : ""}>nº ${x.numero} ${x.fechada_em ? "— prestou em " + dataBR(x.fechada_em) : "— aberta (atual)"}</option>`).join("");
   $("sPrest").innerHTML = `<div class="row" style="align-items:center"><h2 style="margin:0;flex:1">${ehAberta() ? "📂 Prestação nº " + p.numero + " — aberta" : "🔒 Prestação nº " + p.numero + " — prestou em " + dataBR(p.fechada_em)}</h2>
       ${prests.length > 1 ? `<label style="flex-direction:row;align-items:center;gap:6px">Ver<select id="selP">${opc}</select></label>` : ""}
@@ -210,11 +213,11 @@ function rPrest() {
   const ultima = fech.at(-1);
   $("tAnt").innerHTML = fech.slice().reverse().map(x => { const l = deP(x.id), pv = somaV(l), rl = recDe(x.id), rv = rl.reduce((a, y) => a + y.valor, 0), fl = Math.max(0, pv - rv), pct = pv ? Math.round(rv / pv * 100) : 100;
     const ds = l.map(r => r.data).sort(), per = ds.length ? `${dataBR(ds[0]).slice(0, 5)} a ${dataBR(ds.at(-1))}` : "—";
-    const sit = fl < 0.005 ? '<span class="tag ok">Recebido ✅</span>' : rv ? `<span class="tag" style="background:#d9a441">Parcial ${pct}%</span>` : '<span class="tag no">Aguardando</span>';
+    const sit = fl < 0.005 ? '<span class="tag ok">Reposto ✅</span>' : rv ? `<span class="tag" style="background:#d9a441">Parcial ${pct}%</span>` : '<span class="tag no">Aguardando</span>';
     return `<tr><td><b>${x.numero}</b></td><td>${per}<br><small style="color:var(--mute)">${l.length} lançamento${l.length === 1 ? "" : "s"}</small></td><td>${dataBR(x.fechada_em)}</td><td class="r">${brl(pv)}</td>
-      <td class="r">${brl(rv)}${rl.map(y => `<br><small style="color:var(--mute)">${dataBR(y.data).slice(0, 5)}: ${brl(y.valor)}${leitor ? "" : ` <a href="#" class="edit" data-rdel="${y.id}" title="Apagar este recebimento" style="color:var(--bad);text-decoration:none">✕</a>`}</small>`).join("")}</td>
+      <td class="r">${brl(rv)}${rl.map(y => `<br><small style="color:var(--mute)">${dataBR(y.data).slice(0, 5)}: ${brl(y.valor)}${leitor ? "" : ` <a href="#" class="edit" data-rdel="${y.id}" title="Apagar esta reposição" style="color:var(--bad);text-decoration:none">✕</a>`}</small>`).join("")}</td>
       <td class="r">${fl > 0.005 ? `<b class="bad">${brl(fl)}</b>` : rv - pv > 0.005 ? `—<br><small style="color:var(--olive)">sobra ${brl(rv - pv)}</small>` : "—"}</td><td>${sit}</td>
-      <td class="r" style="white-space:nowrap"><button class="mini edit" data-rec="${x.id}" type="button">+ Recebimento</button> <button class="mini" data-ver="${x.id}" type="button">👁 Ver</button>${x === ultima ? ` <button class="mini edit" data-reabre="${x.id}" type="button" title="Desfaz o fechamento: os lançamentos voltam para a prestação aberta">↩ Reabrir</button>` : ""}</td></tr>`; }).join("");
+      <td class="r" style="white-space:nowrap"><button class="mini edit" data-rec="${x.id}" type="button">+ Reposição</button> <button class="mini" data-ver="${x.id}" type="button">👁 Ver</button>${x === ultima ? ` <button class="mini edit" data-reabre="${x.id}" type="button" title="Desfaz o fechamento: os lançamentos voltam para a prestação aberta">↩ Reabrir</button>` : ""}</td></tr>`; }).join("");
 }
 function render() {
   rPrest();
@@ -330,7 +333,16 @@ $("bRec").onclick = async () => {
   load();
 };
 
-// ver outra prestação / ir para o PDF / fechar / recebimentos / reabrir
+// Fundo do caixa (valor fixo, ex.: R$ 2.000)
+document.addEventListener("click", async e => {
+  if (e.target.id !== "bFundo" || leitor) return;
+  const v = await campoNaPagina($("cards"), { rotulo: "Fundo do caixa (R$) — o valor fixo que você tem para trabalhar", valor: fundo, tipo: "number" }); if (v === null) return;
+  const n = parseFloat(String(v).replace(",", ".")); if (!(n > 0)) return toast("Digite o valor do fundo, por exemplo 2000.");
+  const r = await sb.from("caixa").update({ fundo: n }).eq("id", 1).select("id"); if (r.error) return fail(r.error);
+  if (!r.data.length) { const i = await sb.from("caixa").insert({ id: 1, recebido: 0, fundo: n }); if (i.error) return fail(i.error); }
+  toast(`Fundo do caixa: ${brl(n)}`); load();
+});
+// ver outra prestação / ir para o PDF / fechar / reposições / reabrir
 document.addEventListener("change", e => { if (e.target.id === "selP") { selP = +e.target.value; $("flt").value = ""; load(); } });
 $("sPrest").addEventListener("click", e => {
   if (e.target.id === "bVaiPdf") { $("pdf").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
@@ -340,11 +352,11 @@ $("tAnt").addEventListener("click", async e => {
   const b = e.target.closest("[data-ver],[data-rec],[data-reabre],[data-rdel]"); if (!b) return; e.preventDefault();
   if (b.dataset.ver) { selP = +b.dataset.ver; $("flt").value = ""; await load(); return scrollTo({ top: 0, behavior: "smooth" }); }
   if (leitor) return;
-  if (b.dataset.rdel) { const y = recs.find(x => x.id === +b.dataset.rdel); if (!y || !await confirmar(`Apagar o recebimento de ${brl(y.valor)} (${dataBR(y.data)})?`)) return;
+  if (b.dataset.rdel) { const y = recs.find(x => x.id === +b.dataset.rdel); if (!y || !await confirmar(`Apagar a reposição de ${brl(y.valor)} (${dataBR(y.data)})?`)) return;
     const r = await sb.from("prestacao_recebimentos").delete().eq("id", y.id); if (r.error) return fail(r.error); return load(); }
   if (b.dataset.rec) return novoRec(+b.dataset.rec);
   if (b.dataset.reabre) { const x = prests.find(p => p.id === +b.dataset.reabre);
-    if (!await confirmar(`Reabrir a prestação nº ${x.numero}?\n\nDesfaz o fechamento: os lançamentos dela e os da nº ${aberta.numero} voltam a ficar juntos na nº ${x.numero}, aberta. Os recebimentos dela continuam.`, { botao: "Reabrir" })) return;
+    if (!await confirmar(`Reabrir a prestação nº ${x.numero}?\n\nDesfaz o fechamento: os lançamentos dela e os da nº ${aberta.numero} voltam a ficar juntos na nº ${x.numero}, aberta. As reposições dela continuam.`, { botao: "Reabrir" })) return;
     try { const ok_ = r => { if (r.error) throw r.error; return r; };
       ok_(await sb.from("lancamentos").update({ prestacao_id: null }).eq("prestacao_id", x.id));
       ok_(await sb.from("prestacoes").delete().eq("id", aberta.id));
@@ -355,15 +367,15 @@ $("tAnt").addEventListener("click", async e => {
 const lerReais = v => { const t = String(v || "").replace(/R\$\s*/i, "").trim(); if (!t) return 0; return /^\d{1,3}(\.\d{3})+$/.test(t) ? +t.replace(/\./g, "") : parseFloat(t.replace(/\./g, "").replace(",", ".")) || 0; };
 async function novoRec(id) {
   const x = prests.find(p => p.id === id), l = deP(id), falta = Math.max(0, somaV(l) - recDe(id).reduce((a, y) => a + y.valor, 0));
-  painel({ tom: "ok", titulo: `+ Recebimento da prestação nº ${x.numero}`, html: `<p>Falta receber: <b>${brl(falta)}</b></p>
+  painel({ tom: "ok", titulo: `+ Reposição da prestação nº ${x.numero}`, html: `<p>Falta repor: <b>${brl(falta)}</b></p>
       <label style="display:flex;flex-direction:column;gap:3px;margin:8px 0">Data<input type="date" id="rData" value="${new Date().toLocaleDateString("sv-SE")}"></label>
-      <label style="display:flex;flex-direction:column;gap:3px;margin:8px 0">Valor recebido (R$)<input id="rValor" inputmode="decimal" value="${falta.toFixed(2).replace(".", ",")}"></label>
+      <label style="display:flex;flex-direction:column;gap:3px;margin:8px 0">Valor reposto (R$)<input id="rValor" inputmode="decimal" value="${falta.toFixed(2).replace(".", ",")}"></label>
       <label style="display:flex;flex-direction:column;gap:3px;margin:8px 0">Observação (opcional)<input id="rObs" placeholder="Ex.: Pix do Sr. Antônio"></label>`,
-    botoes: [{ t: "Cancelar", v: false }, { t: "Registrar recebimento", v: true, pri: true }],
+    botoes: [{ t: "Cancelar", v: false }, { t: "Registrar reposição", v: true, pri: true }],
     fim: async v => { if (!v) return; const d = $("rData").value, val = lerReais($("rValor").value), obs = $("rObs").value.trim();
       if (!d || !(val > 0)) return toast("Coloque a data e o valor.");
       const r = await sb.from("prestacao_recebimentos").insert({ prestacao_id: id, data: d, valor: val, obs, criado_por: euNome || null }); if (r.error) return fail(r.error);
-      toast(`Recebimento de ${brl(val)} registrado.`); load(); } });
+      toast(`Reposição de ${brl(val)} registrada.`); load(); } });
 }
 function abreFechar() {
   const lp = deP(aberta.id).slice().sort((a, b) => a.data.localeCompare(b.data));
@@ -375,10 +387,11 @@ function abreFechar() {
     $("fTot").textContent = `${l.length} lançamento${l.length === 1 ? "" : "s"} • ${brl(somaV(l))}` + (l.length < lp.length ? ` (${lp.length - l.length} fica${lp.length - l.length === 1 ? "" : "m"} para a nº ${aberta.numero + 1})` : "");
     // a conta na hora: total da prestação − o que já recebeu = falta receber
     const ja = recDe(aberta.id).reduce((a, y) => a + y.valor, 0), novo = lerReais($("fRec").value), tot = somaV(l), falta = tot - ja - novo;
-    $("fConta").innerHTML = `Total da prestação: <b>${brl(tot)}</b>${ja ? `<br>(−) Já registrado: <b>${brl(ja)}</b>` : ""}${novo ? `<br>(−) Recebido agora: <b>${brl(novo)}</b>` : ""}
-      <br>${falta >= -0.005 ? `(=) <b class="bad">Falta receber: ${brl(Math.max(0, falta))}</b>` : `(=) <b style="color:var(--olive)">Sobra: ${brl(-falta)}</b>`}`; };
+    $("fConta").innerHTML = `Total da prestação: <b>${brl(tot)}</b>${ja ? `<br>(−) Já reposto: <b>${brl(ja)}</b>` : ""}${novo ? `<br>(−) Reposto agora: <b>${brl(novo)}</b>` : ""}
+      <br>${falta >= -0.005 ? `(=) <b class="bad">Falta repor: ${brl(Math.max(0, falta))}</b>` : `(=) <b style="color:var(--olive)">Reposto a mais: ${brl(-falta)}</b>`}
+      <br><small style="color:var(--mute)">Fundo do caixa: ${brl(fundo)}</small>`; };
   const jaL = recDe(aberta.id);
-  $("fJa").innerHTML = jaL.length ? `Já registrado nesta prestação: ${jaL.map(y => `<b>${brl(y.valor)}</b> (${dataBR(y.data)}${y.obs ? " — " + esc(y.obs) : ""})`).join(", ")}. <b>Não digite de novo</b> o que já está aqui.` : "";
+  $("fJa").innerHTML = jaL.length ? `Já reposto nesta prestação: ${jaL.map(y => `<b>${brl(y.valor)}</b> (${dataBR(y.data)}${y.obs ? " — " + esc(y.obs) : ""})`).join(", ")}. <b>Não digite de novo</b> o que já está aqui.` : "";
   $("fRec").oninput = soma;
   $("fLista").innerHTML = lp.map(r => `<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:13.5px;padding:5px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-id="${r.id}" style="width:16px;height:16px;padding:0">${dataBR(r.data).slice(0, 5)} • ${esc(r.fornecedor)} — ${esc(r.descricao)}<span style="margin-left:auto;white-space:nowrap">${brl(r.valor)}</span></label>`).join("");
   $("fData").onchange = marca; $("fLista").onchange = soma; marca();
@@ -422,7 +435,8 @@ function filtroPdf() {
     `Obra: ${ob || "todas"}   Período: ${de ? dbr(de) : "início"} a ${ate ? dbr(ate) : "hoje"}`,
     `Total gasto (filtro): ${money(sum(L))}   Sem comprovante: ${money(sum(L.filter(r => !r.comprovante)))}   Lançamentos: ${L.length}`,
     ...(aberta ? (() => { const p = prests.find(x => x.id === selP), pv = sum(rows), rv = recDe(selP).reduce((a, x) => a + x.valor, 0);
-      return [`Prestação nº ${p.numero} ${p.fechada_em ? "— prestou em " + dbr(p.fechada_em) : "— aberta"}   Total da prestação: ${money(pv)}` + (p.fechada_em ? `   Recebido: ${money(rv)}   Falta receber: ${money(Math.max(0, pv - rv))}` : "")]; })()
+      return [`Prestação nº ${p.numero} ${p.fechada_em ? "— prestou em " + dbr(p.fechada_em) : "— aberta"}   Total da prestação: ${money(pv)}` + (p.fechada_em ? `   Reposto: ${money(rv)}   Falta repor: ${money(Math.max(0, pv - rv))}` : ""),
+        `Fundo do caixa: ${money(fundo)}`]; })()
       : [`Recebido em caixa (geral): ${money(recebido)}   Saldo geral: ${money(recebido - sum(rows))}`])] };
 }
 
