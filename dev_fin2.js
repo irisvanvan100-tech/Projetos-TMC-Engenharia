@@ -28,7 +28,7 @@ const somaMes = (m, k) => { const d = new Date(m + '-01T12:00'); d.setMonth(d.ge
 const somaDias = (d, k) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + k); return x.toISOString().slice(0, 10); };
 const diaDoMes = (m, dia) => { const ult = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(); return `${m}-${String(Math.min(dia, ult)).padStart(2, '0')}`; };
 
-// ---------- F5: plano de contas da construção (categoria › subcategorias). "Capital" não é custo nem receita (F2) ----------
+// ---------- F5: plano de contas da construção (categoria › subcategorias). "Capital" não é custo nem receita ----------
 const PLANO = {
   pagar: {
     'Terreno': ['Compra do terreno', 'ITBI e escritura'],
@@ -164,7 +164,7 @@ function svgFluxo(fl) {
     <line x1="${x(fl.findIndex(f => f.futuro)) - bw / 2}" x2="${x(fl.findIndex(f => f.futuro)) - bw / 2}" y1="${pT}" y2="${H - pB}" stroke="#999" stroke-dasharray="2 3"/><text x="${x(fl.findIndex(f => f.futuro)) - bw / 2 + 4}" y="${pT + 10}" font-size="10" fill="#888">previsto →</text></svg>`;
 }
 function tPainel() {
-  if (!D.contas.length && !D.lanc.length) return `<div class="cx" style="text-align:center"><h2>💰 O Financeiro 2 — com as melhorias F1 a F20</h2><p class="sub">Está vazio. Você pode começar do zero (cadastre uma conta em 🏦 Contas) ou carregar a simulação do PDF para ver tudo funcionando.</p>
+  if (!D.contas.length && !D.lanc.length) return `<div class="cx" style="text-align:center"><h2>💰 O Financeiro 2</h2><p class="sub">Está vazio. Você pode começar do zero (cadastre uma conta em 🏦 Contas) ou carregar a simulação do PDF para ver tudo funcionando.</p>
     <div class="rodF" style="justify-content:center"><button type="button" class="bt go" data-a="seed">✨ Carregar a simulação (Residencial Girassol, 2 sócios)</button></div></div>`;
   const fl = fluxo(), baixo = fl.filter(f => f.futuro).find(f => f.saldo < +cfg().alerta), venc = D.lanc.filter(x => !efetivado(x) && x.vencimento < hoje() && x.tipo !== 'transf');
   const prox = D.lanc.filter(x => x.tipo === 'pagar' && !efetivado(x) && x.vencimento <= somaDias(hoje(), 7)).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
@@ -175,14 +175,14 @@ function tPainel() {
     ${kp([['Saldo nas contas hoje', brl(saldoTotal()), `${D.contas.length} ${D.contas.length === 1 ? 'conta' : 'contas'}`, '#1f5fa8'], ['A pagar nos próximos 7 dias', brl(prox.reduce((a, x) => a + +x.valor, 0)), `${prox.length} contas`, '#d9826a'],
       ['A receber em 30 dias', brl(aRec.reduce((a, x) => a + +x.valor, 0)), `${aRec.length} recebimentos`, '#5f9f55'], ['Vencidos', brl(venc.reduce((a, x) => a + +x.valor, 0)), venc.length ? `${venc.length} lançamentos` : 'nada vencido 👍', '#8f3418'],
       ['Capital dos sócios na empresa', brl(capital), 'aportes − devoluções (não é receita)', '#8a3fd1']])}
-    <div class="cx"><h2>Fluxo de caixa — 3 meses atrás e 12 à frente (F6)</h2><p class="sub">Verde = entra, vermelho = sai, linha = saldo. Depois da linha tracejada é previsão: contas em aberto e automáticos.</p>${svgFluxo(fl)}</div>
-    <div class="duas"><div class="cx"><h2>Próximos 7 dias</h2>${prox.length ? prox.slice(0, 10).map(x => linha(x, false)).join('') : '<p class="vazio">Nada a pagar nos próximos 7 dias.</p>'}</div>
-      <div class="cx"><h2>Resultado das obras (F7)</h2>${D.obras.length ? `<table class="t"><thead><tr><th>Obra</th><th class="n">Receita</th><th class="n">Custos</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead><tbody>${D.obras.map(o => { const r = resultado(o);
+    <div class="cx"><h2>Fluxo de caixa</h2><p class="sub">3 meses atrás e 12 à frente • verde entra, vermelho sai, linha = saldo • depois do tracejado é previsão</p>${svgFluxo(fl)}</div>
+    <div class="duas"><div class="cx"><h2>Vencem nos próximos 7 dias</h2>${prox.length ? prox.slice(0, 10).map(x => `<div class="mini"><span class="dt ${x.vencimento < hoje() ? 'venc' : ''}" title="${x.vencimento < hoje() ? 'vencido' : 'vence'} ${fmtData(x.vencimento)}">${fmtData(x.vencimento).slice(0, 5)}</span><div class="tx"><b>${esc(x.descricao)}</b><small>${esc(x.obra || 'Escritório')}${x.pessoa ? ' • ' + esc(x.pessoa) : ''}</small></div><b class="v">${brl(x.valor)}</b><button type="button" class="pq" data-a="baixa" data-id="${x.id}">✓ Pagar</button></div>`).join('') : '<p class="vazio">Nada a pagar nos próximos 7 dias. 👍</p>'}</div>
+      <div class="cx"><h2>Resultado das obras</h2>${D.obras.length ? `<table class="t"><thead><tr><th>Obra</th><th class="n">Receita</th><th class="n">Custos</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead><tbody>${D.obras.map(o => { const r = resultado(o);
         return `<tr><td><a href="#" data-a="verObra" data-id="${o.id}">${esc(o.nome)}</a></td><td class="n">${brl(r.receita)}</td><td class="n">${brl(r.custoObra + r.custoVenda + r.adm)}</td><td class="n" style="color:${r.lucro >= 0 ? '#2f7a3f' : '#b4532a'};font-weight:700">${brl(r.lucro)}</td><td class="n">${num(Math.round(r.margem * 10) / 10)}%</td></tr>`; }).join('')}</tbody></table>` : '<p class="vazio">Nenhuma obra.</p>'}</div></div>
-    <div class="cx"><h2>⚙️ Ajustes</h2><div class="form"><div><label for="cfL">Pagamento precisa de aprovação acima de (F16)</label><input id="cfL" inputmode="decimal" data-rs value="${vrs(cfg().limite)}" placeholder="R$ 0"></div>
-      <div><label for="cfA">Avisar quando o caixa previsto ficar abaixo de (F6)</label><input id="cfA" inputmode="decimal" data-rs value="${vrs(cfg().alerta)}" placeholder="R$ 0"></div>
-      <div class="l2"><label>Meses fechados (F16) — lançamentos desses meses não mudam</label><div style="display:flex;gap:6px;flex-wrap:wrap">${cfg().fechados.sort().map(m => `<span class="pq">🔒 ${mesCurto(m)}${ehAdmin() ? ` <a href="#" data-a="reabre" data-m="${m}">reabrir</a>` : ''}</span>`).join('') || '<span class="sub">nenhum</span>'}<button type="button" class="pq" data-a="fechaMes">🔒 Fechar ${mesCurto(somaMes(hoje().slice(0, 7), -1))}</button></div></div></div>
-      <div class="rodF"><button type="button" class="bt" data-a="zera" style="color:#b4532a">🧹 Apagar tudo do Financeiro 2</button><button type="button" class="bt go" data-a="salvaCfg">💾 Salvar ajustes</button></div></div>`;
+    <details class="cx ajustes"><summary><h2>⚙️ Ajustes</h2><small>aprovação, alerta de caixa e meses fechados</small></summary><div class="form"><div><label for="cfL">Pagamento precisa de aprovação acima de</label><input id="cfL" inputmode="decimal" data-rs value="${vrs(cfg().limite)}" placeholder="R$ 0"></div>
+      <div><label for="cfA">Avisar quando o caixa previsto ficar abaixo de</label><input id="cfA" inputmode="decimal" data-rs value="${vrs(cfg().alerta)}" placeholder="R$ 0"></div>
+      <div class="l2"><label>Meses fechados — lançamentos desses meses não mudam</label><div style="display:flex;gap:6px;flex-wrap:wrap">${cfg().fechados.sort().map(m => `<span class="pq">🔒 ${mesCurto(m)}${ehAdmin() ? ` <a href="#" data-a="reabre" data-m="${m}">reabrir</a>` : ''}</span>`).join('') || '<span class="sub">nenhum</span>'}<button type="button" class="pq" data-a="fechaMes">🔒 Fechar ${mesCurto(somaMes(hoje().slice(0, 7), -1))}</button></div></div></div>
+      <div class="rodF"><button type="button" class="bt" data-a="zera" style="color:#b4532a">🧹 Apagar tudo do Financeiro 2</button><button type="button" class="bt go" data-a="salvaCfg">💾 Salvar ajustes</button></div></details>`;
 }
 
 // ---------- ⬆ PAGAMENTOS / ⬇ RECEBIMENTOS ----------
@@ -211,21 +211,26 @@ function tLista() {
   let dia = '', h = '';
   l.forEach(x => { if (x.vencimento !== dia) { dia = x.vencimento; h += `<div class="dia">${new Date(dia + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</div>`; } h += linha(x); });
   const sel = [...F.sel].map(id => D.lanc.find(x => x.id === id)).filter(Boolean);
-  return `${t === 'receber' ? `<div class="seg" style="margin:0 0 10px;display:inline-flex">${Object.keys(PLANO.receber).map(c => `<button type="button" data-a="rec" data-c="${esc(c)}" class="${F.rec === c ? 'on' : ''}">${{ Clientes: '👥 Clientes', [CAP]: '💼 Investidores / sócios', Financeiro: '📈 Rendimentos' }[c]}</button>`).join('')}</div>` : ''}
-    <div class="fil">${periodo ? '' : `<button type="button" class="bt" data-a="mes" data-k="-1">‹</button><input type="month" id="fMes" value="${F.mes}"><button type="button" class="bt" data-a="mes" data-k="1">›</button>`}
-      <span class="sub" style="margin:0">ou período:</span><input type="date" id="fDe" value="${F.de}" title="De"><input type="date" id="fAte" value="${F.ate}" title="Até">${periodo ? '<button type="button" class="pq" data-a="limpaPer">✕ voltar ao mês</button>' : ''}
-      ${selObra('fObra', F.obra, 'Todas as obras', false)}<input id="fBusca" placeholder="🔍 Buscar (descrição, fornecedor…)" value="${esc(F.busca)}" style="flex:1 1 180px">
+  const dt = v => v ? fmtData(v).slice(0, 5) : '…';
+  return `${t === 'receber' ? `<nav class="subt">${Object.keys(PLANO.receber).map(c => `<button type="button" data-a="rec" data-c="${esc(c)}" class="${F.rec === c ? 'on' : ''}">${{ Clientes: 'Clientes', [CAP]: 'Investidores / sócios', Financeiro: 'Rendimentos' }[c]}</button>`).join('')}</nav>` : ''}
+    <div class="barra">
+      ${periodo ? `<div class="mesNav per"><span>📅 ${dt(F.de)} a ${dt(F.ate)}</span><button type="button" data-a="limpaPer" title="Voltar ao mês" aria-label="Voltar ao mês">✕</button></div>`
+        : `<div class="mesNav"><button type="button" data-a="mes" data-k="-1" aria-label="Mês anterior">‹</button><input type="month" id="fMes" value="${F.mes}" aria-label="Mês"><button type="button" data-a="mes" data-k="1" aria-label="Próximo mês">›</button></div>`}
+      <details class="rel perDd"><summary class="bt2" title="Escolher um período (de / até)">📅 Período</summary><div class="dd"><label>De<input type="date" id="fDe" value="${F.de}"></label><label>Até<input type="date" id="fAte" value="${F.ate}"></label></div></details>
       <div class="seg">${[['abertos', 'Em aberto'], ['efetivados', t === 'pagar' ? 'Pagos' : 'Recebidos'], ['todos', 'Todos']].map(([k, n]) => `<button type="button" data-a="sit" data-k="${k}" class="${F.sit === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <details class="rel" style="margin-left:auto"><summary class="bt">📄 Relatórios ▾</summary><div class="dd">
+      <span class="esp"></span>
+      <details class="rel"><summary class="bt2">📄 Relatórios ▾</summary><div class="dd">
         <button type="button" data-a="relLista">📄 ${nome}</button><button type="button" data-a="relGrupo">📄 ${nome} agrupados</button></div></details>
-      <button type="button" class="bt go" data-a="novo">+ Novo ${t === 'pagar' ? 'pagamento' : 'recebimento'}</button></div>
+      <button type="button" class="bt go" data-a="novo">+ Novo ${t === 'pagar' ? 'pagamento' : 'recebimento'}</button>
+    </div>
+    <div class="barra2"><input id="fBusca" placeholder="🔍 Buscar por descrição, ${t === 'pagar' ? 'fornecedor' : 'cliente'}, obra…" value="${esc(F.busca)}">${selObra('fObra', F.obra, 'Todas as obras', false)}</div>
     ${kp([[`${t === 'pagar' ? 'A pagar' : 'A receber'} em ${MESES[+F.mes.slice(5) - 1]}`, brl(s(doMes.filter(x => !efetivado(x)))), `${doMes.filter(x => !efetivado(x)).length} em aberto`, t === 'pagar' ? '#d9826a' : '#5f9f55'],
       [`${fe} em ${MESES[+F.mes.slice(5) - 1]}`, brl(s(doMes.filter(efetivado))), `total do mês ${brl(s(doMes))}`, '#2a6fdb'],
       [t === 'pagar' ? 'Vencidos' : 'Atrasados', brl(s(venc)), venc.length ? venc.length + ' lançamentos' : 'nada vencido 👍', '#8f3418'],
       ...(t === 'pagar' ? [['Aguardando aprovação', String(base.filter(x => !aprovado(x) && !efetivado(x)).length), `acima de ${brl(cfg().limite)}`, '#8a3fd1']] : [])])}
     <div class="cx"><h2>${nome}${t === 'receber' ? ' — ' + ({ Clientes: 'clientes', [CAP]: 'investidores / sócios', Financeiro: 'rendimentos' })[F.rec] : ''} • ${periodo ? `${F.de ? fmtData(F.de) : '…'} a ${F.ate ? fmtData(F.ate) : '…'}` : nomeMes(F.mes)} (${l.length})</h2>
       ${l.length ? `<label class="sub" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-a="todosSel"> selecionar todos</label>${h}` : `<p class="vazio">Nada aqui${F.sit === 'abertos' ? ' em aberto' : ''}. Toque em <b>+ Novo</b>.</p>`}
-      ${sel.length ? `<div class="lote"><span>${sel.length} selecionados • ${brl(sel.reduce((a, x) => a + +x.valor, 0))}</span><span style="display:flex;gap:6px"><button type="button" class="bt" data-a="baixaLote">✓ ${t === 'pagar' ? 'Pagar' : 'Receber'} selecionados (F12)</button><button type="button" class="bt" data-a="limpaSel">✕</button></span></div>` : ''}</div>`;
+      ${sel.length ? `<div class="lote"><span>${sel.length} selecionados • ${brl(sel.reduce((a, x) => a + +x.valor, 0))}</span><span style="display:flex;gap:6px"><button type="button" class="bt" data-a="baixaLote">✓ ${t === 'pagar' ? 'Pagar' : 'Receber'} selecionados</button><button type="button" class="bt" data-a="limpaSel">✕</button></span></div>` : ''}</div>`;
 }
 
 // ---------- 🏦 CONTAS (F14 transferências e tipos • F15 conferir com o extrato) ----------
@@ -234,8 +239,8 @@ function tContas() {
   const c = D.contas.find(x => x.id === F.conta), ini = F.mes + '-01', fim = diaDoMes(F.mes, 31);
   const ext = c ? D.lanc.filter(x => efetivado(x) && dtEf(x) >= ini && dtEf(x) <= fim && movConta(x, c.id) !== 0 && dtEf(x) >= (c.data_inicial || '')).sort((a, b) => dtEf(a).localeCompare(dtEf(b))) : [];
   const conc = F.conc && F.conc.conta === F.conta ? F.conc : null;
-  return `<div class="fil"><button type="button" class="bt" data-a="mes" data-k="-1">‹</button><input type="month" id="fMes" value="${F.mes}"><button type="button" class="bt" data-a="mes" data-k="1">›</button>
-      <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="bt" data-a="transf" ${D.contas.length < 2 ? 'disabled title="Cadastre 2 contas"' : ''}>🔁 Transferir entre contas</button>${c ? `<label class="bt" title="Arquivo do extrato do banco (CSV ou OFX)">📄 Conferir com o extrato<input type="file" id="fExt" accept=".csv,.ofx,.txt" hidden></label><button type="button" class="bt" data-a="pdfExtrato">🖨 Extrato em PDF</button>` : ''}<button type="button" class="bt go" data-a="novaConta">+ Nova conta</button></span></div>
+  return `<div class="barra"><div class="mesNav"><button type="button" data-a="mes" data-k="-1" aria-label="Mês anterior">‹</button><input type="month" id="fMes" value="${F.mes}" aria-label="Mês"><button type="button" data-a="mes" data-k="1" aria-label="Próximo mês">›</button></div>
+      <span class="esp"></span><span class="acoes"><button type="button" class="bt2" data-a="transf" ${D.contas.length < 2 ? 'disabled title="Cadastre 2 contas"' : ''}>🔁 Transferir</button>${c ? `<label class="bt2" title="Arquivo do extrato do banco (CSV ou OFX)">📄 Conferir com o extrato<input type="file" id="fExt" accept=".csv,.ofx,.txt" hidden></label><button type="button" class="bt2" data-a="pdfExtrato">🖨 Extrato em PDF</button>` : ''}<button type="button" class="bt go" data-a="novaConta">+ Nova conta</button></span></div>
     ${kp([['Saldo total hoje', brl(saldoTotal()), `${D.contas.length} contas`, '#1f5fa8'], ...Object.entries(TIPO_CONTA).map(([k, t], i) => [t, brl(D.contas.filter(x => (x.tipo || 'corrente') === k).reduce((a, x) => a + saldoConta(x), 0)), D.contas.filter(x => (x.tipo || 'corrente') === k).length + ' contas', ['#2a6fdb', '#0f8a8a', '#d97706'][i]])])}
     ${D.contas.length ? `<div class="ct">${D.contas.map((x, i) => `<div style="--c:${CORES[i % CORES.length]}" class="${x.id === F.conta ? 'on' : ''}" data-a="conta" data-id="${x.id}" role="button" tabindex="0"><small>${TIPO_CONTA[x.tipo || 'corrente']}${x.banco ? ' • ' + esc(x.banco) : ''}</small><span style="font-weight:700;display:block">${esc(x.nome)}</span><b style="color:${saldoConta(x) < 0 ? '#b4532a' : 'inherit'}">${brl(saldoConta(x))}</b>
       <span class="pq" data-a="editaConta" data-id="${x.id}">✏️ editar</span></div>`).join('')}</div>` : '<div class="cx vazio">Nenhuma conta. Toque em <b>+ Nova conta</b>.</div>'}
@@ -271,7 +276,7 @@ function conciliar(cid, linhas) {
 }
 function tConc(c) {
   const ok2 = c.res.filter(r => r.lanc), so = c.res.filter(r => !r.lanc);
-  return `<div class="cx"><h2>📄 Conferência com o extrato (F15)</h2>
+  return `<div class="cx"><h2>📄 Conferência com o extrato</h2>
     ${kp([['Bateram', String(ok2.length), 'marcados como "no extrato"', '#2f7a3f'], ['Só no extrato', String(so.length), 'o banco tem, o sistema não', '#d97706'], ['Só no sistema', String(c.faltam.length), 'lançado, mas não está no extrato', '#8f3418']])}
     ${so.length ? `<h3>Só no extrato do banco</h3>${so.map((r, i) => `<div class="ln ${r.valor > 0 ? 'receber' : ''}"><span></span><span class="cor"></span><div><b>${esc(r.desc || '(sem descrição)')}</b><small>${fmtData(r.data)}</small></div><div class="v">${r.valor > 0 ? '+' : '−'} ${brl(Math.abs(r.valor))}</div><div class="ac"><button type="button" class="pq" data-a="criaDoExt" data-i="${c.res.indexOf(r)}">+ Lançar</button></div></div>`).join('')}` : ''}
     ${c.faltam.length ? `<h3>Lançado no sistema, mas não está no extrato</h3>${c.faltam.map(x => linha(x, false)).join('')}` : ''}
@@ -293,8 +298,8 @@ function svgFisFin(o) {
 function tObras() {
   if (!F.obraSel || !D.obras.some(o => o.id === F.obraSel)) F.obraSel = D.obras[0]?.id ?? null;
   const o = D.obras.find(x => x.id === F.obraSel);
-  return `<div class="fil"><select id="fObraSel">${D.obras.map(x => `<option value="${x.id}" ${x.id === F.obraSel ? 'selected' : ''}>${esc(x.nome)}${x.situacao === 'entregue' ? ' (entregue)' : ''}</option>`).join('') || '<option>Nenhuma obra</option>'}</select>
-      <span style="margin-left:auto;display:flex;gap:6px">${o ? `<button type="button" class="bt" data-a="pdfResultado">🖨 Resultado em PDF</button>` : ''}<a class="bt" href="obras.html?aba=cadastro" title="As obras vêm de Obras › Cadastro">🏗 Cadastro de obras ›</a></span></div>
+  return `<div class="barra"><select id="fObraSel" class="selP">${D.obras.map(x => `<option value="${x.id}" ${x.id === F.obraSel ? 'selected' : ''}>${esc(x.nome)}${x.situacao === 'entregue' ? ' (entregue)' : ''}</option>`).join('') || '<option>Nenhuma obra</option>'}</select>
+      <span class="esp"></span><span class="acoes">${o ? `<button type="button" class="bt2" data-a="pdfResultado">🖨 Resultado em PDF</button>` : ''}<a class="bt2" href="obras.html?aba=cadastro" title="As obras vêm de Obras › Cadastro">🏗 Cadastro de obras ›</a></span></div>
     ${o ? tObra(o) : '<div class="cx vazio">Nenhuma obra cadastrada. As obras vêm de <b>Obras › Cadastro</b> — <a href="obras.html?aba=cadastro">cadastrar a primeira obra ›</a></div>'}`;
 }
 function tObra(o) {
@@ -305,49 +310,49 @@ function tObra(o) {
   return `<div class="cx"><h2>${esc(o.nome)}</h2><p class="sub">${[o.endereco ? '📍 ' + esc(o.endereco) : '', o.blocos ? `${o.blocos} blocos • ${o.blocos * 4} aptos` : '', o.inicio ? 'início ' + fmtData(o.inicio) : '', o.entrega ? 'entrega ' + fmtData(o.entrega) : '', o.situacao === 'entregue' ? '✅ entregue' : '🛠 em andamento'].filter(Boolean).join(' • ')}</p>
     ${kp([['Vendas', brl(r.recV + r.aRec), `recebido ${brl(r.recV)} • a receber ${brl(r.aRec)}${r.outras ? ` • + ${brl(r.outras)} de rendimentos` : ''}`, '#5f9f55'], ['Custos (obra + venda + adm.)', brl(r.custoObra + r.custoVenda + r.adm), `orçamento ${brl(r.orcTotal)}`, '#d9826a'],
       ['Lucro', brl(r.lucro), `margem ${num(Math.round(r.margem * 10) / 10)}%`, r.lucro >= 0 ? '#2f7a3f' : '#b4532a'], ['Capital dos sócios na obra', brl(r.capital), `devolvido ${brl(r.devolvido)} • retorno ${num(Math.round(r.retorno * 10) / 10)}%`, '#8a3fd1']])}</div>
-    <div class="cx"><h2>Previsto × realizado por categoria (F4)</h2><p class="sub">Previsto = orçamento da obra (digite nos campos). Realizado = pago + em aberto. Alerta em 90% (amarelo) e acima de 100% (vermelho).</p>
+    <div class="cx"><h2>Previsto × realizado por categoria</h2><p class="sub">Previsto = orçamento da obra (digite nos campos). Realizado = pago + em aberto. Alerta em 90% (amarelo) e acima de 100% (vermelho).</p>
       <table class="t"><thead><tr><th>Categoria</th><th class="n" style="width:140px">Previsto (R$)</th><th class="n">Realizado</th><th style="width:30%"></th><th class="n">%</th></tr></thead><tbody>${linhas.map(l => `<tr><td>${esc(l.c)}</td>
         <td class="n"><input data-orc="${esc(l.c)}" inputmode="decimal" data-rs value="${l.prev ? vrs(l.prev) : ''}" placeholder="R$ 0" style="width:150px;text-align:right;padding:5px;border:1px solid var(--borda);border-radius:7px"></td><td class="n">${brl(l.real)}</td>
         <td><div style="position:relative;height:10px;background:#f1efe8;border-radius:6px"><i style="position:absolute;left:0;top:0;bottom:0;width:${Math.min(100, l.real / maxV * 100)}%;background:${l.p > 100 ? '#d9826a' : l.p >= 90 ? '#e3b85a' : '#8fbf87'};border-radius:6px"></i>${l.prev ? `<b style="position:absolute;top:-3px;bottom:-3px;width:2px;background:#2f352b;left:${l.prev / maxV * 100}%"></b>` : ''}</div></td>
         <td class="n" style="color:${l.p > 100 ? '#b4532a' : l.p >= 90 ? '#b45309' : '#2f6b2a'};font-weight:700">${l.prev ? Math.round(l.p) + '%' : l.real ? 'não orçado' : '—'}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Total</td><td class="n">${brl(r.orcTotal)}</td><td class="n">${brl(r.custoObra + r.custoVenda + r.adm)}</td><td></td><td class="n">${r.orcTotal ? Math.round((r.custoObra + r.custoVenda + r.adm) / r.orcTotal * 100) + '%' : '—'}</td></tr></tfoot></table><p class="sub" style="margin-top:6px">Administrativo = o que foi lançado na obra + a parte dela no administrativo do escritório (rateio, F17).</p>
       <div class="rodF"><button type="button" class="bt go" data-a="salvaOrc">💾 Salvar orçamento</button></div></div>
-    <div class="duas"><div class="cx"><h2>Resultado da obra (F7 / F17)</h2><table class="t"><tbody>
+    <div class="duas"><div class="cx"><h2>Resultado da obra</h2><table class="t"><tbody>
         <tr><td>Vendas (recebido + a receber)</td><td class="n">${brl(r.recV + r.aRec)}</td></tr>${r.outras ? `<tr><td>Outras receitas</td><td class="n">${brl(r.outras)}</td></tr>` : ''}
         <tr><td>(−) Custos da obra</td><td class="n">${brl(r.custoObra)}</td></tr><tr><td>(−) Custos de venda (comissão e impostos)</td><td class="n">${brl(r.custoVenda)}</td></tr>
         <tr><td>(−) Administrativo rateado entre as obras ativas</td><td class="n">${brl(r.adm)}</td></tr></tbody><tfoot><tr><td>(=) Lucro • margem ${num(Math.round(r.margem * 10) / 10)}%</td><td class="n" style="color:${r.lucro >= 0 ? '#2f7a3f' : '#b4532a'}">${brl(r.lucro)}</td></tr></tfoot></table>
-      <h3>Para cada sócio (F3)</h3><table class="t"><thead><tr><th>Sócio</th><th class="n">%</th><th class="n">Aportou</th><th class="n">Lucro</th></tr></thead><tbody>${pt.map(p => `<tr><td>${esc(p.s.nome)}</td><td class="n">${num(Math.round(p.pct * 10) / 10)}%</td><td class="n">${brl(p.aporte)}</td><td class="n">${brl(r.lucro * p.pct / 100)}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">Cadastre os sócios em 👥 Sócios.</td></tr>'}</tbody></table></div>
-      <div class="cx"><h2>Físico × financeiro (F20)</h2>${svgFisFin(o)}<h3>% da obra pronta no fim de cada mês</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${meses.map(m => `<label class="sub" style="display:flex;flex-direction:column;align-items:center;margin:0">${mesCurto(m)}<input data-fis="${m}" inputmode="decimal" value="${o.fisico?.[m] ?? ''}" style="width:54px;text-align:center;padding:4px;border:1px solid var(--borda);border-radius:6px"></label>`).join('')}</div>
+      <h3>Para cada sócio</h3><table class="t"><thead><tr><th>Sócio</th><th class="n">%</th><th class="n">Aportou</th><th class="n">Lucro</th></tr></thead><tbody>${pt.map(p => `<tr><td>${esc(p.s.nome)}</td><td class="n">${num(Math.round(p.pct * 10) / 10)}%</td><td class="n">${brl(p.aporte)}</td><td class="n">${brl(r.lucro * p.pct / 100)}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">Cadastre os sócios em 👥 Sócios.</td></tr>'}</tbody></table></div>
+      <div class="cx"><h2>Físico × financeiro</h2>${svgFisFin(o)}<h3>% da obra pronta no fim de cada mês</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${meses.map(m => `<label class="sub" style="display:flex;flex-direction:column;align-items:center;margin:0">${mesCurto(m)}<input data-fis="${m}" inputmode="decimal" value="${o.fisico?.[m] ?? ''}" style="width:54px;text-align:center;padding:4px;border:1px solid var(--borda);border-radius:6px"></label>`).join('')}</div>
         <div class="rodF"><button type="button" class="bt" data-a="salvaFis">💾 Salvar andamento</button></div><p class="sub">Quando publicar, o andamento vem sozinho da Medição (cronograma).</p></div></div>`;
 }
 
-// ---------- 👥 SÓCIOS (F2 / F3) ----------
+// ---------- 👥 SÓCIOS ----------
 function tSocios() {
   const lin = D.socios.map(s => { const l = D.lanc.filter(x => x.socio === s.id && cap(x) && efetivado(x)), ap = l.filter(x => x.tipo === 'receber').reduce((a, x) => a + vEf(x), 0);
     const dev = l.filter(x => x.tipo === 'pagar' && x.sub === 'Devolução de capital').reduce((a, x) => a + vEf(x), 0), luc = l.filter(x => x.tipo === 'pagar' && x.sub === 'Distribuição de lucro').reduce((a, x) => a + vEf(x), 0);
     return { s, ap, dev, luc, saldo: ap - dev }; });
   const somaP = D.socios.reduce((a, s) => a + (+s.participacao || 0), 0);
-  return `<div class="alerta at">💡 Dinheiro de sócio <b>não é receita</b> e devolução de capital <b>não é custo</b> (F2). Aqui fica a conta de cada sócio: quanto colocou, quanto já voltou e o lucro distribuído.</div>
-    <div class="fil"><span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="bt" data-a="novoCap" data-t="receber">+ Aporte</button><button type="button" class="bt" data-a="novoCap" data-t="pagar" data-s="Devolução de capital">↩ Devolver capital</button><button type="button" class="bt" data-a="novoCap" data-t="pagar" data-s="Distribuição de lucro">💸 Distribuir lucro</button><button type="button" class="bt go" data-a="novoSocio">+ Novo sócio</button></span></div>
+  return `<div class="barra"><span class="esp"></span><span class="acoes"><button type="button" class="bt2" data-a="novoCap" data-t="receber">+ Aporte</button><button type="button" class="bt2" data-a="novoCap" data-t="pagar" data-s="Devolução de capital">↩ Devolver capital</button><button type="button" class="bt2" data-a="novoCap" data-t="pagar" data-s="Distribuição de lucro">💸 Distribuir lucro</button><button type="button" class="bt go" data-a="novoSocio">+ Novo sócio</button></span></div>
     ${somaP && Math.abs(somaP - 100) > 0.01 ? `<div class="alerta">A soma das participações está em ${num(somaP)}% (deveria ser 100%).</div>` : ''}
     <div class="cx"><h2>Sócios</h2>${D.socios.length ? `<table class="t"><thead><tr><th>Sócio</th><th class="n">Participação</th><th class="n">Aportou</th><th class="n">Capital devolvido</th><th class="n">Lucro recebido</th><th class="n">Capital na empresa</th><th></th></tr></thead><tbody>${lin.map(l => `<tr><td><b>${esc(l.s.nome)}</b></td><td class="n">${num(+l.s.participacao || 0)}%</td><td class="n">${brl(l.ap)}</td><td class="n">${brl(l.dev)}</td><td class="n">${brl(l.luc)}</td><td class="n"><b>${brl(l.saldo)}</b></td><td class="n"><button type="button" class="pq" data-a="editaSocio" data-id="${l.s.id}">✏️</button> <button type="button" class="pq" data-a="pdfInvestidor" data-id="${l.s.id}">🖨 Relatório</button></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Total</td><td class="n">${num(somaP)}%</td><td class="n">${brl(lin.reduce((a, l) => a + l.ap, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.dev, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.luc, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.saldo, 0))}</td><td></td></tr></tfoot></table>` : '<p class="vazio">Nenhum sócio. Toque em <b>+ Novo sócio</b>.</p>'}</div>
     <div class="cx"><h2>Por obra</h2>${D.obras.map(o => { const r = resultado(o), pt = partObra(o); return `<h3>${esc(o.nome)} — lucro ${brl(r.lucro)}</h3><table class="t"><thead><tr><th>Sócio</th><th class="n">% na obra</th><th class="n">Aportou na obra</th><th class="n">Parte do lucro</th></tr></thead><tbody>${pt.map(p => `<tr><td>${esc(p.s.nome)}</td><td class="n">${num(Math.round(p.pct * 10) / 10)}%</td><td class="n">${brl(p.aporte)}</td><td class="n">${brl(r.lucro * p.pct / 100)}</td></tr>`).join('')}</tbody></table>
-      ${r.lucro > 0 && ehAdmin() ? `<div class="rodF"><button type="button" class="bt" data-a="distribui" data-id="${o.id}">💸 Programar a distribuição do lucro de ${esc(o.nome)}</button></div>` : ''}`; }).join('') || '<p class="vazio">Nenhuma obra.</p>'}</div>`;
+      ${r.lucro > 0 && ehAdmin() ? `<div class="rodF"><button type="button" class="bt2" data-a="distribui" data-id="${o.id}">💸 Programar a distribuição do lucro de ${esc(o.nome)}</button></div>` : ''}`; }).join('') || '<p class="vazio">Nenhuma obra.</p>'}</div>
+    <p class="nota">💡 Dinheiro de sócio <b>não é receita</b> e devolução de capital <b>não é custo</b>. Aqui fica a conta de cada sócio: quanto colocou, quanto já voltou e o lucro distribuído.</p>`;
 }
 
 // ---------- ⚙️ AUTOMÁTICOS (F8 compras • F9 folha • F10 locações • F11 vendas • F12 parcelas) ----------
 const AUTO = {
-  locacao: { t: '🏠 Locação mensal (F10)', d: 'Container, andaime ou máquina: gera a conta de cada mês. Quando publicar, vem sozinho de Locações.' },
-  folha: { t: '👷 Folha da quinzena (F9)', d: 'Gera os 2 pagamentos de cada mês (dia 5 e 20). Quando publicar, vem sozinho de Mão de obra.' },
-  compra: { t: '🛒 Compra parcelada (F8 / F12)', d: 'Uma compra em vários boletos (valores podem ser diferentes). Quando publicar, vem sozinho de Compras › Comprados.' },
-  venda: { t: '🔑 Venda de unidade (F11)', d: 'Gera entrada, parcelas e financiamento do cliente, mais a comissão e o RET de cada recebimento. Quando publicar, vem sozinho de Vendas.' }
+  locacao: { t: '🏠 Locação mensal', d: 'Container, andaime ou máquina: gera a conta de cada mês. Quando publicar, vem sozinho de Locações.' },
+  folha: { t: '👷 Folha da quinzena', d: 'Gera os 2 pagamentos de cada mês (dia 5 e 20). Quando publicar, vem sozinho de Mão de obra.' },
+  compra: { t: '🛒 Compra parcelada', d: 'Uma compra em vários boletos (valores podem ser diferentes). Quando publicar, vem sozinho de Compras › Comprados.' },
+  venda: { t: '🔑 Venda de unidade', d: 'Gera entrada, parcelas e financiamento do cliente, mais a comissão e o RET de cada recebimento. Quando publicar, vem sozinho de Vendas.' }
 };
 function tAuto() {
   const lst = D.fontes.slice().sort((a, b) => String(b._em).localeCompare(String(a._em)));
-  return `<div class="duas">${Object.entries(AUTO).map(([k, a]) => `<div class="cx"><h2>${a.t}</h2><p class="sub">${a.d}</p><button type="button" class="bt go" data-a="novaFonte" data-k="${k}">+ Novo</button></div>`).join('')}</div>
-    <div class="cx"><h2>Automáticos cadastrados (${lst.length})</h2>${lst.length ? `<table class="t"><thead><tr><th>Tipo</th><th>Descrição</th><th>Obra</th><th class="n">Lançamentos</th><th class="n">Já pagos/recebidos</th><th></th></tr></thead><tbody>${lst.map(f => { const g = D.lanc.filter(x => x.fonte === f.id);
-      return `<tr><td>${AUTO[f.k].t.split(' (')[0]}</td><td>${esc(f.nome)}</td><td>${esc(f.obra || '—')}</td><td class="n">${g.length}</td><td class="n">${g.filter(efetivado).length}</td><td class="n"><button type="button" class="pq" data-a="apagaFonte" data-id="${f.id}">🗑 apagar os em aberto</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="vazio">Nenhum automático ainda.</p>'}</div>`;
+  return `<div class="barra"><span class="sub" style="margin:0">Lançamentos que se repetem sozinhos:</span><span class="esp"></span><span class="acoes">${Object.entries(AUTO).map(([k, a]) => `<button type="button" class="bt2" data-a="novaFonte" data-k="${k}" title="${esc(a.d)}">+ ${a.t}</button>`).join('')}</span></div>
+    <div class="cx"><h2>Automáticos cadastrados (${lst.length})</h2>${lst.length ? '' : '<p class="sub">Passe o mouse num botão acima para ver o que cada um faz.</p>'}${lst.length ? `<table class="t"><thead><tr><th>Tipo</th><th>Descrição</th><th>Obra</th><th class="n">Lançamentos</th><th class="n">Já pagos/recebidos</th><th></th></tr></thead><tbody>${lst.map(f => { const g = D.lanc.filter(x => x.fonte === f.id);
+      return `<tr><td>${AUTO[f.k].t}</td><td>${esc(f.nome)}</td><td>${esc(f.obra || '—')}</td><td class="n">${g.length}</td><td class="n">${g.filter(efetivado).length}</td><td class="n"><button type="button" class="pq" data-a="apagaFonte" data-id="${f.id}">🗑 apagar os em aberto</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="vazio">Nenhum automático ainda.</p>'}</div>`;
 }
 // gera os lançamentos de um automático
 function gerar(k, f) {
@@ -367,7 +372,7 @@ function gerar(k, f) {
   return L;
 }
 
-// ---------- 📑 RELATÓRIOS (F18) e BUSCA (F19) ----------
+// ---------- 📑 RELATÓRIOS e BUSCA ----------
 function tRelat() {
   const q = semAcento(F.rb || '').toUpperCase(), res = (F.rb || F.rde || F.rate || F.rmin || F.rmax) ? D.lanc.filter(x => (!q || semAcento([x.descricao, x.pessoa, x.obra, x.categoria, x.sub].join(' ')).toUpperCase().includes(q))
     && (!F.rde || x.vencimento >= F.rde) && (!F.rate || x.vencimento <= F.rate) && (!F.rmin || +x.valor >= +F.rmin) && (!F.rmax || +x.valor <= +F.rmax)).sort((a, b) => a.vencimento.localeCompare(b.vencimento)) : null;
@@ -375,7 +380,7 @@ function tRelat() {
       <div class="form"><div class="l2"><label for="rConta">Extrato da conta</label>${selConta('rConta', F.conta, 'Escolha…')}</div><div><label for="rDe">De</label><input type="date" id="rDe" value="${F.mes}-01"></div><div><label for="rAte">Até</label><input type="date" id="rAte" value="${diaDoMes(F.mes, 31)}"></div></div><div class="rodF"><button type="button" class="bt" data-a="pdfExtrato2">Extrato da conta</button><button type="button" class="bt" data-a="pdfFornec">Pagamentos por fornecedor</button></div>
       <div class="form" style="margin-top:8px"><div class="l2"><label for="rDias">Contas a pagar dos próximos</label><select id="rDias"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></div><div class="l2" style="align-self:end"><button type="button" class="bt" data-a="pdfApagar">Contas a pagar</button></div></div>
       <p class="sub" style="margin-top:10px">O resultado da obra fica em 🏗 Obras e o relatório de cada sócio em 👥 Sócios.</p></div>
-    <div class="cx"><h2>🔍 Busca (F19)</h2><div class="form"><div class="l2"><label for="rB">Texto</label><input id="rB" value="${esc(F.rb || '')}" placeholder="Fornecedor, descrição, obra…"></div><div><label for="rmin">Valor de</label><input id="rmin" inputmode="decimal" data-rs value="${F.rmin ? vrs(F.rmin) : ''}" placeholder="R$ 0"></div><div><label for="rmax">até</label><input id="rmax" inputmode="decimal" data-rs value="${F.rmax ? vrs(F.rmax) : ''}" placeholder="R$ 0"></div>
+    <div class="cx"><h2>🔍 Busca</h2><div class="form"><div class="l2"><label for="rB">Texto</label><input id="rB" value="${esc(F.rb || '')}" placeholder="Fornecedor, descrição, obra…"></div><div><label for="rmin">Valor de</label><input id="rmin" inputmode="decimal" data-rs value="${F.rmin ? vrs(F.rmin) : ''}" placeholder="R$ 0"></div><div><label for="rmax">até</label><input id="rmax" inputmode="decimal" data-rs value="${F.rmax ? vrs(F.rmax) : ''}" placeholder="R$ 0"></div>
       <div class="l2"><label for="rbDe">Vencimento de</label><input type="date" id="rbDe" value="${F.rde || ''}"></div><div class="l2"><label for="rbAte">até</label><input type="date" id="rbAte" value="${F.rate || ''}"></div></div>
       <div class="rodF"><button type="button" class="bt" data-a="limpaBusca">Limpar</button><button type="button" class="bt go" data-a="busca">Buscar</button>${res ? `<button type="button" class="bt" data-a="excel">⬇ Excel</button>` : ''}</div></div></div>
     ${res ? `<div class="cx"><h2>${res.length} resultados • saídas ${brl(res.filter(x => x.tipo === 'pagar').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0))} • entradas ${brl(res.filter(x => x.tipo === 'receber').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0))}</h2>${res.slice(0, 200).map(x => linha(x, false)).join('')}${res.length > 200 ? '<p class="sub">Mostrando 200. Baixe o Excel para ver todos.</p>' : ''}</div>` : ''}`;
@@ -510,7 +515,7 @@ async function confBaixa(m) {
 }
 function formConta(c) {
   janela(`${cab(c ? '✏️ Editar conta' : '🏦 Nova conta')}<div class="form"><div class="l2"><label for="cN">Nome</label><input id="cN" value="${esc(c?.nome || '')}" placeholder="Ex.: Itaú — conta da construtora"></div>
-    <div class="l2"><label for="cT">Tipo (F14)</label><select id="cT">${Object.entries(TIPO_CONTA).map(([k, t]) => `<option value="${k}" ${k === (c?.tipo || 'corrente') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="l2"><label for="cT">Tipo</label><select id="cT">${Object.entries(TIPO_CONTA).map(([k, t]) => `<option value="${k}" ${k === (c?.tipo || 'corrente') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="l2"><label for="cB">Banco</label><input id="cB" value="${esc(c?.banco || '')}"></div><div class="l2"><label for="cA">Agência / conta</label><input id="cA" value="${esc(c?.numero || '')}"></div>
     <div class="l2"><label for="cS">Saldo inicial</label><input id="cS" inputmode="decimal" data-rs value="${c ? vrs(c.saldo_inicial) : ''}" placeholder="R$ 0,00"></div><div class="l2"><label for="cDt">Saldo na data</label><input type="date" id="cDt" value="${c?.data_inicial || hoje()}"></div></div>
     <div class="rodF">${c ? `<button type="button" class="bt" data-a="apagaConta" data-id="${c.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaConta" data-id="${c?.id || ''}">💾 Salvar</button></div>`);
@@ -520,7 +525,7 @@ function formSocio(s) {
     <div class="rodF">${s ? `<button type="button" class="bt" data-a="apagaSocio" data-id="${s.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaSocio" data-id="${s?.id || ''}">💾 Salvar</button></div>`);
 }
 function formTransf() {
-  janela(`${cab('🔁 Transferir entre contas (F14)')}<p class="sub">Não é gasto nem receita: só muda o dinheiro de conta.</p><div class="form"><div class="l2"><label for="tDe">De</label>${selConta('tDe', F.conta)}</div><div class="l2"><label for="tPa">Para</label>${selConta('tPa', null)}</div>
+  janela(`${cab('🔁 Transferir entre contas')}<p class="sub">Não é gasto nem receita: só muda o dinheiro de conta.</p><div class="form"><div class="l2"><label for="tDe">De</label>${selConta('tDe', F.conta)}</div><div class="l2"><label for="tPa">Para</label>${selConta('tPa', null)}</div>
     <div class="l2"><label for="tV">Valor</label><input id="tV" inputmode="decimal" data-rs placeholder="R$ 0,00" style="text-align:right;font-weight:700"></div><div class="l2"><label for="tD">Data</label><input type="date" id="tD" value="${hoje()}"></div><div class="l4"><label for="tO">Descrição</label><input id="tO" value="Transferência entre contas"></div></div>
     <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaTransf">🔁 Transferir</button></div>`);
 }
@@ -555,7 +560,7 @@ async function salvaFonte(m, k) {
   fecha(); render(); toast(`${L.length} lançamentos gerados.`);
 }
 
-// ============================================================ PDFs (F18) e Excel ============================================================
+// ============================================================ PDFs e Excel ============================================================
 async function pdfBase(titulo, sub) {
   const jsPDF = await libsPdf('jspdf', 'autotable'), doc = new jsPDF({ unit: 'mm', format: 'a4' });
   try { doc.addImage(await logoPdf(), 'JPEG', 14, 10, 34, 21); } catch (e) {}
