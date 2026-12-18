@@ -24,7 +24,8 @@ function vKpis(o, pu) {
     ${COMISSAO ? `<div style="--c:#b4532a"><small>Comissões dos corretores</small><b>${brl(l.reduce((a, v) => a + (+v.taxa || 0), 0))}</b><i>a pagar (sai)</i></div>` : ''}</div>`;
 }
 function vEditor(o, u, a) {
-  const r = vst.rasc, din = k => `<div><label for="v_${k}">${VROT[k] || k}</label><input id="v_${k}" data-vf="${k}" data-dinheiro="1" inputmode="decimal" value="${reais(r[k])}" placeholder="R$"></div>`;
+  const r = vst.rasc, ent = (+r.entrada1 || 0) + (+r.entrada2 || 0) + (+r.entrada3 || 0), finAuto = COMISSAO && r.financiamento == null && +r.preco_venda > 0 ? Math.max(0, r.preco_venda - ent) : null;
+  const din = k => `<div><label for="v_${k}">${VROT[k] || k}</label><input id="v_${k}" data-vf="${k}" data-dinheiro="1" inputmode="decimal" value="${reais(r[k])}" placeholder="${k === 'financiamento' && finAuto ? brl(finAuto) + ' (automático)' : 'R$'}"></div>`;
   const txt = (k, rot, extra = '', cls = '') => `<div class="${cls}"><label for="v_${k}">${rot}</label><input id="v_${k}" data-vf="${k}" value="${esc(r[k] ?? '')}" ${extra}></div>`;
   const ck = (k, rot) => `<label class="ckv"><input type="checkbox" data-vf="${k}" ${r[k] ? 'checked' : ''}> ${rot}</label>`;
   return `<div class="vedit"><div class="seg" role="group" aria-label="Situação">${[['res', '🟡 Reservado'], ['vend', '🔴 Vendido'], ...(vendaDe(o.nome, u).vendido || vendaDe(o.nome, u).status === 'res' ? [['disp', '🟢 Voltar a disponível']] : [])]
@@ -33,7 +34,7 @@ function vEditor(o, u, a) {
     ${txt('corretor', 'Corretor', '', 'l2')}<div><label for="v_preco_venda">Valor da venda</label><input id="v_preco_venda" data-vf="preco_venda" data-dinheiro="1" inputmode="decimal" value="${reais(r.preco_venda)}" placeholder="R$"></div>
     <div><label for="v_vendido_em">Data da venda</label><input id="v_vendido_em" type="date" data-vf="vendido_em" value="${r.vendido_em || ''}"></div>
     <div class="tudo cks">${ck('valor_lim_credito', 'Valor = limite de crédito')}${ck('contrato_ok', 'Contrato assinado')}${ck('recebido', '✅ Recebido (dinheiro na conta)')}</div>
-    ${VC.map(din).join('')}<div class="totV"><small>Total a receber${COMISSAO ? ' (sem a comissão)' : ''}</small><b id="vTot">${brl(vTotal(r))}</b></div>
+    ${VC.map(din).join('')}<div class="totV"><small>Total a receber${COMISSAO ? ' (sem a comissão)' : ''}</small><b id="vTot">${brl(vTotal(finAuto != null ? { ...r, financiamento: finAuto } : r))}</b></div>
     ${txt('obs_pagto', 'Observação do pagamento', 'placeholder="Ex.: descontar 1 mil da comissão do corretor"', 'tudo')}
     <div class="acts"><button type="button" class="bt" data-vac="fecha">Cancelar</button><button type="button" class="bt pri" data-vac="salva">Salvar</button></div></div>`;
 }
@@ -76,6 +77,10 @@ function vRasc(v) {
 function vLer() {
   const r = vst.rasc; if (!r) return;
   document.querySelectorAll('[data-vf]').forEach(i => { const k = i.dataset.vf; r[k] = i.type === 'checkbox' ? i.checked : i.dataset.dinheiro ? lerReais(i.value) : i.value; });
+  // SISTEMA 2 (em teste): o valor da venda é o total. Financiamento vazio = o que falta (valor da venda − entradas), calculado sozinho
+  const fi = document.getElementById('v_financiamento');
+  if (COMISSAO && fi) { const ent = (+r.entrada1 || 0) + (+r.entrada2 || 0) + (+r.entrada3 || 0), auto = +r.preco_venda > 0 ? Math.max(0, Math.round((r.preco_venda - ent) * 100) / 100) : null;
+    if (!fi.value.trim()) { r.financiamento = auto || null; fi.placeholder = auto ? `${brl(auto)} (automático)` : 'R$'; } }
 }
 async function vSalvar() {
   vLer();
