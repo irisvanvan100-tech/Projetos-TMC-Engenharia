@@ -76,18 +76,15 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 </header>
 <main>
 <div id="err"></div><div id="st" style="color:var(--olive);font-size:13px"></div>
-<div class="cards">
-  <div class="card sand"><small>Recebido (caixa)</small><b id="cRec">—</b><button class="sec edit" id="bRec" style="margin-top:6px;padding:4px 10px">Editar</button></div>
-  <div class="card"><small>Total gasto</small><b id="cGasto">—</b></div>
-  <div class="card"><small>Saldo em caixa</small><b id="cSaldo">—</b></div>
-  <div class="card"><small>Sem comprovante</small><b id="cSem">—</b></div>
-  <div class="card"><small>Lançamentos</small><b id="cQtd">—</b></div>
-</div>
+<div class="hide"><b id="cRec"></b><button id="bRec"></button><b id="cGasto"></b><b id="cSaldo"></b><b id="cSem"></b><b id="cQtd"></b></div>
+<div class="cards" id="cards"></div>
+<section id="sPrest" style="border:2px solid var(--olive)"></section>
+<section id="sAnt" class="hide"><h2>🗂 Prestações anteriores</h2><div class="scroll"><table><thead><tr><th>Nº</th><th>Período</th><th>Prestou em</th><th class="r">Prestado</th><th class="r">Recebido</th><th class="r">Falta</th><th>Situação</th><th></th></tr></thead><tbody id="tAnt"></tbody></table></div></section>
 <div class="grid2">
   <section><h2>Por obra</h2><div class="scroll"><table><thead><tr><th>Obra</th><th class="r">Gasto</th><th class="r">Sem comp.</th></tr></thead><tbody id="tObra"></tbody></table></div></section>
   <section><h2>Por categoria</h2><div id="tCat"></div></section>
 </div>
-<section class="edit"><h2>Novo lançamento</h2>
+<section class="edit" id="sNovo"><h2>Novo lançamento</h2>
 <form id="f">
   <label>Data<input type="date" id="fd" required></label>
   <label>Obra<select id="fo"></select></label>
@@ -101,7 +98,7 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
     <div class="prev" id="prev" style="margin-top:8px"></div></div>
   <button class="full" id="bAdd">Adicionar</button>
 </form></section>
-<section id="pdf"><h2>Gerar PDF da prestação de contas</h2>
+<section id="pdf"><h2 id="pdfTit">Gerar PDF da prestação de contas</h2>
   <div class="row"><label>Obra<select id="pObra"></select></label><label>De<input type="date" id="pDe"></label><label>Até<input type="date" id="pAte"></label>
   <button id="bPdf">👁 Prévia do PDF</button></div></section>
 <section>
@@ -114,7 +111,7 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
   <p style="margin:0 0 10px;color:var(--mute);font-size:13px">Para lançar gastos de obras que não estão em Obras › Cadastro. As obras do Cadastro já aparecem sozinhas.</p>
   <div class="row" style="margin-bottom:10px"><label style="flex:1;min-width:180px">Nome da obra<input id="nObra" placeholder="Ex.: Casas Q25"></label><button id="bObra">Adicionar obra</button></div>
   <div class="thumbs" id="lObras"></div></section>
-<section class="edit" style="border-color:var(--bad)"><h2 style="color:var(--bad)">Encerrar prestação de contas</h2>
+<section class="edit hide" style="border-color:var(--bad)"><h2 style="color:var(--bad)">Encerrar prestação de contas</h2>
   <p style="margin:0 0 10px;color:var(--mute);font-size:13px">Apaga todos os lançamentos e todas as fotos e zera o valor recebido em caixa, para começar uma nova prestação. As categorias e as obras antigas continuam cadastradas. Gere o PDF antes: não dá para desfazer.</p>
   <button id="bZerar" style="background:var(--bad)">Zerar tudo</button></section>
 </main>
@@ -123,6 +120,14 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 <dialog id="dZerar" style="border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:22px;width:min(440px,92vw)">
   <h3 id="zTit" style="margin:0 0 10px"></h3><ul id="zPassos" style="list-style:none;padding:0;margin:0 0 10px;line-height:1.7"></ul>
   <p id="zRes" style="margin:0 0 14px"></p><button id="zOk">OK</button></dialog>
+<dialog id="dFechar" style="border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:18px;width:min(560px,94vw)">
+  <h3 id="fTit" style="margin:0 0 10px"></h3>
+  <label>Data em que você prestou contas<input type="date" id="fData"></label>
+  <p style="font-size:13px;color:var(--mute);margin:10px 0 6px">Entram nesta prestação os lançamentos <b>até essa data</b>. Os de depois ficam para a próxima. Pode desmarcar algum, se precisar.</p>
+  <div id="fLista" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px;background:#fff"></div>
+  <p id="fTot" style="font-weight:700;margin:10px 0"></p>
+  <label>Já recebeu algum valor desta prestação? (opcional)<input id="fRec" inputmode="decimal" placeholder="R$ 0,00"></label>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="sec" id="fCancela" type="button">Cancelar</button><button id="fOk" type="button"></button></div></dialog>
 <div class="overlay" id="ovPdf" role="dialog" aria-modal="true" aria-label="Prévia do PDF" hidden>
   <div class="ovbar"><b>Prévia do PDF</b><button class="claro" id="pBaixar" type="button">⬇ Baixar PDF</button><button class="vidro" id="pFechar" type="button">Fechar</button></div>
   <div class="ovbody"><div id="scaleBox" style="max-width:794px"><div class="scaler" id="scaler"><div id="pFolhas"></div></div></div></div>
@@ -140,6 +145,7 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
 <script src="comum.js?v=20261218a"></script>
 <script>
 const BUCKET = "comprovantes";
+let prests = [], recs = [], aberta = null, selP = null, todosL = [], euNome = '';   // prestações numeradas; selP = a que está na tela
 let leitor = false, rows = [], obras = [], cad = [], antigas = [], cats = [], recebido = 0, fotos = [], urls = {}, pend = [], alvo = null, fotoAberta = null;
 const st = t => { $("st").textContent = t || ""; };
 
@@ -147,20 +153,25 @@ const opts = (a, all) => (all ? '<option value="">Todas as obras</option>' : "")
 const fail = e => { $("err").textContent = e ? "Erro: " + msg(e) : ""; };
 
 async function load() {
-  const [o, c, l, k, fo, an] = await Promise.all([
+  const [o, c, l, k, fo, an, pr, rc] = await Promise.all([
     sb.from("crono_obras").select("nome,finalizada_em").order("nome"),   // as mesmas obras de Obras › Cadastro
     sb.from("categorias").select("nome").order("nome"),
     sb.from("lancamentos").select("*").order("data", {ascending:false}).order("id", {ascending:false}),
     sb.from("caixa").select("recebido").eq("id", 1),
     sb.from("comprovantes").select("*").order("id"),
-    sb.from("obras").select("nome").order("nome")                        // obras antigas, que não estão no sistema
+    sb.from("obras").select("nome").order("nome"),                       // obras antigas, que não estão no sistema
+    sb.from("prestacoes").select("*").order("numero"),
+    sb.from("prestacao_recebimentos").select("*").order("data")
   ]);
   const e = o.error || c.error || l.error || k.error || fo.error;
   if (e) return fail(e);
   fail(null);
   cad = o.data; cats = c.data.map(x => x.nome);
   antigas = (an.data || []).map(x => x.nome).filter(n => !cad.some(x => x.nome.toUpperCase() === n.toUpperCase()));
-  rows = l.data; recebido = k.data.length ? +k.data[0].recebido : 0; fotos = fo.data; urls = {};
+  prests = pr.error ? [] : pr.data; recs = rc.error ? [] : rc.data.map(x => ({ ...x, valor: +x.valor }));
+  aberta = prests.find(x => !x.fechada_em) || null; todosL = l.data;
+  if (!selP || !prests.some(x => x.id === selP)) selP = aberta?.id ?? null;
+  rows = todosL.filter(r => !aberta || prestDe(r) === selP); recebido = k.data.length ? +k.data[0].recebido : 0; fotos = fo.data; urls = {};
   if (fotos.length) { const {data} = await sb.storage.from(BUCKET).createSignedUrls(fotos.map(f => f.caminho), 3600);
     (data || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; }); }
   const sel = $("flt").value;
@@ -172,7 +183,39 @@ async function load() {
   render();
 }
 
+// ===== PRESTAÇÕES =====
+const prestDe = r => r.prestacao_id ?? aberta?.id;                    // lançamento sem prestação = está na aberta
+const somaV = l => l.reduce((a, r) => a + (+r.valor || 0), 0);
+const dataBR = d => d ? d.split("-").reverse().join("/") : "";
+const deP = id => todosL.filter(r => prestDe(r) === id), recDe = id => recs.filter(x => x.prestacao_id === id);
+const ehAberta = () => aberta && selP === aberta.id;
+function rPrest() {
+  if (!aberta) { $("cards").innerHTML = ""; $("sPrest").innerHTML = '<p style="margin:0;color:var(--bad)">Rode o banco_de_dados.sql novo no Supabase para usar as prestações numeradas.</p>'; return; }
+  const fech = prests.filter(x => x.fechada_em), p = prests.find(x => x.id === selP), lp = deP(selP);
+  const prestado = fech.reduce((a, x) => a + somaV(deP(x.id)), 0), recebidoT = recs.reduce((a, x) => a + x.valor, 0), falta = Math.max(0, prestado - recebidoT);
+  const faltam = fech.filter(x => somaV(deP(x.id)) - recDe(x.id).reduce((a, y) => a + y.valor, 0) > 0.005);
+  $("cards").innerHTML = `<div class="card" style="border:2px solid var(--olive)"><small>${ehAberta() ? "Prestação atual" : "Prestação"} • nº ${p.numero}</small><b>${brl(somaV(lp))}</b><span style="font-size:12px;color:var(--mute)">${ehAberta() ? "aberta" : "prestou em " + dataBR(p.fechada_em)} • ${lp.length} lançamento${lp.length === 1 ? "" : "s"}</span></div>
+    <div class="card sand"><small>Falta receber</small><b>${brl(falta)}</b><span style="font-size:12px">${faltam.length ? "da" + (faltam.length > 1 ? "s" : "") + " prestaç" + (faltam.length > 1 ? "ões" : "ão") + " nº " + faltam.map(x => x.numero).join(", ") : "nada pendente"}</span></div>
+    <div class="card"><small>Já recebido</small><b>${brl(recebidoT)}</b><span style="font-size:12px;color:var(--mute)">de ${brl(prestado)} prestados</span></div>
+    <div class="card"><small>Sem comprovante</small><b>${brl(somaV(lp.filter(r => !r.comprovante)))}</b><span style="font-size:12px;color:var(--mute)">nesta prestação</span></div>`;
+  const opc = prests.slice().reverse().map(x => `<option value="${x.id}" ${x.id === selP ? "selected" : ""}>nº ${x.numero} ${x.fechada_em ? "— prestou em " + dataBR(x.fechada_em) : "— aberta (atual)"}</option>`).join("");
+  $("sPrest").innerHTML = `<div class="row" style="align-items:center"><h2 style="margin:0;flex:1">${ehAberta() ? "📂 Prestação nº " + p.numero + " — aberta" : "🔒 Prestação nº " + p.numero + " — prestou em " + dataBR(p.fechada_em)}</h2>
+      ${prests.length > 1 ? `<label style="flex-direction:row;align-items:center;gap:6px">Ver<select id="selP">${opc}</select></label>` : ""}
+      <button class="sec" type="button" id="bVaiPdf">📄 PDF desta prestação</button>${ehAberta() ? `<button class="edit" type="button" id="bFechar">✅ Prestei contas (fechar nº ${p.numero})</button>` : ""}</div>
+    <p style="margin:6px 0 0;color:var(--mute);font-size:13px">${ehAberta() ? "Os lançamentos novos entram aqui. Quando você prestar contas, toque em <b>Prestei contas</b>: ela fecha, o PDF dela fica guardado e a nº " + (p.numero + 1) + " começa sozinha."
+      : "Esta prestação está fechada: os números e o PDF dela não mudam mais. Os lançamentos novos entram na nº " + aberta.numero + "."}</p>`;
+  $("sAnt").classList.toggle("hide", !fech.length);
+  const ultima = fech.at(-1);
+  $("tAnt").innerHTML = fech.slice().reverse().map(x => { const l = deP(x.id), pv = somaV(l), rl = recDe(x.id), rv = rl.reduce((a, y) => a + y.valor, 0), fl = Math.max(0, pv - rv), pct = pv ? Math.round(rv / pv * 100) : 100;
+    const ds = l.map(r => r.data).sort(), per = ds.length ? `${dataBR(ds[0]).slice(0, 5)} a ${dataBR(ds.at(-1))}` : "—";
+    const sit = fl < 0.005 ? '<span class="tag ok">Recebido ✅</span>' : rv ? `<span class="tag" style="background:#d9a441">Parcial ${pct}%</span>` : '<span class="tag no">Aguardando</span>';
+    return `<tr><td><b>${x.numero}</b></td><td>${per}<br><small style="color:var(--mute)">${l.length} lançamento${l.length === 1 ? "" : "s"}</small></td><td>${dataBR(x.fechada_em)}</td><td class="r">${brl(pv)}</td>
+      <td class="r">${brl(rv)}${rl.map(y => `<br><small style="color:var(--mute)">${dataBR(y.data).slice(0, 5)}: ${brl(y.valor)}${leitor ? "" : ` <a href="#" class="edit" data-rdel="${y.id}" title="Apagar este recebimento" style="color:var(--bad);text-decoration:none">✕</a>`}</small>`).join("")}</td>
+      <td class="r">${fl > 0.005 ? `<b class="bad">${brl(fl)}</b>` : rv - pv > 0.005 ? `—<br><small style="color:var(--olive)">sobra ${brl(rv - pv)}</small>` : "—"}</td><td>${sit}</td>
+      <td class="r" style="white-space:nowrap"><button class="mini edit" data-rec="${x.id}" type="button">+ Recebimento</button> <button class="mini" data-ver="${x.id}" type="button">👁 Ver</button>${x === ultima ? ` <button class="mini edit" data-reabre="${x.id}" type="button" title="Desfaz o fechamento: os lançamentos voltam para a prestação aberta">↩ Reabrir</button>` : ""}</td></tr>`; }).join("");
+}
 function render() {
+  rPrest();
   $("lObras").innerHTML = antigas.length ? antigas.map((o, i) => `<span class="tag ok" style="padding:4px 6px 4px 12px">${esc(o)} <button class="ghost" data-i="${i}" title="Remover obra" style="padding:0 6px">✕</button></span>`).join("") : '<span style="color:var(--mute);font-size:13px">Nenhuma obra antiga cadastrada.</span>';
   const sum = l => l.reduce((a, r) => a + (+r.valor || 0), 0);
   const tot = sum(rows), sem = sum(rows.filter(r => !r.comprovante)), saldo = recebido - tot;
@@ -183,6 +226,8 @@ function render() {
     return `<tr><td>${esc(o)}</td><td class="r">${brl(sum(l))}</td><td class="r">${brl(sum(l.filter(r => !r.comprovante)))}</td></tr>`; }).join("");
   const cv = cats.map(c => [c, sum(rows.filter(r => r.categoria === c))]), mx = Math.max(1, ...cv.map(x => x[1]));
   $("tCat").innerHTML = cv.map(([c, v]) => `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>${esc(c)}</span><b>${brl(v)}</b></div><div class="bar"><i style="width:${v / mx * 100}%"></i></div></div>`).join("");
+  $("sNovo").classList.toggle("hide", !!aberta && !ehAberta());   // "Novo lançamento" só na prestação aberta
+  $("pdfTit").textContent = aberta ? `Gerar PDF da prestação nº ${prests.find(x => x.id === selP)?.numero}` : "Gerar PDF da prestação de contas";
   const f = $("flt").value, l = rows.filter(r => !f || r.obra === f);
   $("msg").style.display = l.length ? "none" : ""; if (!l.length) $("msg").textContent = "Nenhum lançamento.";
   $("tL").innerHTML = l.map(r => `<tr><td>${esc(r.data.split("-").reverse().slice(0, 2).join("/"))}</td><td>${esc(r.obra)}</td>
@@ -283,9 +328,71 @@ $("bRec").onclick = async () => {
   load();
 };
 
+// ver outra prestação / ir para o PDF / fechar / recebimentos / reabrir
+document.addEventListener("change", e => { if (e.target.id === "selP") { selP = +e.target.value; $("flt").value = ""; load(); } });
+$("sPrest").addEventListener("click", e => {
+  if (e.target.id === "bVaiPdf") { $("pdf").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (e.target.id === "bFechar") abreFechar();
+});
+$("tAnt").addEventListener("click", async e => {
+  const b = e.target.closest("[data-ver],[data-rec],[data-reabre],[data-rdel]"); if (!b) return; e.preventDefault();
+  if (b.dataset.ver) { selP = +b.dataset.ver; $("flt").value = ""; await load(); return scrollTo({ top: 0, behavior: "smooth" }); }
+  if (leitor) return;
+  if (b.dataset.rdel) { const y = recs.find(x => x.id === +b.dataset.rdel); if (!y || !await confirmar(`Apagar o recebimento de ${brl(y.valor)} (${dataBR(y.data)})?`)) return;
+    const r = await sb.from("prestacao_recebimentos").delete().eq("id", y.id); if (r.error) return fail(r.error); return load(); }
+  if (b.dataset.rec) return novoRec(+b.dataset.rec);
+  if (b.dataset.reabre) { const x = prests.find(p => p.id === +b.dataset.reabre);
+    if (!await confirmar(`Reabrir a prestação nº ${x.numero}?\n\nDesfaz o fechamento: os lançamentos dela e os da nº ${aberta.numero} voltam a ficar juntos na nº ${x.numero}, aberta. Os recebimentos dela continuam.`, { botao: "Reabrir" })) return;
+    try { const ok_ = r => { if (r.error) throw r.error; return r; };
+      ok_(await sb.from("lancamentos").update({ prestacao_id: null }).eq("prestacao_id", x.id));
+      ok_(await sb.from("prestacoes").delete().eq("id", aberta.id));
+      ok_(await sb.from("prestacoes").update({ fechada_em: null, fechada_por: null }).eq("id", x.id));
+      selP = x.id; toast(`Prestação nº ${x.numero} reaberta.`); } catch (er) { fail(er); }
+    return load(); }
+});
+const lerReais = v => { const t = String(v || "").replace(/R\$\s*/i, "").trim(); if (!t) return 0; return /^\d{1,3}(\.\d{3})+$/.test(t) ? +t.replace(/\./g, "") : parseFloat(t.replace(/\./g, "").replace(",", ".")) || 0; };
+async function novoRec(id) {
+  const x = prests.find(p => p.id === id), l = deP(id), falta = Math.max(0, somaV(l) - recDe(id).reduce((a, y) => a + y.valor, 0));
+  painel({ tom: "ok", titulo: `+ Recebimento da prestação nº ${x.numero}`, html: `<p>Falta receber: <b>${brl(falta)}</b></p>
+      <label style="display:flex;flex-direction:column;gap:3px;margin:8px 0">Data<input type="date" id="rData" value="${new Date().toLocaleDateString("sv-SE")}"></label>
+      <label style="display:flex;flex-direction:column;gap:3px;margin:8px 0">Valor recebido (R$)<input id="rValor" inputmode="decimal" value="${falta.toFixed(2).replace(".", ",")}"></label>
+      <label style="display:flex;flex-direction:column;gap:3px;margin:8px 0">Observação (opcional)<input id="rObs" placeholder="Ex.: Pix do Sr. Antônio"></label>`,
+    botoes: [{ t: "Cancelar", v: false }, { t: "Registrar recebimento", v: true, pri: true }],
+    fim: async v => { if (!v) return; const d = $("rData").value, val = lerReais($("rValor").value), obs = $("rObs").value.trim();
+      if (!d || !(val > 0)) return toast("Coloque a data e o valor.");
+      const r = await sb.from("prestacao_recebimentos").insert({ prestacao_id: id, data: d, valor: val, obs, criado_por: euNome || null }); if (r.error) return fail(r.error);
+      toast(`Recebimento de ${brl(val)} registrado.`); load(); } });
+}
+function abreFechar() {
+  const lp = deP(aberta.id).slice().sort((a, b) => a.data.localeCompare(b.data));
+  if (!lp.length) return toast("A prestação aberta não tem lançamentos.");
+  $("fTit").textContent = `✅ Fechar a prestação nº ${aberta.numero}`; $("fOk").textContent = `✅ Fechar e começar a nº ${aberta.numero + 1}`;
+  $("fData").value = new Date().toLocaleDateString("sv-SE"); $("fRec").value = "";
+  const marca = () => { const d = $("fData").value; $("fLista").querySelectorAll("input").forEach(i => { const r = lp.find(x => String(x.id) === i.dataset.id); i.checked = !d || r.data <= d; }); soma(); };
+  const soma = () => { const ids = [...$("fLista").querySelectorAll("input:checked")].map(i => i.dataset.id), l = lp.filter(r => ids.includes(String(r.id)));
+    $("fTot").textContent = `${l.length} lançamento${l.length === 1 ? "" : "s"} • ${brl(somaV(l))}` + (l.length < lp.length ? ` (${lp.length - l.length} fica${lp.length - l.length === 1 ? "" : "m"} para a nº ${aberta.numero + 1})` : ""); };
+  $("fLista").innerHTML = lp.map(r => `<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:13.5px;padding:5px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-id="${r.id}" style="width:16px;height:16px;padding:0">${dataBR(r.data).slice(0, 5)} • ${esc(r.fornecedor)} — ${esc(r.descricao)}<span style="margin-left:auto;white-space:nowrap">${brl(r.valor)}</span></label>`).join("");
+  $("fData").onchange = marca; $("fLista").onchange = soma; marca();
+  $("dFechar").showModal();
+}
+$("fCancela").onclick = () => $("dFechar").close();
+$("fOk").onclick = async () => {
+  const d = $("fData").value, ids = [...$("fLista").querySelectorAll("input:checked")].map(i => i.dataset.id), rec = lerReais($("fRec").value);
+  if (!d) return toast("Coloque a data em que você prestou contas."); if (!ids.length) return toast("Marque pelo menos um lançamento.");
+  const lp = deP(aberta.id).filter(r => ids.includes(String(r.id))), velha = aberta;
+  $("fOk").disabled = true;
+  try { const ok_ = r => { if (r.error) throw r.error; return r; };
+    ok_(await sb.from("lancamentos").update({ prestacao_id: velha.id }).in("id", lp.map(r => r.id)));
+    ok_(await sb.from("prestacoes").update({ fechada_em: d, fechada_por: euNome || null }).eq("id", velha.id));
+    ok_(await sb.from("prestacoes").insert({ numero: velha.numero + 1 }));
+    if (rec > 0) ok_(await sb.from("prestacao_recebimentos").insert({ prestacao_id: velha.id, data: new Date().toLocaleDateString("sv-SE"), valor: rec, criado_por: euNome || null }));
+    $("dFechar").close(); selP = null; toast(`Prestação nº ${velha.numero} fechada (${brl(somaV(lp))}). Agora os lançamentos novos entram na nº ${velha.numero + 1}.`);
+  } catch (er) { toast("Não consegui fechar: " + msg(er)); }
+  $("fOk").disabled = false; load();
+};
 async function iniciar() {
   load();                                    // busca os dados junto com a conferência de acesso
-  const { editor } = await TMC.iniciarPagina("prestacao");
+  const { editor, perfil } = await TMC.iniciarPagina("prestacao"); euNome = perfil?.nome || "";
   leitor = !editor;
   document.body.classList.toggle("leitor", leitor);
   TMC.mostrarPagina();
@@ -305,7 +412,9 @@ function filtroPdf() {
   return { ob, de, ate, L, fotosL, sum, linhas: [
     `Obra: ${ob || "todas"}   Período: ${de ? dbr(de) : "início"} a ${ate ? dbr(ate) : "hoje"}`,
     `Total gasto (filtro): ${money(sum(L))}   Sem comprovante: ${money(sum(L.filter(r => !r.comprovante)))}   Lançamentos: ${L.length}`,
-    `Recebido em caixa (geral): ${money(recebido)}   Saldo geral: ${money(recebido - sum(rows))}`] };
+    ...(aberta ? (() => { const p = prests.find(x => x.id === selP), pv = sum(rows), rv = recDe(selP).reduce((a, x) => a + x.valor, 0);
+      return [`Prestação nº ${p.numero} ${p.fechada_em ? "— prestou em " + dbr(p.fechada_em) : "— aberta"}   Total da prestação: ${money(pv)}` + (p.fechada_em ? `   Recebido: ${money(rv)}   Falta receber: ${money(Math.max(0, pv - rv))}` : "")]; })()
+      : [`Recebido em caixa (geral): ${money(recebido)}   Saldo geral: ${money(recebido - sum(rows))}`])] };
 }
 
 // Prévia: as mesmas informações do PDF, em folhas A4 na tela
@@ -314,7 +423,7 @@ $("bPdf").onclick = () => {
   const F = filtroPdf(); if (!F.L.length) return toast("Nenhum lançamento nesse filtro.");
   const legenda = r => `<b>${esc(r.fornecedor)} - ${esc(r.descricao)}</b><span>${esc(dbr(r.data))} | ${esc(r.obra)} | ${esc(r.categoria)} | ${esc(money(r.valor))}</span>`;
   const pares = []; for (let i = 0; i < F.fotosL.length; i += 2) pares.push(F.fotosL.slice(i, i + 2));
-  $("pFolhas").innerHTML = `<section class="pfolha"><h1>Prestação de Contas - Obras</h1>${F.linhas.map(l => `<p>${esc(l)}</p>`).join("")}
+  $("pFolhas").innerHTML = `<section class="pfolha"><h1>Prestação de Contas${aberta ? " nº " + prests.find(x => x.id === selP)?.numero : ""} - Obras</h1>${F.linhas.map(l => `<p>${esc(l)}</p>`).join("")}
     <table><thead><tr><th>Data</th><th>Obra</th><th>Fornecedor / item</th><th>Categoria</th><th class="r">Valor</th></tr></thead>
     <tbody>${F.L.map(r => `<tr><td>${esc(dbr(r.data))}</td><td>${esc(r.obra)}</td><td>${esc(r.fornecedor)} - ${esc(r.descricao)}</td><td>${esc(r.categoria)}</td><td class="r">${esc(money(r.valor))}</td></tr>`).join("")}</tbody></table></section>`
     + pares.map(p => `<section class="pfolha">${p.map(({r, f}) => `<div class="pfoto"><div><img src="${esc(urls[f.caminho] || "")}" alt="comprovante"></div>${legenda(r)}</div>`).join("")}</section>`).join("");
@@ -331,7 +440,7 @@ $("pBaixar").onclick = async () => {
   $("pBaixar").disabled = true; $("pBaixar").textContent = "Gerando…";
   try {
     const jsPDF = await libsPdf("jspdf"), doc = new jsPDF({unit:"mm", format:"a4"}), W = 210, H = 297, M = 15;
-    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.text("Prestação de Contas - Obras", M, 20);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.text(`Prestação de Contas${aberta ? " nº " + prests.find(x => x.id === selP)?.numero : ""} - Obras`, M, 20);
     doc.setFont("helvetica", "normal"); doc.setFontSize(10);
     F.linhas.forEach((l, i) => doc.text(l, M, 27 + i * 6));
     let y = 48;
@@ -353,7 +462,7 @@ $("pBaixar").onclick = async () => {
       doc.setFontSize(9); doc.setFont("helvetica", "bold"); doc.text(doc.splitTextToSize(`${r.fornecedor} - ${r.descricao}`, mw), M, top + mh + 8);
       doc.setFont("helvetica", "normal"); doc.text(`${dbr(r.data)} | ${r.obra} | ${r.categoria} | ${money(r.valor)}`, M, top + mh + 14);
     }
-    doc.save(`prestacao-de-contas-${(ob || "todas").replace(/\s+/g, "-")}.pdf`);
+    doc.save(`prestacao-de-contas${aberta ? "-n" + prests.find(x => x.id === selP)?.numero : ""}-${(ob || "todas").replace(/\s+/g, "-")}.pdf`);
   } catch (x) { toast("Não consegui gerar o PDF: " + msg(x)); }
   $("pBaixar").disabled = false; $("pBaixar").textContent = "⬇ Baixar PDF";
 };

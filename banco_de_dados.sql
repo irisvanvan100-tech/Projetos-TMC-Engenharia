@@ -43,6 +43,35 @@ do $$ begin
 end $$;
 create index if not exists lancamentos_data_idx on lancamentos (data desc);
 create index if not exists lancamentos_obra_idx on lancamentos (obra);
+-- Prestações numeradas: sempre existe UMA aberta (fechada_em vazio), que recebe os lançamentos novos.
+-- "Prestei contas" fecha a aberta numa data (os lançamentos escolhidos ficam presos a ela) e abre a seguinte.
+-- Cada prestação tem os seus recebimentos (o que já entrou do que foi prestado): prestado − recebido = falta receber.
+create table if not exists prestacoes (
+  id bigint generated always as identity primary key,
+  numero int not null unique,
+  fechada_em date,                 -- data em que prestou contas (vazio = a aberta)
+  fechada_por text,
+  criado_em timestamptz not null default now()
+);
+create table if not exists prestacao_recebimentos (
+  id bigint generated always as identity primary key,
+  prestacao_id bigint not null references prestacoes(id) on delete cascade,
+  data date not null,
+  valor numeric(12,2) not null check (valor > 0),
+  obs text not null default '',
+  criado_por text,
+  criado_em timestamptz not null default now()
+);
+alter table lancamentos add column if not exists prestacao_id bigint references prestacoes(id);   -- vazio = está na prestação aberta
+create index if not exists lancamentos_prestacao_idx on lancamentos (prestacao_id);
+-- primeira vez: cria a nº 1 (aberta) e o "Recebido (caixa)" de antes vira o primeiro recebimento dela
+do $$ begin
+  if not exists (select 1 from prestacoes) then
+    insert into prestacoes (numero) values (1);
+    insert into prestacao_recebimentos (prestacao_id, data, valor, obs)
+    select (select id from prestacoes where numero = 1), current_date, recebido, 'Recebido (caixa) de antes das prestações numeradas' from caixa where recebido > 0;
+  end if;
+end $$;
 create index if not exists comprovantes_lanc_idx on comprovantes (lancamento_id);
 
 -- Categorias iniciais: só entram na primeira vez (tabela vazia). O que você excluir pelo sistema não volta.
@@ -1035,7 +1064,7 @@ do $$ declare
   acesso constant jsonb := '{
     "quinzenas": "folha", "funcionarios_quinzena": "folha", "pontos": "folha", "funcionarios": "folha",
     "terceirizados": "folha", "terceiro_servicos": "folha", "terceiro_pendencias": "folha", "bombeiro_contratos": "folha", "bombeiro_pagamentos": "folha",
-    "obras": "prestacao", "categorias": "prestacao", "lancamentos": "prestacao", "caixa": "prestacao", "comprovantes": "prestacao",
+    "obras": "prestacao", "categorias": "prestacao", "lancamentos": "prestacao", "caixa": "prestacao", "comprovantes": "prestacao", "prestacoes": "prestacao", "prestacao_recebimentos": "prestacao",
     "crono_obras": "cronograma", "crono_status": "cronograma", "crono_pesos": "cronograma", "crono_pesos_obra": "cronograma",
     "materiais": "estoque", "movimentos": "estoque", "material_apelidos": "estoque",
     "modelo_bloco": "estoque", "parametros": "estoque", "listas_compra": "material", "compras_fora": "material",
