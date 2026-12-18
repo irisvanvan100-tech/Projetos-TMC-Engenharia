@@ -80,7 +80,8 @@ const precisaAprov = x => x.tipo === 'pagar' && !cap(x) && (!x.origem || x.orige
 const aprovado = x => !precisaAprov(x) || !!x.aprovado_em;
 const hist = (x, o) => { (x.hist ??= []).push({ em: new Date().toISOString(), por: eu(), o }); };
 
-async function salvarLanc(x) { const r = await TESTE.salvar(ABA, 'lanc', x, x.id); Object.assign(x, r); return x; }
+async function salvarLanc(x) { const pagoAntes = !!x._pagoSync; const r = await TESTE.salvar(ABA, 'lanc', x, x.id); Object.assign(x, r);
+  if (x.locacao && pagoAntes !== efetivado(x)) { await syncLocacao(x); x._pagoSync = efetivado(x); } return x; }
 async function novoLanc(d) { hist(d, 'criou'); const r = await TESTE.salvar(ABA, 'lanc', d); D.lanc.push(r); return r; }
 async function salvarCfg() { const c = cfg(); D.cfg = await TESTE.salvar(ABA, 'cfg', c, D.cfg?.id); }
 
@@ -417,6 +418,25 @@ const selNome = (id, nomes, v, novo) => `<select data-nome="${id}"><option value
   <input id="${id}" value="${esc(v || '')}" hidden placeholder="Digite o nome" style="margin-top:6px">`;
 document.addEventListener('change', e => { const sel = e.target.closest?.('select[data-nome]'); if (!sel) return; const i = document.getElementById(sel.dataset.nome);
   if (sel.value === '__novo') { i.hidden = false; i.value = ''; i.focus(); } else { i.hidden = true; i.value = sel.value; } });
+// ===== Pagamento ligado a Locações: o mês que fechou (a cada 30 dias da chegada) e o pagamento final (tudo devolvido) =====
+function locPendentes() {
+  const L = D.loc || { ped: [], lin: [], pag: [] }, hj = hoje(), out = [];
+  L.ped.forEach(p => { const lin = L.lin.filter(l => l.pedido_id === p.id); if (!lin.length || p.pago_em) return;
+    const f = locFechamento(p, lin, L.pag, hj);
+    if (f) out.push({ tipo: 'mes', pedido: p.id, obra: p.obra, fornecedor: p.fornecedor, de: f.de, ate: f.ate, valor: f.valor, rot: `mês ${f.k} (${fmtData(f.de).slice(0, 5)} a ${fmtData(f.ate).slice(0, 5)})` });
+    else if (lin.every(l => l.devolvido_em && l.devolvido_em <= hj)) { const ult = lin.map(l => l.devolvido_em).sort().at(-1), pago = L.pag.filter(x => x.pedido_id === p.id).reduce((a, x) => a + +x.valor, 0), v = r2(locCustoAte(p.cobranca, lin, ult) - pago);
+      if (v > 0.009) out.push({ tipo: 'final', pedido: p.id, obra: p.obra, fornecedor: p.fornecedor, ate: ult, valor: v, rot: `pagamento final (devolvido em ${fmtData(ult).slice(0, 5)})` }); }
+  });
+  return out.map(x => ({ ...x, chave: `${x.pedido}|${x.ate}`, lanc: D.lanc.find(l => l.locacao && `${l.locacao.pedido}|${l.locacao.ate}` === `${x.pedido}|${x.ate}`) }));
+}
+async function syncLocacao(x) {   // pagou no Financeiro 2 → o mês fica pago em Locações (desfez → volta a ficar em aberto)
+  const lo = x.locacao; if (!lo) return;
+  try {
+    if (lo.tipo === 'final') ok(await sb.from('loc_pedidos').update(efetivado(x) ? { pago_em: new Date().toISOString(), pago_por: eu() } : { pago_em: null, pago_por: null }).eq('id', lo.pedido));
+    else if (efetivado(x)) ok(await sb.from('loc_pagamentos').upsert({ pedido_id: lo.pedido, ate: lo.ate, valor: vEf(x), pago_por: eu() }, { onConflict: 'pedido_id,ate' }));
+    else ok(await sb.from('loc_pagamentos').delete().eq('pedido_id', lo.pedido).eq('ate', lo.ate));
+  } catch (e) { toast('Pago no Financeiro, mas não consegui marcar em Locações: ' + msg(e)); }
+}
 // ===== Recebimento ligado a Vendas e dividido em 3 destinos =====
 const PARTES = [['entrada1', 'Entrada 1', 'Entrada / sinal'], ['entrada2', 'Entrada 2', 'Parcela'], ['entrada3', 'Entrada 3', 'Parcela'], ['financiamento', 'Financiamento', 'Financiamento (banco)']];
 const totalVenda = v => PARTES.reduce((a, [k]) => a + (+v[k] || 0), 0);
@@ -437,6 +457,8 @@ function formLanc(tipo, x, pre = {}) {
   const ccv = x ? (e.obra || '') : (pre.obra ?? '__sel');   // centro de custo: obra ou escritório (no recebimento é obrigatório escolher)
   const selCC = `<select id="lO"><option value="__sel" ${ccv === '__sel' ? 'selected' : ''} disabled>Selecione</option><option value="" ${ccv === '' ? 'selected' : ''}>Escritório / geral</option>${D.obras.map(o => `<option ${o.nome === ccv ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>`;
   const vSel = e.venda?.id ?? pre.venda?.id ?? null, rat = e.rateio?.pct || rateioPadrao();
+  const pends = pg ? locPendentes().filter(p => !p.lanc || p.lanc.id === e.id) : [], locSel = e.locacao ? `${e.locacao.pedido}|${e.locacao.ate}` : '';
+  const blocoLoc = pg && (pends.length || e.locacao) ? `<div class="l4 vendaBox"><label for="lLoc">🔧 Locação a pagar (vem de Locações)</label><select id="lLoc"><option value="">— não é de locação —</option>${pends.map(p => `<option value="${p.chave}" ${p.chave === locSel ? 'selected' : ''}>${esc(p.fornecedor)} • ${esc(p.obra)} • pedido nº ${p.pedido} • ${p.rot} — ${brl(p.valor)}${p.ate < hoje() ? ' (vencido)' : ''}</option>`).join('')}</select></div>` : '';
   const blocoVenda = !pg && D.vendas?.length ? `<div class="l4 vendaBox"><label for="lUn">🏠 Unidade vendida (vem de Vendas)</label><select id="lUn"><option value="">— não é de venda —</option>${D.vendas.map(v => `<option value="${v.id}" ${v.id === vSel ? 'selected' : ''}>${esc(v.obra)} • ${esc(v.unidade)} — ${esc(v.comprador || 'sem cliente')}${v.corretor ? ' (corretor ' + esc(v.corretor) + ')' : ''} — ${brl(totalVenda(v))}</option>`).join('')}</select>
       <div id="lPartes" class="partes"></div></div>` : '';
   const blocoRateio = !pg ? `<div class="l4 ratBox" id="lRat"><b>Divisão do recebimento</b> <small id="lRatSub"></small>
@@ -461,7 +483,7 @@ function formLanc(tipo, x, pre = {}) {
         <div class="anx">${(e.anexos || []).map((a, i) => `<span><a href="#" data-a="verAnexo" data-c="${esc(a.caminho)}">📄 ${esc(a.nome)}</a> <a href="#" data-a="tiraAnexo" data-i="${i}" aria-label="Tirar">✕</a></span>`).join('')}</div></div>` };
   const m = janela(`${cab(x ? '✏️ ' + esc(x.descricao) : pg ? '⬆ Novo pagamento' : '⬇ Novo recebimento')}
     ${x && travado(x) ? '<div class="alerta">🔒 Mês fechado: este lançamento não pode ser alterado.</div>' : ''}
-    ${pg ? `<div class="form">${campos.valor}${campos.desc}<div><label for="lO">Obra</label>${selObra('lO', e.obra ?? pre.obra ?? '')}</div>${campos.bol}
+    ${pg ? `<div class="form">${blocoLoc}${campos.valor}${campos.desc}<div><label for="lO">Obra</label>${selObra('lO', e.obra ?? pre.obra ?? '')}</div>${campos.bol}
       ${campos.pessoa}${campos.cat}${campos.comp}${campos.venc}
       ${campos.pagador}${campos.conta}${campos.doc}${campos.forma}
       ${campos.resto}</div>`
@@ -477,6 +499,13 @@ function formLanc(tipo, x, pre = {}) {
   const venc = m.querySelector('#lVe'), comp = m.querySelector('#lCp'); let compMexeu = !!e.competencia;
   comp.addEventListener('input', () => compMexeu = true); venc.addEventListener('input', () => { if (!compMexeu) comp.value = venc.value; });   // competência acompanha o vencimento até você mudar
   if (!pg) ligaVendaRateio(m, e);
+  if (e.locacao) m._loc = e.locacao;
+  m.querySelector('#lLoc')?.addEventListener('change', () => { const q = s => m.querySelector(s), p = pends.find(x => x.chave === q('#lLoc').value); m._loc = null; if (!p) return;
+    m._loc = { tipo: p.tipo, pedido: p.pedido, ate: p.ate };
+    q('#lV').value = vrs(p.valor); q('#lVe').value = p.ate; q('#lCp').value = p.ate; q('#lCS').value = 'Locações|Andaimes e equipamentos';
+    const sel = q('select[data-nome="lP"]'), i = q('#lP'); if (![...sel.options].some(o => o.value === p.fornecedor)) sel.insertAdjacentHTML('afterbegin', `<option>${esc(p.fornecedor)}</option>`); sel.value = p.fornecedor; i.value = p.fornecedor; i.hidden = true;
+    if ([...q('#lO').options].some(o => (o.value || o.textContent) === p.obra)) q('#lO').value = p.obra;
+    q('#lD').value = `Locação ${p.fornecedor} — pedido nº ${p.pedido}, ${p.rot}`; });
   const bol = m.querySelector('#lBol');
   if (bol) bol.addEventListener('input', () => { const r = lerBoleto(bol.value), info = m.querySelector('#lBolInfo');
     if (!r) { info.textContent = bol.value.replace(/\D/g, '').length ? `${bol.value.replace(/\D/g, '').length} números — a linha digitável tem 47 (ou 48 nas contas de consumo)` : ''; return; }
@@ -521,6 +550,7 @@ async function salvaLanc(m) {
   if (!(d.valor > 0)) return toast('Coloque o valor.'); if (!categoria) return toast('Escolha a categoria.'); if (!d.vencimento) return toast('Coloque o vencimento.');
   if (!d.conta && D.contas.length) return toast('Escolha a conta.');
   if (!d.descricao) d.descricao = [d.sub || d.categoria, d.pessoa].filter(Boolean).join(' — ');
+  if (tipo === 'pagar') d.locacao = m._loc || null;
   if (tipo === 'receber') {
     d.venda = m._venda || null;
     if (categoria === 'Clientes') { const pct = Object.fromEntries(DESTINOS.map(([k]) => [k, lerNum(g(`[data-rat="${k}"]`).value) || 0]));
@@ -868,12 +898,13 @@ async function seed() {
     return TMC.mostrarPagina();
   }
   try {
-    const [cron, forn, vend, fin, contas, socios, lanc, fontes, cf] = await Promise.all([todos(() => sb.from('crono_obras').select('*').order('nome')),
+    const [cron, forn, loc, vend, fin, contas, socios, lanc, fontes, cf] = await Promise.all([todos(() => sb.from('crono_obras').select('*').order('nome')),
       todos(() => sb.from('fornecedores').select('nome,removido_em')).catch(() => []),
+      Promise.all(['loc_pedidos', 'loc_pedido_itens', 'loc_pagamentos'].map(t => todos(() => sb.from(t).select('*')))).catch(() => [[], [], []]),
       todos(() => sb.from('vendas').select('id,obra,unidade,comprador,corretor,preco_venda,entrada1,entrada2,entrada3,financiamento,vendido,status')).catch(() => []),
       ...['obras_fin', 'contas', 'socios', 'lanc', 'fontes', 'cfg'].map(c => TESTE.listar(ABA, c))]);
     lanc.forEach(normLanc);
-    D = { contas, obras: cron.map(c => obraDe(c, fin.find(x => x.obra === c.nome))), socios, lanc, fontes, cfg: cf[0] || null, forn: forn.filter(f => !f.removido_em).map(f => f.nome), vendas: vend.filter(v => v.vendido || v.status === 'vend' || v.status === 'res').sort((a, b) => (a.obra + a.unidade).localeCompare(b.obra + b.unidade, 'pt-BR', { numeric: true })) };
+    D = { contas, obras: cron.map(c => obraDe(c, fin.find(x => x.obra === c.nome))), socios, lanc, fontes, cfg: cf[0] || null, forn: forn.filter(f => !f.removido_em).map(f => f.nome), loc: { ped: loc[0], lin: loc[1], pag: loc[2] }, vendas: vend.filter(v => v.vendido || v.status === 'vend' || v.status === 'res').sort((a, b) => (a.obra + a.unidade).localeCompare(b.obra + b.unidade, 'pt-BR', { numeric: true })) };
   } catch (e) { toast('Rode o banco_de_dados.sql novo no Supabase: ' + msg(e)); }
   render(); TMC.mostrarPagina();
 })().catch(TMC.falhaAoAbrir);
