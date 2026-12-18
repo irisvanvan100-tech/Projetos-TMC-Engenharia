@@ -7,6 +7,19 @@ const ABA = 'financeiro2';
 const hoje = () => hojeISO();
 const lerV = v => { const t = String(v ?? '').replace(/R\$\s*/i, '').trim(); if (!t) return NaN; return /^-?\d{1,3}(\.\d{3})+$/.test(t) ? +t.replace(/\./g, '') : lerNum(t); };
 const vf = v => (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Campos de dinheiro (data-rs): o valor aparece formatado ENQUANTO digita — "1000000" vira "R$ 1.000.000"; a vírgula abre os centavos
+const fmtRS = t => { t = String(t ?? ''); const neg = /^\s*-/.test(t); let s = t.replace(/[^\d,]/g, ''); const i = s.indexOf(',');
+  let int = i < 0 ? s : s.slice(0, i); const dec = i < 0 ? null : s.slice(i + 1).replace(/,/g, '').slice(0, 2);
+  int = int.replace(/^0+(?=\d)/, ''); if (!int && dec === null) return neg ? '-' : '';
+  return (neg ? '-' : '') + 'R$ ' + (int || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dec !== null ? ',' + dec : ''); };
+const vrs = v => v === '' || v == null ? '' : fmtRS(vf(v));   // valor salvo → "R$ 1.234,56"
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.matches?.('input[data-rs]')) return;
+  const ate = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/[^\d,]/g, '').length;   // quantos números antes do cursor
+  el.value = fmtRS(el.value);
+  let k = 0, n = 0; while (k < el.value.length && n < ate) { if (/[\d,]/.test(el.value[k])) n++; k++; }
+  if (!ate) k = el.value.length; try { el.setSelectionRange(k, k); } catch (er) {}
+}, true);
 const r2 = v => Math.round(v * 100) / 100;
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const nomeMes = m => MESES[+m.slice(5, 7) - 1] + ' de ' + m.slice(0, 4);
@@ -166,8 +179,8 @@ function tPainel() {
     <div class="duas"><div class="cx"><h2>Próximos 7 dias</h2>${prox.length ? prox.slice(0, 10).map(x => linha(x, false)).join('') : '<p class="vazio">Nada a pagar nos próximos 7 dias.</p>'}</div>
       <div class="cx"><h2>Resultado das obras (F7)</h2>${D.obras.length ? `<table class="t"><thead><tr><th>Obra</th><th class="n">Receita</th><th class="n">Custos</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead><tbody>${D.obras.map(o => { const r = resultado(o);
         return `<tr><td><a href="#" data-a="verObra" data-id="${o.id}">${esc(o.nome)}</a></td><td class="n">${brl(r.receita)}</td><td class="n">${brl(r.custoObra + r.custoVenda + r.adm)}</td><td class="n" style="color:${r.lucro >= 0 ? '#2f7a3f' : '#b4532a'};font-weight:700">${brl(r.lucro)}</td><td class="n">${num(Math.round(r.margem * 10) / 10)}%</td></tr>`; }).join('')}</tbody></table>` : '<p class="vazio">Nenhuma obra.</p>'}</div></div>
-    <div class="cx"><h2>⚙️ Ajustes</h2><div class="form"><div><label for="cfL">Pagamento precisa de aprovação acima de (F16)</label><input id="cfL" inputmode="decimal" value="${vf(cfg().limite)}"></div>
-      <div><label for="cfA">Avisar quando o caixa previsto ficar abaixo de (F6)</label><input id="cfA" inputmode="decimal" value="${vf(cfg().alerta)}"></div>
+    <div class="cx"><h2>⚙️ Ajustes</h2><div class="form"><div><label for="cfL">Pagamento precisa de aprovação acima de (F16)</label><input id="cfL" inputmode="decimal" data-rs value="${vrs(cfg().limite)}" placeholder="R$ 0"></div>
+      <div><label for="cfA">Avisar quando o caixa previsto ficar abaixo de (F6)</label><input id="cfA" inputmode="decimal" data-rs value="${vrs(cfg().alerta)}" placeholder="R$ 0"></div>
       <div class="l2"><label>Meses fechados (F16) — lançamentos desses meses não mudam</label><div style="display:flex;gap:6px;flex-wrap:wrap">${cfg().fechados.sort().map(m => `<span class="pq">🔒 ${mesCurto(m)}${ehAdmin() ? ` <a href="#" data-a="reabre" data-m="${m}">reabrir</a>` : ''}</span>`).join('') || '<span class="sub">nenhum</span>'}<button type="button" class="pq" data-a="fechaMes">🔒 Fechar ${mesCurto(somaMes(hoje().slice(0, 7), -1))}</button></div></div></div>
       <div class="rodF"><button type="button" class="bt" data-a="zera" style="color:#b4532a">🧹 Apagar tudo do Financeiro 2</button><button type="button" class="bt go" data-a="salvaCfg">💾 Salvar ajustes</button></div></div>`;
 }
@@ -360,7 +373,7 @@ function tRelat() {
       <div class="form"><div class="l2"><label for="rConta">Extrato da conta</label>${selConta('rConta', F.conta, 'Escolha…')}</div><div><label for="rDe">De</label><input type="date" id="rDe" value="${F.mes}-01"></div><div><label for="rAte">Até</label><input type="date" id="rAte" value="${diaDoMes(F.mes, 31)}"></div></div><div class="rodF"><button type="button" class="bt" data-a="pdfExtrato2">Extrato da conta</button><button type="button" class="bt" data-a="pdfFornec">Pagamentos por fornecedor</button></div>
       <div class="form" style="margin-top:8px"><div class="l2"><label for="rDias">Contas a pagar dos próximos</label><select id="rDias"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></div><div class="l2" style="align-self:end"><button type="button" class="bt" data-a="pdfApagar">Contas a pagar</button></div></div>
       <p class="sub" style="margin-top:10px">O resultado da obra fica em 🏗 Obras e o relatório de cada sócio em 👥 Sócios.</p></div>
-    <div class="cx"><h2>🔍 Busca (F19)</h2><div class="form"><div class="l2"><label for="rB">Texto</label><input id="rB" value="${esc(F.rb || '')}" placeholder="Fornecedor, descrição, obra…"></div><div><label for="rmin">Valor de</label><input id="rmin" inputmode="decimal" value="${F.rmin || ''}"></div><div><label for="rmax">até</label><input id="rmax" inputmode="decimal" value="${F.rmax || ''}"></div>
+    <div class="cx"><h2>🔍 Busca (F19)</h2><div class="form"><div class="l2"><label for="rB">Texto</label><input id="rB" value="${esc(F.rb || '')}" placeholder="Fornecedor, descrição, obra…"></div><div><label for="rmin">Valor de</label><input id="rmin" inputmode="decimal" data-rs value="${F.rmin ? vrs(F.rmin) : ''}" placeholder="R$ 0"></div><div><label for="rmax">até</label><input id="rmax" inputmode="decimal" data-rs value="${F.rmax ? vrs(F.rmax) : ''}" placeholder="R$ 0"></div>
       <div class="l2"><label for="rbDe">Vencimento de</label><input type="date" id="rbDe" value="${F.rde || ''}"></div><div class="l2"><label for="rbAte">até</label><input type="date" id="rbAte" value="${F.rate || ''}"></div></div>
       <div class="rodF"><button type="button" class="bt" data-a="limpaBusca">Limpar</button><button type="button" class="bt go" data-a="busca">Buscar</button>${res ? `<button type="button" class="bt" data-a="excel">⬇ Excel</button>` : ''}</div></div></div>
     ${res ? `<div class="cx"><h2>${res.length} resultados • saídas ${brl(res.filter(x => x.tipo === 'pagar').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0))} • entradas ${brl(res.filter(x => x.tipo === 'receber').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0))}</h2>${res.slice(0, 200).map(x => linha(x, false)).join('')}${res.length > 200 ? '<p class="sub">Mostrando 200. Baixe o Excel para ver todos.</p>' : ''}</div>` : ''}`;
@@ -383,7 +396,7 @@ function formLanc(tipo, x, pre = {}) {
   const m = janela(`${cab(x ? '✏️ ' + esc(x.descricao) : tipo === 'pagar' ? '⬆ Novo pagamento' : '⬇ Novo recebimento')}
     ${x && travado(x) ? '<div class="alerta">🔒 Mês fechado: este lançamento não pode ser alterado.</div>' : ''}
     <div class="form"><div class="l4"><label for="lD">Descrição</label><input id="lD" value="${esc(e.descricao || pre.descricao || '')}" placeholder="${tipo === 'pagar' ? 'Ex.: Boleto GORDIM — areia e brita' : 'Ex.: Entrada do apto 101'}"></div>
-      <div><label for="lV">Valor (R$)</label><input id="lV" inputmode="decimal" value="${e.valor ? vf(e.valor) : ''}" style="text-align:right;font-weight:700"></div><div><label for="lVe">Vencimento</label><input type="date" id="lVe" value="${e.vencimento || pre.vencimento || hoje()}"></div>
+      <div><label for="lV">Valor (R$)</label><input id="lV" inputmode="decimal" data-rs value="${e.valor ? vrs(e.valor) : ''}" placeholder="R$ 0,00" style="text-align:right;font-weight:700"></div><div><label for="lVe">Vencimento</label><input type="date" id="lVe" value="${e.vencimento || pre.vencimento || hoje()}"></div>
       <div class="l2"><label for="lO">Obra</label>${selObra('lO', e.obra ?? pre.obra ?? '')}</div>
       <div class="l2"><label for="lC">Categoria</label><select id="lC">${opts(cats, cat)}</select></div><div class="l2"><label for="lS">Subcategoria</label><select id="lS">${opts(PLANO[tipo][cat], e.sub || pre.sub)}</select></div>
       <div class="l2" id="lSocW" ${cat === CAP ? '' : 'hidden'}><label for="lSoc">Sócio</label>${selSocio('lSoc', e.socio ?? pre.socio)}</div>
@@ -424,7 +437,7 @@ function formBaixa(ids) {
   const m = janela(`${cab(um ? `✓ ${t === 'pagar' ? 'Pagar' : 'Receber'}: ${esc(um.descricao)}` : `✓ ${t === 'pagar' ? 'Pagar' : 'Receber'} ${l.length} lançamentos`)}
     <p class="sub">${um ? `Previsto: ${brl(um.valor)}, vencimento ${fmtData(um.vencimento)}` : `Total previsto: ${brl(l.reduce((a, x) => a + +x.valor, 0))}`}</p>
     <div class="form"><div class="l2"><label for="bD">Data em que ${t === 'pagar' ? 'pagou' : 'recebeu'}</label><input type="date" id="bD" value="${hoje()}"></div><div class="l2"><label for="bC">Conta</label>${selConta('bC', um?.conta ?? (l.every(x => x.conta === l[0].conta) ? l[0].conta : null), um ? 'Escolha…' : 'A conta de cada lançamento')}</div>
-      ${um ? `<div class="l2"><label for="bV">Valor ${t === 'pagar' ? 'pago' : 'recebido'}</label><input id="bV" inputmode="decimal" value="${vf(um.valor)}" style="text-align:right;font-weight:700"></div><div class="l2" id="bDif" style="align-self:end;font-size:13px"></div>` : ''}</div>
+      ${um ? `<div class="l2"><label for="bV">Valor ${t === 'pagar' ? 'pago' : 'recebido'}</label><input id="bV" inputmode="decimal" data-rs value="${vrs(um.valor)}" style="text-align:right;font-weight:700"></div><div class="l2" id="bDif" style="align-self:end;font-size:13px"></div>` : ''}</div>
     <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="confBaixa">✓ Confirmar</button></div>`);
   m._ids = ids;
   const dif = () => { const d = m.querySelector('#bDif'); if (!d) return; const v = lerV(m.querySelector('#bV').value) - um.valor; d.innerHTML = Math.abs(v) < 0.01 ? '' : v > 0 ? `<b style="color:#b4532a">+ ${brl(v)} de juros/multa</b>` : `<b style="color:#2f7a3f">− ${brl(-v)} de desconto</b>`; };
@@ -442,7 +455,7 @@ function formConta(c) {
   janela(`${cab(c ? '✏️ Editar conta' : '🏦 Nova conta')}<div class="form"><div class="l2"><label for="cN">Nome</label><input id="cN" value="${esc(c?.nome || '')}" placeholder="Ex.: Itaú — conta da construtora"></div>
     <div class="l2"><label for="cT">Tipo (F14)</label><select id="cT">${Object.entries(TIPO_CONTA).map(([k, t]) => `<option value="${k}" ${k === (c?.tipo || 'corrente') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="l2"><label for="cB">Banco</label><input id="cB" value="${esc(c?.banco || '')}"></div><div class="l2"><label for="cA">Agência / conta</label><input id="cA" value="${esc(c?.numero || '')}"></div>
-    <div class="l2"><label for="cS">Saldo inicial</label><input id="cS" inputmode="decimal" value="${c ? vf(c.saldo_inicial) : ''}" placeholder="0,00"></div><div class="l2"><label for="cDt">Saldo na data</label><input type="date" id="cDt" value="${c?.data_inicial || hoje()}"></div></div>
+    <div class="l2"><label for="cS">Saldo inicial</label><input id="cS" inputmode="decimal" data-rs value="${c ? vrs(c.saldo_inicial) : ''}" placeholder="R$ 0,00"></div><div class="l2"><label for="cDt">Saldo na data</label><input type="date" id="cDt" value="${c?.data_inicial || hoje()}"></div></div>
     <div class="rodF">${c ? `<button type="button" class="bt" data-a="apagaConta" data-id="${c.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaConta" data-id="${c?.id || ''}">💾 Salvar</button></div>`);
 }
 function formObra(o) {
@@ -458,19 +471,19 @@ function formSocio(s) {
 }
 function formTransf() {
   janela(`${cab('🔁 Transferir entre contas (F14)')}<p class="sub">Não é gasto nem receita: só muda o dinheiro de conta.</p><div class="form"><div class="l2"><label for="tDe">De</label>${selConta('tDe', F.conta)}</div><div class="l2"><label for="tPa">Para</label>${selConta('tPa', null)}</div>
-    <div class="l2"><label for="tV">Valor</label><input id="tV" inputmode="decimal" style="text-align:right;font-weight:700"></div><div class="l2"><label for="tD">Data</label><input type="date" id="tD" value="${hoje()}"></div><div class="l4"><label for="tO">Descrição</label><input id="tO" value="Transferência entre contas"></div></div>
+    <div class="l2"><label for="tV">Valor</label><input id="tV" inputmode="decimal" data-rs placeholder="R$ 0,00" style="text-align:right;font-weight:700"></div><div class="l2"><label for="tD">Data</label><input type="date" id="tD" value="${hoje()}"></div><div class="l4"><label for="tO">Descrição</label><input id="tO" value="Transferência entre contas"></div></div>
     <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaTransf">🔁 Transferir</button></div>`);
 }
 function formFonte(k) {
   const mesI = hoje().slice(0, 7), c = selConta('fCt', D.contas[0]?.id), ob = selObra('fO', D.obras[0]?.nome || '', 'Escritório / geral', false);
   const campos = {
     locacao: `<div class="l2"><label for="fN">Descrição</label><input id="fN" value="Aluguel de 2 containers"></div><div class="l2"><label for="fO">Obra</label>${ob}</div><div class="l2"><label for="fS">Tipo</label><select id="fS">${opts(PLANO.pagar['Locações e containers'])}</select></div><div class="l2"><label for="fP">Fornecedor</label><input id="fP"></div>
-      <div><label for="fV">Valor por mês</label><input id="fV" inputmode="decimal"></div><div><label for="fDia">Dia do vencimento</label><input id="fDia" type="number" min="1" max="31" value="10"></div><div><label for="fDe">De (mês)</label><input type="month" id="fDe" value="${mesI}"></div><div><label for="fAte">Até (mês)</label><input type="month" id="fAte" value="${somaMes(mesI, 11)}"></div>`,
-    folha: `<div class="l2"><label for="fN">Descrição</label><input id="fN" value="Folha"></div><div class="l2"><label for="fO">Obra</label>${ob}</div><div class="l2"><label for="fV">Valor por quinzena</label><input id="fV" inputmode="decimal"></div><div></div><div></div><div><label for="fDe">De (mês)</label><input type="month" id="fDe" value="${mesI}"></div><div><label for="fAte">Até (mês)</label><input type="month" id="fAte" value="${somaMes(mesI, 11)}"></div>`,
+      <div><label for="fV">Valor por mês</label><input id="fV" inputmode="decimal" data-rs placeholder="R$ 0,00"></div><div><label for="fDia">Dia do vencimento</label><input id="fDia" type="number" min="1" max="31" value="10"></div><div><label for="fDe">De (mês)</label><input type="month" id="fDe" value="${mesI}"></div><div><label for="fAte">Até (mês)</label><input type="month" id="fAte" value="${somaMes(mesI, 11)}"></div>`,
+    folha: `<div class="l2"><label for="fN">Descrição</label><input id="fN" value="Folha"></div><div class="l2"><label for="fO">Obra</label>${ob}</div><div class="l2"><label for="fV">Valor por quinzena</label><input id="fV" inputmode="decimal" data-rs placeholder="R$ 0,00"></div><div></div><div></div><div><label for="fDe">De (mês)</label><input type="month" id="fDe" value="${mesI}"></div><div><label for="fAte">Até (mês)</label><input type="month" id="fAte" value="${somaMes(mesI, 11)}"></div>`,
     compra: `<div class="l2"><label for="fN">Descrição</label><input id="fN" placeholder="Ex.: Esquadrias de alumínio"></div><div class="l2"><label for="fP">Fornecedor</label><input id="fP"></div><div class="l2"><label for="fO">Obra</label>${ob}</div><div class="l2"><label for="fS">Tipo de material</label><select id="fS">${opts(PLANO.pagar.Material)}</select></div>
-      <div><label for="fV">Total da compra</label><input id="fV" inputmode="decimal"></div><div><label for="fNp">Parcelas</label><input id="fNp" type="number" min="1" max="24" value="3"></div><div><label for="fVe">1º vencimento</label><input type="date" id="fVe" value="${somaDias(hoje(), 30)}"></div><div><label for="fInt">A cada (dias)</label><input id="fInt" type="number" min="1" value="30"></div>
+      <div><label for="fV">Total da compra</label><input id="fV" inputmode="decimal" data-rs placeholder="R$ 0,00"></div><div><label for="fNp">Parcelas</label><input id="fNp" type="number" min="1" max="24" value="3"></div><div><label for="fVe">1º vencimento</label><input type="date" id="fVe" value="${somaDias(hoje(), 30)}"></div><div><label for="fInt">A cada (dias)</label><input id="fInt" type="number" min="1" value="30"></div>
       <div class="l4"><label for="fPar">Valor de cada parcela (separe por ;) — pode mudar</label><input id="fPar" placeholder="preenche sozinho ao colocar o total"></div>`,
-    venda: `<div class="l2"><label for="fO">Obra</label>${ob}</div><div><label for="fU">Unidade</label><input id="fU" placeholder="Ex.: Bloco 1 apto 101"></div><div><label for="fV">Valor da venda</label><input id="fV" inputmode="decimal"></div>
+    venda: `<div class="l2"><label for="fO">Obra</label>${ob}</div><div><label for="fU">Unidade</label><input id="fU" placeholder="Ex.: Bloco 1 apto 101"></div><div><label for="fV">Valor da venda</label><input id="fV" inputmode="decimal" data-rs placeholder="R$ 0,00"></div>
       <div class="l2"><label for="fP">Cliente</label><input id="fP"></div><div><label for="fDv">Data da venda</label><input type="date" id="fDv" value="${hoje()}"></div><div><label for="fEn">Entrada (%)</label><input id="fEn" inputmode="decimal" value="10"></div>
       <div><label for="fNp">Parcelas mensais</label><input id="fNp" type="number" min="0" value="0"></div><div><label for="fPp">% em parcelas</label><input id="fPp" inputmode="decimal" value="0"></div><div class="l2"><label for="fFi">Financiamento (data prevista)</label><input type="date" id="fFi" value="${somaDias(hoje(), 180)}"></div>
       <div><label for="fCo">Comissão (%)</label><input id="fCo" inputmode="decimal" value="5"></div><div><label for="fCr">Corretor</label><input id="fCr"></div><div><label for="fRet">RET (%)</label><input id="fRet" inputmode="decimal" value="4"></div><div></div>` };
@@ -595,7 +608,7 @@ document.addEventListener('click', async e => {
     if (a === 'pdfExtrato') return await pdfExtrato(F.conta, F.mes + '-01', diaDoMes(F.mes, 31));
     if (a === 'fechaConc') { F.conc = null; return render(); }
     if (a === 'marcaConc') { for (const r of F.conc.res.filter(r => r.lanc)) { r.lanc.conferido = true; hist(r.lanc, 'conferido com o extrato'); await salvarLanc(r.lanc); } toast('Marcados como conferidos.'); F.conc = null; return render(); }
-    if (a === 'criaDoExt') { const r = F.conc.res[+d.i]; return formLanc(r.valor < 0 ? 'pagar' : 'receber', null, { descricao: r.desc, vencimento: r.data, categoria: r.valor < 0 ? 'Juros e tarifas' : 'Financeiro' }) || setTimeout(() => { const mm = document.querySelector('.modal'); mm.querySelector('#lV').value = vf(Math.abs(r.valor)); mm.querySelector('#lCt').value = F.conta; }, 40); }
+    if (a === 'criaDoExt') { const r = F.conc.res[+d.i]; return formLanc(r.valor < 0 ? 'pagar' : 'receber', null, { descricao: r.desc, vencimento: r.data, categoria: r.valor < 0 ? 'Juros e tarifas' : 'Financeiro' }) || setTimeout(() => { const mm = document.querySelector('.modal'); mm.querySelector('#lV').value = vrs(Math.abs(r.valor)); mm.querySelector('#lCt').value = F.conta; }, 40); }
     // obras
     if (a === 'verObra') { F.aba = 'obras'; F.obraSel = id; return render(); }
     if (a === 'novaObra') return formObra(null); if (a === 'editaObra') return formObra(D.obras.find(o => o.id === id));
