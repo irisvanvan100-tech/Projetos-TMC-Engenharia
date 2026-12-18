@@ -63,11 +63,10 @@ async function fvCanvas(html) {
   } finally { box.remove(); }
 }
 async function fvPdf(html, nome) {
-  const canvas = await fvCanvas(html), jsPDF = await libsPdf('jspdf'), h = 210 * canvas.height / canvas.width;
-  // página do tamanho do desenho: 210 mm de largura. Se o desenho for mais largo que alto, a página é "deitada"
-  // (marcada como "em pé", o PDF virava a página para ficar em pé e cortava o desenho pela metade).
-  const ph = Math.max(h, 100), doc = new jsPDF({ orientation: ph > 210 ? 'portrait' : 'landscape', unit: 'mm', format: [210, ph], compress: true });
-  doc.addImage(canvas.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, 210, h); doc.save(nome);
+  // Sempre A4 deitada (paisagem): a folha inteira encaixada na página, centralizada, com margem de 8 mm
+  const canvas = await fvCanvas(html), jsPDF = await libsPdf('jspdf'), doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+  const W = 297, H = 210, M = 8, k = Math.min((W - 2 * M) / canvas.width, (H - 2 * M) / canvas.height), w = canvas.width * k, h = canvas.height * k;
+  doc.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', (W - w) / 2, (H - h) / 2, w, h); doc.save(nome);
 }
 // Imagem: no celular abre o "compartilhar" (WhatsApp); no computador baixa o arquivo
 async function fvImagem(html, nome) {
