@@ -73,6 +73,12 @@ details.ajustes>summary h2{margin:0}details.ajustes>summary small{color:#7b8172;
 details.ajustes[open]>summary{margin-bottom:12px}details.ajustes[open]>summary::after{content:'▴'}
 .nota{color:#7b8172;font-size:12.5px;margin:4px 2px 0}
 @media (max-width:700px){.barra .acoes{width:100%;justify-content:flex-start}.mini{grid-template-columns:46px 1fr auto}.mini .pq{grid-column:2/-1;justify-self:start}}
+/* cadastro do sócio: obras com a participação */
+.obrasS{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
+.oS{display:grid;grid-template-columns:22px 1fr 80px 16px;gap:8px;align-items:center;border:1px solid var(--borda);border-radius:10px;padding:8px 10px;cursor:pointer}
+.oS:has(input:checked){border-color:var(--oliva);background:#f4f7f1}.oS input[type=checkbox]{width:18px;height:18px;accent-color:var(--oliva)}
+.oS input[data-sp]{padding:6px 8px;border:1px solid var(--borda);border-radius:8px;text-align:right;font:inherit;width:100%;box-sizing:border-box}.oS input[data-sp]:disabled{background:#f3f1ea}
+.oS em{font-style:normal;color:#7b8172}.oS small{color:#7b8172}
 /* 📄 menu Relatórios (Pagamentos / Recebimentos) */
 details.rel{position:relative}details.rel>summary{list-style:none;cursor:pointer;white-space:nowrap}details.rel>summary::-webkit-details-marker{display:none}
 details.rel .dd{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:#fff;border:1px solid var(--borda);border-radius:12px;box-shadow:0 8px 24px #0002;padding:6px;min-width:240px;width:max-content;display:flex;flex-direction:column}
@@ -98,6 +104,6 @@ details.rel .dd hr{border:0;border-top:1px solid #eee;margin:4px 6px;height:0}de
 <script src="config.js?v=20261218a"></script>
 <script src="comum.js?v=20261218a"></script>
 <script src="dev.js?v=20261218a"></script>
-<script src="dev_fin2.js?v=20261218k"></script>
+<script src="dev_fin2.js?v=20261218m"></script>
 </body>
 </html>

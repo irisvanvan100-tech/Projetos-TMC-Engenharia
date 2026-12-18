@@ -130,10 +130,13 @@ function resultado(o) {
     gasto: custoObra + custoVenda, pago: Object.values(porCat).reduce((a, r) => a + r.pago, 0) };
 }
 // F3: participação de cada sócio numa obra = proporção dos aportes nela (sem aporte: % do cadastro)
+// Sócio é de obras específicas, cada uma com a sua %: s.obras = { 'RESIDENCIAL X': 50 }. (Cadastro antigo sem obras = em todas, com a % geral.)
+const pctNa = (s, nome) => s.obras ? (s.obras[nome] ?? null) : (+s.participacao || 0);
+const obrasDoSocio = s => s.obras ? Object.entries(s.obras) : D.obras.map(o => [o.nome, +s.participacao || 0]);
 function partObra(o) {
   const ap = {}; D.lanc.filter(x => x.obra === o.nome && x.tipo === 'receber' && cap(x) && efetivado(x) && x.socio).forEach(x => ap[x.socio] = (ap[x.socio] || 0) + vEf(x));
   const tot = Object.values(ap).reduce((a, v) => a + v, 0);
-  return D.socios.map(s => ({ s, pct: tot ? (ap[s.id] || 0) / tot * 100 : +s.participacao || 0, aporte: ap[s.id] || 0 }));
+  return D.socios.filter(s => pctNa(s, o.nome) !== null || ap[s.id]).map(s => ({ s, pct: +pctNa(s, o.nome) || (tot ? (ap[s.id] || 0) / tot * 100 : 0), aporte: ap[s.id] || 0 }));
 }
 
 // ============================================================ TELAS ============================================================
@@ -334,11 +337,11 @@ function tSocios() {
   const lin = D.socios.map(s => { const l = D.lanc.filter(x => x.socio === s.id && cap(x) && efetivado(x)), ap = l.filter(x => x.tipo === 'receber').reduce((a, x) => a + vEf(x), 0);
     const dev = l.filter(x => x.tipo === 'pagar' && x.sub === 'Devolução de capital').reduce((a, x) => a + vEf(x), 0), luc = l.filter(x => x.tipo === 'pagar' && x.sub === 'Distribuição de lucro').reduce((a, x) => a + vEf(x), 0);
     return { s, ap, dev, luc, saldo: ap - dev }; });
-  const somaP = D.socios.reduce((a, s) => a + (+s.participacao || 0), 0);
+  const somas = D.obras.map(o => ({ o, t: D.socios.reduce((a, s) => a + (+pctNa(s, o.nome) || 0), 0) })).filter(x => x.t && Math.abs(x.t - 100) > 0.01);
   return `<div class="barra"><span class="esp"></span><span class="acoes"><button type="button" class="bt2" data-a="novoCap" data-t="receber">+ Aporte</button><button type="button" class="bt2" data-a="novoCap" data-t="pagar" data-s="Devolução de capital">↩ Devolver capital</button><button type="button" class="bt2" data-a="novoCap" data-t="pagar" data-s="Distribuição de lucro">💸 Distribuir lucro</button><button type="button" class="bt go" data-a="novoSocio">+ Novo sócio</button></span></div>
-    ${somaP && Math.abs(somaP - 100) > 0.01 ? `<div class="alerta">A soma das participações está em ${num(somaP)}% (deveria ser 100%).</div>` : ''}
-    <div class="cx"><h2>Sócios</h2>${D.socios.length ? `<table class="t"><thead><tr><th>Sócio</th><th class="n">Participação</th><th class="n">Aportou</th><th class="n">Capital devolvido</th><th class="n">Lucro recebido</th><th class="n">Capital na empresa</th><th></th></tr></thead><tbody>${lin.map(l => `<tr><td><b>${esc(l.s.nome)}</b></td><td class="n">${num(+l.s.participacao || 0)}%</td><td class="n">${brl(l.ap)}</td><td class="n">${brl(l.dev)}</td><td class="n">${brl(l.luc)}</td><td class="n"><b>${brl(l.saldo)}</b></td><td class="n"><button type="button" class="pq" data-a="editaSocio" data-id="${l.s.id}">✏️</button> <button type="button" class="pq" data-a="pdfInvestidor" data-id="${l.s.id}">🖨 Relatório</button></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td class="n">${num(somaP)}%</td><td class="n">${brl(lin.reduce((a, l) => a + l.ap, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.dev, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.luc, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.saldo, 0))}</td><td></td></tr></tfoot></table>` : '<p class="vazio">Nenhum sócio. Toque em <b>+ Novo sócio</b>.</p>'}</div>
+    ${somas.length ? `<div class="alerta">A soma das participações não fecha 100%: ${somas.map(x => `<b>${esc(x.o.nome)}</b> ${num(x.t)}%`).join(' • ')}.</div>` : ''}
+    <div class="cx"><h2>Sócios</h2>${D.socios.length ? `<table class="t"><thead><tr><th>Sócio</th><th>Obras (participação)</th><th class="n">Aportou</th><th class="n">Capital devolvido</th><th class="n">Lucro recebido</th><th class="n">Capital na empresa</th><th></th></tr></thead><tbody>${lin.map(l => `<tr><td><b>${esc(l.s.nome)}</b></td><td class="sub" style="margin:0">${obrasDoSocio(l.s).map(([n, p]) => `${esc(n)} <b>${num(+p || 0)}%</b>`).join('<br>') || '<i>nenhuma obra</i>'}</td><td class="n">${brl(l.ap)}</td><td class="n">${brl(l.dev)}</td><td class="n">${brl(l.luc)}</td><td class="n"><b>${brl(l.saldo)}</b></td><td class="n"><button type="button" class="pq" data-a="editaSocio" data-id="${l.s.id}">✏️</button> <button type="button" class="pq" data-a="pdfInvestidor" data-id="${l.s.id}">🖨 Relatório</button></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td></td><td class="n">${brl(lin.reduce((a, l) => a + l.ap, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.dev, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.luc, 0))}</td><td class="n">${brl(lin.reduce((a, l) => a + l.saldo, 0))}</td><td></td></tr></tfoot></table>` : '<p class="vazio">Nenhum sócio. Toque em <b>+ Novo sócio</b>.</p>'}</div>
     <div class="cx"><h2>Por obra</h2>${D.obras.map(o => { const r = resultado(o), pt = partObra(o); return `<h3>${esc(o.nome)} — lucro ${brl(r.lucro)}</h3><table class="t"><thead><tr><th>Sócio</th><th class="n">% na obra</th><th class="n">Aportou na obra</th><th class="n">Parte do lucro</th></tr></thead><tbody>${pt.map(p => `<tr><td>${esc(p.s.nome)}</td><td class="n">${num(Math.round(p.pct * 10) / 10)}%</td><td class="n">${brl(p.aporte)}</td><td class="n">${brl(r.lucro * p.pct / 100)}</td></tr>`).join('')}</tbody></table>
       ${r.lucro > 0 && ehAdmin() ? `<div class="rodF"><button type="button" class="bt2" data-a="distribui" data-id="${o.id}">💸 Programar a distribuição do lucro de ${esc(o.nome)}</button></div>` : ''}`; }).join('') || '<p class="vazio">Nenhuma obra.</p>'}</div>
     <p class="nota">💡 Dinheiro de sócio <b>não é receita</b> e devolução de capital <b>não é custo</b>. Aqui fica a conta de cada sócio: quanto colocou, quanto já voltou e o lucro distribuído.</p>`;
@@ -506,7 +509,11 @@ function formConta(c) {
     <div class="rodF">${c ? `<button type="button" class="bt" data-a="apagaConta" data-id="${c.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaConta" data-id="${c?.id || ''}">💾 Salvar</button></div>`);
 }
 function formSocio(s) {
-  janela(`${cab(s ? '✏️ Editar sócio' : '👤 Novo sócio')}<div class="form"><div class="l3"><label for="sN">Nome</label><input id="sN" value="${esc(s?.nome || '')}"></div><div><label for="sP">Participação (%)</label><input id="sP" inputmode="decimal" value="${s ? num(s.participacao) : ''}"></div></div>
+  const ob = s ? Object.fromEntries(obrasDoSocio(s)) : {};
+  janela(`${cab(s ? '✏️ Editar sócio' : '👤 Novo sócio')}<div class="form"><div class="l4"><label for="sN">Nome</label><input id="sN" value="${esc(s?.nome || '')}" placeholder="Nome do sócio ou investidor"></div></div>
+    <h3 style="margin:14px 0 4px">Em quais obras ele é sócio?</h3><p class="sub" style="margin:0 0 8px">Marque as obras e coloque a participação dele em cada uma.</p>
+    <div class="obrasS">${D.obras.map((o, i) => `<label class="oS"><input type="checkbox" data-so="${i}" ${ob[o.nome] != null ? 'checked' : ''}><span>${esc(o.nome)}${o.situacao === 'entregue' ? ' <small>(entregue)</small>' : ''}</span>
+        <input data-sp="${i}" inputmode="decimal" value="${ob[o.nome] != null ? num(+ob[o.nome] || 0) : ''}" placeholder="0" ${ob[o.nome] != null ? '' : 'disabled'}><em>%</em></label>`).join('') || '<p class="vazio">Nenhuma obra cadastrada. Cadastre em <a href="obras.html?aba=cadastro">Obras › Cadastro</a>.</p>'}</div>
     <div class="rodF">${s ? `<button type="button" class="bt" data-a="apagaSocio" data-id="${s.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaSocio" data-id="${s?.id || ''}">💾 Salvar</button></div>`);
 }
 function formTransf() {
@@ -617,11 +624,11 @@ async function pdfResultado(o) {
 }
 async function pdfInvestidor(s) {
   const l = D.lanc.filter(x => x.socio === s.id && cap(x) && efetivado(x)).sort((a, b) => dtEf(a).localeCompare(dtEf(b)));
-  const doc = await pdfBase('RELATÓRIO DO SÓCIO / INVESTIDOR', `${s.nome} • participação ${num(+s.participacao || 0)}% • gerado em ${new Date().toLocaleDateString('pt-BR')}`);
+  const doc = await pdfBase('RELATÓRIO DO SÓCIO / INVESTIDOR', `${s.nome} • ${obrasDoSocio(s).map(([n, p]) => `${n} ${num(+p || 0)}%`).join(', ') || 'sem obra'} • gerado em ${new Date().toLocaleDateString('pt-BR')}`);
   tbl(doc, 36, ['Data', 'Movimento', 'Obra', { content: 'Valor', styles: { halign: 'right' } }], l.map(x => [fmtData(dtEf(x)), x.tipo === 'receber' ? `Aporte (${x.sub})` : x.sub, x.obra || 'Empresa', R((x.tipo === 'receber' ? 1 : -1) * vEf(x))]),
     ['', 'Capital na empresa (aportes - devoluções - lucros pagos)', '', R(l.reduce((a, x) => a + (x.tipo === 'receber' ? 1 : -1) * vEf(x), 0))]);
   tbl(doc, doc.lastAutoTable.finalY + 6, ['Obra', { content: '% na obra', styles: { halign: 'right' } }, { content: 'Lucro da obra', styles: { halign: 'right' } }, { content: 'Parte do sócio', styles: { halign: 'right' } }],
-    D.obras.map(o => { const r = resultado(o), p = partObra(o).find(x => x.s.id === s.id); return [o.nome, { content: num(Math.round((p?.pct || 0) * 10) / 10) + '%', styles: { halign: 'right' } }, R(r.lucro), R(r.lucro * (p?.pct || 0) / 100)]; }));
+    D.obras.filter(o => partObra(o).some(x => x.s.id === s.id)).map(o => { const r = resultado(o), p = partObra(o).find(x => x.s.id === s.id); return [o.nome, { content: num(Math.round((p?.pct || 0) * 10) / 10) + '%', styles: { halign: 'right' } }, R(r.lucro), R(r.lucro * (p?.pct || 0) / 100)]; }));
   fimPdf(doc, 'Relatório de ' + s.nome, ['relatorio_socio', s.nome]);
 }
 async function excel(l) {
@@ -685,7 +692,11 @@ document.addEventListener('click', async e => {
     if (a === 'pdfResultado') return await pdfResultado(D.obras.find(o => o.id === F.obraSel));
     // sócios
     if (a === 'novoSocio') return formSocio(null); if (a === 'editaSocio') return formSocio(D.socios.find(s => s.id === id));
-    if (a === 'salvaSocio') { const s = { nome: m.querySelector('#sN').value.trim(), participacao: lerV(m.querySelector('#sP').value) || 0 }; if (!s.nome) return toast('Coloque o nome.'); const ex = D.socios.find(x => x.id === id);
+    if (a === 'salvaSocio') { const obras = {}; m.querySelectorAll('[data-so]:checked').forEach(c => { obras[D.obras[+c.dataset.so].nome] = lerV(m.querySelector(`[data-sp="${c.dataset.so}"]`).value) || 0; });
+      const s = { nome: m.querySelector('#sN').value.trim(), obras, participacao: 0 }; if (!s.nome) return toast('Coloque o nome.');
+      if (D.obras.length && !Object.keys(obras).length) return toast('Marque pelo menos uma obra.');
+      if (Object.values(obras).some(v => !(v > 0) || v > 100)) return toast('Coloque a participação (%) de cada obra marcada.');
+      const ex = D.socios.find(x => x.id === id);
       if (ex) Object.assign(ex, await TESTE.salvar(ABA, 'socios', { ...ex, ...s }, ex.id)); else D.socios.push(await TESTE.salvar(ABA, 'socios', s)); fecha(); return render(); }
     if (a === 'apagaSocio') { if (D.lanc.some(x => x.socio === id)) return toast('Este sócio tem lançamentos.'); await TESTE.apagar(id); D.socios = D.socios.filter(x => x.id !== id); fecha(); return render(); }
     if (a === 'novoCap') return formLanc(d.t, null, { categoria: CAP, sub: d.s || 'Aporte de capital', descricao: d.t === 'receber' ? 'Aporte de capital' : d.s });
@@ -713,6 +724,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.sel) { t.checked ? F.sel.add(+t.dataset.sel) : F.sel.delete(+t.dataset.sel); return render(); }
+  if (t.dataset?.so !== undefined) { const i = document.querySelector(`[data-sp="${t.dataset.so}"]`); i.disabled = !t.checked; if (t.checked) i.focus(); else i.value = ''; return; }   // sócio: marcou a obra → libera a %
   if (t.id === 'fMes' && t.value) { F.mes = t.value; return render(); }
   if (t.id === 'fDe' || t.id === 'fAte') { F[t.id === 'fDe' ? 'de' : 'ate'] = t.value; return render(); }
   if (t.id === 'fObra') { F.obra = t.value; return render(); }
@@ -724,7 +736,7 @@ let tB; document.addEventListener('input', e => { if (e.target.id === 'fBusca') 
 // ============================================================ SIMULAÇÃO DE EXEMPLO (a mesma do PDF, com as datas até hoje) ============================================================
 async function seed() {
   const M = k => somaMes(hoje().slice(0, 7), k - 10), dt = (k, d) => diaDoMes(M(k), d), O = 'RESIDENCIAL GIRASSOL';
-  const [pedro, marcos] = await TESTE.salvarVarios(ABA, 'socios', [{ nome: 'Pedro (sócio engenheiro)', participacao: 50 }, { nome: 'Marcos', participacao: 50 }]);
+  const [pedro, marcos] = await TESTE.salvarVarios(ABA, 'socios', [{ nome: 'Pedro (sócio engenheiro)', participacao: 0, obras: { [O]: 50 } }, { nome: 'Marcos', participacao: 0, obras: { [O]: 50 } }]);
   const [cc, apl] = await TESTE.salvarVarios(ABA, 'contas', [{ nome: 'Itaú — conta da construtora', tipo: 'corrente', banco: 'Itaú', numero: '0987 / 11223-4', saldo_inicial: 0, data_inicial: dt(0, 1) }, { nome: 'Itaú — aplicação', tipo: 'aplicacao', banco: 'Itaú', numero: 'CDB', saldo_inicial: 0, data_inicial: dt(0, 1) }]);
   const fis = {}; [3, 7, 12, 18, 26, 35, 44, 53, 62, 70, 76].forEach((v, k) => { if (M(k) <= hoje().slice(0, 7)) fis[M(k)] = v; });
   let cro = (await sb.from('crono_obras').select('*').eq('nome', O))?.data?.[0];
