@@ -145,7 +145,7 @@ function render() {
   $('tela').innerHTML = ({ painel: tPainel, pagar: tLista, receber: tLista, contas: tContas, obras: tObras, socios: tSocios, auto: tAuto, relat: tRelat })[F.aba]();
 }
 const kp = l => `<div class="kp">${l.map(([t, v, i, c]) => `<div style="--c:${c || '#5f6f55'}"><small>${t}</small><b>${v}</b>${i ? `<i>${i}</i>` : ''}</div>`).join('')}</div>`;
-const selObra = (id, v, vazio = 'Escritório / geral', novo = true) => `<select id="${id}"><option value="">${vazio}</option>${D.obras.map(o => `<option ${o.nome === v ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}${novo ? '<option value="__nova">➕ Criar obra…</option>' : ''}</select>`;
+const selObra = (id, v, vazio = 'Escritório / geral', novo = false) => `<select id="${id}"><option value="">${vazio}</option>${D.obras.map(o => `<option ${o.nome === v ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}${novo ? '<option value="__nova">➕ Criar obra…</option>' : ''}</select>`;
 const selConta = (id, v, vazio = 'Escolha a conta…') => `<select id="${id}">${D.contas.length ? `<option value="">${vazio}</option>` : '<option value="">Cadastre uma conta em 🏦 Contas</option>'}${D.contas.map(c => `<option value="${c.id}" ${c.id === v ? 'selected' : ''}>${esc(c.nome)} — ${brl(saldoConta(c))}</option>`).join('')}</select>`;
 const selSocio = (id, v) => `<select id="${id}"><option value="">—</option>${D.socios.map(s => `<option value="${s.id}" ${s.id === v ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>`;
 
@@ -292,8 +292,8 @@ function tObras() {
   if (!F.obraSel || !D.obras.some(o => o.id === F.obraSel)) F.obraSel = D.obras[0]?.id ?? null;
   const o = D.obras.find(x => x.id === F.obraSel);
   return `<div class="fil"><select id="fObraSel">${D.obras.map(x => `<option value="${x.id}" ${x.id === F.obraSel ? 'selected' : ''}>${esc(x.nome)}${x.situacao === 'entregue' ? ' (entregue)' : ''}</option>`).join('') || '<option>Nenhuma obra</option>'}</select>
-      <span style="margin-left:auto;display:flex;gap:6px">${o ? `<button type="button" class="bt" data-a="editaObra" data-id="${o.id}">✏️ Editar obra</button><button type="button" class="bt" data-a="pdfResultado">🖨 Resultado em PDF</button>` : ''}<button type="button" class="bt go" data-a="novaObra">+ Nova obra</button></span></div>
-    ${o ? tObra(o) : '<div class="cx vazio">Nenhuma obra. Toque em <b>+ Nova obra</b>.</div>'}`;
+      <span style="margin-left:auto;display:flex;gap:6px">${o ? `<button type="button" class="bt" data-a="pdfResultado">🖨 Resultado em PDF</button>` : ''}<a class="bt" href="obras.html?aba=cadastro" title="As obras vêm de Obras › Cadastro">🏗 Cadastro de obras ›</a></span></div>
+    ${o ? tObra(o) : '<div class="cx vazio">Nenhuma obra cadastrada. As obras vêm de <b>Obras › Cadastro</b> — <a href="obras.html?aba=cadastro">cadastrar a primeira obra ›</a></div>'}`;
 }
 function tObra(o) {
   const r = resultado(o), pt = partObra(o), maxV = Math.max(1, ...CATS_ORC.map(c => Math.max(+r.orc[c] || 0, r.porCat[c] ? r.porCat[c].pago + r.porCat[c].aberto : 0)));
@@ -305,7 +305,7 @@ function tObra(o) {
       ['Lucro', brl(r.lucro), `margem ${num(Math.round(r.margem * 10) / 10)}%`, r.lucro >= 0 ? '#2f7a3f' : '#b4532a'], ['Capital dos sócios na obra', brl(r.capital), `devolvido ${brl(r.devolvido)} • retorno ${num(Math.round(r.retorno * 10) / 10)}%`, '#8a3fd1']])}</div>
     <div class="cx"><h2>Previsto × realizado por categoria (F4)</h2><p class="sub">Previsto = orçamento da obra (digite nos campos). Realizado = pago + em aberto. Alerta em 90% (amarelo) e acima de 100% (vermelho).</p>
       <table class="t"><thead><tr><th>Categoria</th><th class="n" style="width:140px">Previsto (R$)</th><th class="n">Realizado</th><th style="width:30%"></th><th class="n">%</th></tr></thead><tbody>${linhas.map(l => `<tr><td>${esc(l.c)}</td>
-        <td class="n"><input data-orc="${esc(l.c)}" inputmode="decimal" value="${l.prev ? vf(l.prev) : ''}" placeholder="0,00" style="width:120px;text-align:right;padding:5px;border:1px solid var(--borda);border-radius:7px"></td><td class="n">${brl(l.real)}</td>
+        <td class="n"><input data-orc="${esc(l.c)}" inputmode="decimal" data-rs value="${l.prev ? vrs(l.prev) : ''}" placeholder="R$ 0" style="width:150px;text-align:right;padding:5px;border:1px solid var(--borda);border-radius:7px"></td><td class="n">${brl(l.real)}</td>
         <td><div style="position:relative;height:10px;background:#f1efe8;border-radius:6px"><i style="position:absolute;left:0;top:0;bottom:0;width:${Math.min(100, l.real / maxV * 100)}%;background:${l.p > 100 ? '#d9826a' : l.p >= 90 ? '#e3b85a' : '#8fbf87'};border-radius:6px"></i>${l.prev ? `<b style="position:absolute;top:-3px;bottom:-3px;width:2px;background:#2f352b;left:${l.prev / maxV * 100}%"></b>` : ''}</div></td>
         <td class="n" style="color:${l.p > 100 ? '#b4532a' : l.p >= 90 ? '#b45309' : '#2f6b2a'};font-weight:700">${l.prev ? Math.round(l.p) + '%' : l.real ? 'não orçado' : '—'}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Total</td><td class="n">${brl(r.orcTotal)}</td><td class="n">${brl(r.custoObra + r.custoVenda + r.adm)}</td><td></td><td class="n">${r.orcTotal ? Math.round((r.custoObra + r.custoVenda + r.adm) / r.orcTotal * 100) + '%' : '—'}</td></tr></tfoot></table><p class="sub" style="margin-top:6px">Administrativo = o que foi lançado na obra + a parte dela no administrativo do escritório (rateio, F17).</p>
@@ -458,13 +458,6 @@ function formConta(c) {
     <div class="l2"><label for="cS">Saldo inicial</label><input id="cS" inputmode="decimal" data-rs value="${c ? vrs(c.saldo_inicial) : ''}" placeholder="R$ 0,00"></div><div class="l2"><label for="cDt">Saldo na data</label><input type="date" id="cDt" value="${c?.data_inicial || hoje()}"></div></div>
     <div class="rodF">${c ? `<button type="button" class="bt" data-a="apagaConta" data-id="${c.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaConta" data-id="${c?.id || ''}">💾 Salvar</button></div>`);
 }
-function formObra(o) {
-  janela(`${cab(o ? '✏️ Editar obra' : '🏗 Nova obra')}<div class="form"><div class="l2"><label for="oN">Nome</label><input id="oN" value="${esc(o?.nome || '')}"></div><div class="l2"><label for="oE">Endereço</label><input id="oE" value="${esc(o?.endereco || '')}"></div>
-    <div><label for="oB">Blocos</label><input id="oB" type="number" min="0" value="${o?.blocos ?? ''}"></div><div><label for="oI">Início</label><input type="date" id="oI" value="${o?.inicio || hoje()}"></div><div><label for="oP">Entrega prevista</label><input type="date" id="oP" value="${o?.entrega || ''}"></div>
-    <div><label for="oS">Situação</label><select id="oS"><option value="andamento">Em andamento</option><option value="entregue" ${o?.situacao === 'entregue' ? 'selected' : ''}>Entregue</option></select></div></div>
-    <p class="sub" style="margin-top:8px">O orçamento por categoria se coloca na tela da obra.</p>
-    <div class="rodF">${o ? `<button type="button" class="bt" data-a="apagaObra" data-id="${o.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaObra" data-id="${o?.id || ''}">💾 Salvar</button></div>`);
-}
 function formSocio(s) {
   janela(`${cab(s ? '✏️ Editar sócio' : '👤 Novo sócio')}<div class="form"><div class="l3"><label for="sN">Nome</label><input id="sN" value="${esc(s?.nome || '')}"></div><div><label for="sP">Participação (%)</label><input id="sP" inputmode="decimal" value="${s ? num(s.participacao) : ''}"></div></div>
     <div class="rodF">${s ? `<button type="button" class="bt" data-a="apagaSocio" data-id="${s.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaSocio" data-id="${s?.id || ''}">💾 Salvar</button></div>`);
@@ -567,12 +560,10 @@ async function excel(l) {
 }
 
 // ============================================================ EVENTOS ============================================================
-async function criarObraRapida(sel) {
-  const nome = UP(String(await campoNaPagina(sel.parentElement, { rotulo: 'Nome da nova obra:', botao: 'Criar obra' }) || '').trim());
-  if (!nome) { sel.value = ''; return; }
-  if (!D.obras.some(o => o.nome === nome)) D.obras.push(await TESTE.salvar(ABA, 'obras', { nome, inicio: hoje(), situacao: 'andamento', orcamento: {} }));
-  sel.querySelector('[value="__nova"]').insertAdjacentHTML('beforebegin', `<option>${esc(nome)}</option>`); sel.value = nome;
-}
+// Obras = as de Obras › Cadastro (crono_obras do Sistema 2). O que é só do financeiro (orçamento por categoria e andamento) fica em "obras_fin".
+const obraDe = (c, x = {}) => ({ id: c.nome, nome: c.nome, endereco: c.endereco || '', blocos: c.blocos || 0, inicio: (c.criado_em || '').slice(0, 10) || hoje(),
+  entrega: c.finalizada_em ? c.finalizada_em.slice(0, 10) : null, situacao: c.finalizada_em ? 'entregue' : 'andamento', orcamento: x.orcamento || {}, fisico: x.fisico || {}, _fin: x.id || null });
+async function salvaFin(o) { const r = await TESTE.salvar(ABA, 'obras_fin', { obra: o.nome, orcamento: o.orcamento || {}, fisico: o.fisico || {} }, o._fin || undefined); o._fin = r.id; }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a],[data-aba]'); if (!b) return; const d = b.dataset, a = d.a, m = b.closest('.modal'), id = +d.id;
   if (d.aba) { F.aba = d.aba; memF2.gravar('aba', F.aba); F.sel.clear(); return render(); }
@@ -610,15 +601,9 @@ document.addEventListener('click', async e => {
     if (a === 'marcaConc') { for (const r of F.conc.res.filter(r => r.lanc)) { r.lanc.conferido = true; hist(r.lanc, 'conferido com o extrato'); await salvarLanc(r.lanc); } toast('Marcados como conferidos.'); F.conc = null; return render(); }
     if (a === 'criaDoExt') { const r = F.conc.res[+d.i]; return formLanc(r.valor < 0 ? 'pagar' : 'receber', null, { descricao: r.desc, vencimento: r.data, categoria: r.valor < 0 ? 'Juros e tarifas' : 'Financeiro' }) || setTimeout(() => { const mm = document.querySelector('.modal'); mm.querySelector('#lV').value = vrs(Math.abs(r.valor)); mm.querySelector('#lCt').value = F.conta; }, 40); }
     // obras
-    if (a === 'verObra') { F.aba = 'obras'; F.obraSel = id; return render(); }
-    if (a === 'novaObra') return formObra(null); if (a === 'editaObra') return formObra(D.obras.find(o => o.id === id));
-    if (a === 'salvaObra') { const g = s => m.querySelector(s).value, o = { nome: UP(g('#oN').trim()), endereco: g('#oE').trim(), blocos: +g('#oB') || null, inicio: g('#oI'), entrega: g('#oP'), situacao: g('#oS') }; if (!o.nome) return toast('Coloque o nome.');
-      const ex = D.obras.find(x => x.id === id); if (D.obras.some(x => x.nome === o.nome && x !== ex)) return toast('Já existe uma obra com esse nome.');
-      if (ex) { const ant = ex.nome; Object.assign(ex, await TESTE.salvar(ABA, 'obras', { ...ex, ...o }, ex.id)); if (ant !== o.nome) for (const x of D.lanc.filter(l => l.obra === ant)) { x.obra = o.nome; await salvarLanc(x); } }
-      else { const n = await TESTE.salvar(ABA, 'obras', { ...o, orcamento: {}, fisico: {} }); D.obras.push(n); F.obraSel = n.id; } fecha(); return render(); }
-    if (a === 'apagaObra') { const o = D.obras.find(x => x.id === id); if (!await confirmar(`Apagar a obra "${o.nome}"? Os lançamentos continuam com o nome dela.`)) return; await TESTE.apagar(id); D.obras = D.obras.filter(x => x !== o); fecha(); return render(); }
-    if (a === 'salvaOrc') { const o = D.obras.find(x => x.id === F.obraSel); o.orcamento = {}; document.querySelectorAll('[data-orc]').forEach(i => { const v = lerV(i.value); if (v > 0) o.orcamento[i.dataset.orc] = r2(v); }); Object.assign(o, await TESTE.salvar(ABA, 'obras', o, o.id)); toast('Orçamento salvo.'); return render(); }
-    if (a === 'salvaFis') { const o = D.obras.find(x => x.id === F.obraSel); o.fisico = {}; document.querySelectorAll('[data-fis]').forEach(i => { const v = lerV(i.value); if (!isNaN(v)) o.fisico[i.dataset.fis] = Math.max(0, Math.min(100, v)); }); Object.assign(o, await TESTE.salvar(ABA, 'obras', o, o.id)); toast('Andamento salvo.'); return render(); }
+    if (a === 'verObra') { F.aba = 'obras'; F.obraSel = d.id; return render(); }
+    if (a === 'salvaOrc') { const o = D.obras.find(x => x.id === F.obraSel); o.orcamento = {}; document.querySelectorAll('[data-orc]').forEach(i => { const v = lerV(i.value); if (v > 0) o.orcamento[i.dataset.orc] = r2(v); }); await salvaFin(o); toast('Orçamento salvo.'); return render(); }
+    if (a === 'salvaFis') { const o = D.obras.find(x => x.id === F.obraSel); o.fisico = {}; document.querySelectorAll('[data-fis]').forEach(i => { const v = lerV(i.value); if (!isNaN(v)) o.fisico[i.dataset.fis] = Math.max(0, Math.min(100, v)); }); await salvaFin(o); toast('Andamento salvo.'); return render(); }
     if (a === 'pdfResultado') return await pdfResultado(D.obras.find(o => o.id === F.obraSel));
     // sócios
     if (a === 'novoSocio') return formSocio(null); if (a === 'editaSocio') return formSocio(D.socios.find(s => s.id === id));
@@ -658,8 +643,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'fMes' && t.value) { F.mes = t.value; return render(); }
   if (t.id === 'fDe' || t.id === 'fAte') { F[t.id === 'fDe' ? 'de' : 'ate'] = t.value; return render(); }
   if (t.id === 'fObra') { F.obra = t.value; return render(); }
-  if (t.id === 'fObraSel') { F.obraSel = +t.value; return render(); }
-  if (t.value === '__nova') return criarObraRapida(t).catch(err => toast(msg(err)));
+  if (t.id === 'fObraSel') { F.obraSel = t.value; return render(); }
   if (t.id === 'fExt' && t.files[0]) { const lin = lerExtrato(await t.files[0].text()); if (!lin.length) return toast('Não consegui ler o extrato (use CSV ou OFX do banco).'); F.conc = conciliar(F.conta, lin); return render(); }
 });
 let tB; document.addEventListener('input', e => { if (e.target.id === 'fBusca') { clearTimeout(tB); tB = setTimeout(() => { const p = e.target.selectionStart; F.busca = e.target.value; render(); const i = $('fBusca'); i.focus(); i.setSelectionRange(p, p); }, 250); } });
@@ -670,8 +654,9 @@ async function seed() {
   const [pedro, marcos] = await TESTE.salvarVarios(ABA, 'socios', [{ nome: 'Pedro (sócio engenheiro)', participacao: 50 }, { nome: 'Marcos', participacao: 50 }]);
   const [cc, apl] = await TESTE.salvarVarios(ABA, 'contas', [{ nome: 'Itaú — conta da construtora', tipo: 'corrente', banco: 'Itaú', numero: '0987 / 11223-4', saldo_inicial: 0, data_inicial: dt(0, 1) }, { nome: 'Itaú — aplicação', tipo: 'aplicacao', banco: 'Itaú', numero: 'CDB', saldo_inicial: 0, data_inicial: dt(0, 1) }]);
   const fis = {}; [3, 7, 12, 18, 26, 35, 44, 53, 62, 70, 76].forEach((v, k) => { if (M(k) <= hoje().slice(0, 7)) fis[M(k)] = v; });
-  const [ob] = await TESTE.salvarVarios(ABA, 'obras', [{ nome: O, endereco: 'Rua das Acácias, 120 — Messejana', blocos: 2, inicio: dt(0, 1), entrega: dt(13, 28), situacao: 'andamento', fisico: fis,
-    orcamento: { 'Terreno': 280000, 'Documentação e projetos': 55000, 'Material': 760000, 'Mão de obra': 520000, 'Locações e containers': 48000, 'Administrativo': 36000, 'Impostos da obra': 61000, 'Imprevistos': 40000, 'Comissão de venda': 114000, 'Impostos sobre venda': 91200 } }]);
+  let cro = (await sb.from('crono_obras').select('*').eq('nome', O))?.data?.[0];
+  if (!cro) cro = ok(await sb.from('crono_obras').insert({ nome: O, endereco: 'Rua das Acácias, 120 — Messejana', blocos: 2, criado_em: dt(0, 1) + 'T08:00:00-03:00' }).select().single());
+  const ob = obraDe(cro, { fisico: fis, orcamento: { 'Terreno': 280000, 'Documentação e projetos': 55000, 'Material': 760000, 'Mão de obra': 520000, 'Locações e containers': 48000, 'Administrativo': 36000, 'Impostos da obra': 61000, 'Imprevistos': 40000, 'Comissão de venda': 114000, 'Impostos sobre venda': 91200 } }); await salvaFin(ob);
   const fontes = [
     { k: 'folha', nome: 'Folha', obra: O, conta: cc.id, valor: 24930, de: M(2), ate: M(12) },
     { k: 'locacao', nome: 'Aluguel de 2 containers', obra: O, conta: cc.id, sub: 'Containers', pessoa: 'Loc Container CE', valor: 2400, dia: 10, de: M(1), ate: M(12) },
@@ -710,9 +695,14 @@ async function seed() {
 // ============================================================ ABRIR ============================================================
 (async () => {
   await abrirDev();
+  if (!TMC_S2) {   // o Financeiro 2 usa as obras e compras do Sistema 2 — fora dele, não abre (para nunca mexer no sistema real)
+    document.querySelector('main').innerHTML = `<div class="cx vazio" style="margin-top:20px">💼 O <b>Financeiro 2</b> agora funciona <b>dentro do Sistema 2</b>, usando as obras de lá (Obras › Cadastro).<br><br><button type="button" class="bt go" onclick="TMC.sistema2(true, 'dev_financeiro2.html')">Entrar no Sistema 2 e abrir o Financeiro 2 ›</button></div>`;
+    return TMC.mostrarPagina();
+  }
   try {
-    const [contas, obras, socios, lanc, fontes, cf] = await Promise.all(['contas', 'obras', 'socios', 'lanc', 'fontes', 'cfg'].map(c => TESTE.listar(ABA, c)));
-    D = { contas, obras, socios, lanc, fontes, cfg: cf[0] || null };
+    const [cron, fin, contas, socios, lanc, fontes, cf] = await Promise.all([todos(() => sb.from('crono_obras').select('*').order('nome')),
+      ...['obras_fin', 'contas', 'socios', 'lanc', 'fontes', 'cfg'].map(c => TESTE.listar(ABA, c))]);
+    D = { contas, obras: cron.map(c => obraDe(c, fin.find(x => x.obra === c.nome))), socios, lanc, fontes, cfg: cf[0] || null };
   } catch (e) { toast('Rode o banco_de_dados.sql novo no Supabase: ' + msg(e)); }
   render(); TMC.mostrarPagina();
 })().catch(TMC.falhaAoAbrir);
