@@ -158,17 +158,17 @@ function rS2() {
     ${s2.erro ? `<div class="aviso">${s2.erro}</div>` : ''}`;
 }
 async function contaS2() {
-  try {
-    const q = sb.schema('sistema2');
-    const [o, m] = await Promise.all([q.from('crono_obras').select('nome', { count: 'exact', head: true }), q.from('modelo_bloco').select('material', { count: 'exact', head: true })]);
-    if (o.error) throw o.error;
-    s2 = { obras: o.count || 0, modelo: m.count || 0, erro: '' };
-  } catch (e) {
-    const m = msg(e);
-    s2 = { obras: null, erro: /schema|PGRST106|Invalid schema/i.test(m)
-      ? '⚙️ Falta liberar o Sistema 2 no Supabase (uma vez só): <b>Project Settings › Data API › Exposed schemas</b> → acrescente <b>sistema2</b> e salve. Antes, rode o banco_de_dados.sql.'
-      : /does not exist|relation/i.test(m) ? '⚙️ Falta criar o Sistema 2: rode o banco_de_dados.sql no SQL Editor do Supabase.' : 'Não foi possível ver o Sistema 2: ' + esc(m) };
-  }
+  // consulta normal (não "só contar"): assim, se der erro, o Supabase diz o motivo
+  const q = sb.schema('sistema2');
+  const [o, m] = await Promise.all([q.from('crono_obras').select('nome', { count: 'exact' }).limit(1), q.from('modelo_bloco').select('material', { count: 'exact' }).limit(1)]).catch(e => [{ error: e }, {}]);
+  if (!o.error) { s2 = { obras: o.count || 0, modelo: m.count || 0, erro: '' }; return; }
+  const e = o.error, cod = String(e.code || ''), txt = [e.message, e.details, e.hint].filter(Boolean).join(' — ');
+  const passo2 = '⚙️ <b>Falta o passo 2</b>: no Supabase, <b>Project Settings › Data API › Exposed schemas</b> → acrescente <b>sistema2</b> e clique em Save. Depois aperte Ctrl+F5 aqui.';
+  s2 = { obras: null, erro:
+    cod === 'PGRST106' || /schema must be one of|Invalid schema/i.test(txt) ? passo2
+    : cod === '42P01' || cod === 'PGRST205' || /does not exist|Could not find the table/i.test(txt) ? '⚙️ <b>Falta o passo 1</b>: rode o banco_de_dados.sql no SQL Editor do Supabase (ele cria o Sistema 2). Depois aperte Ctrl+F5 aqui.'
+    : cod === '42501' || /permission denied/i.test(txt) ? '⚙️ O Supabase recusou o acesso (permissão). Rode de novo o banco_de_dados.sql e aperte Ctrl+F5. Se continuar, me mande este aviso: ' + esc(cod + ' ' + txt)
+    : `Não foi possível ver o Sistema 2. Me mande este aviso: <b>${esc((cod ? cod + ' — ' : '') + (txt || 'sem detalhe') + (o.status ? ' (código ' + o.status + ')' : ''))}</b>` };
 }
 $('s2card').addEventListener('click', async e => {
   const b = e.target.closest('[data-s2]'); if (!b) return;
