@@ -30,18 +30,15 @@ const diaDoMes = (m, dia) => { const ult = new Date(+m.slice(0, 4), +m.slice(5, 
 
 // ---------- F5: plano de contas da construção (categoria › subcategorias). "Capital" não é custo nem receita ----------
 const PLANO = {
-  pagar: {
-    'Terreno': ['Compra do terreno', 'ITBI e escritura'],
-    'Documentação e projetos': ['Cartório', 'Projetos', 'Alvará e licenças', 'Habite-se'],
-    'Material': ['Básico (cimento, areia, brita)', 'Estrutura (aço, laje)', 'Alvenaria', 'Instalações', 'Acabamento', 'Outros materiais'],
+  pagar: {   // as 6 que aparecem em Pagamentos (nesta ordem) + as internas (sócios e custos de venda), que não aparecem na lista
+    'Administrativo': ['Contador', 'Escritório', 'Combustível e veículos', 'Telefone e internet', 'Impostos e taxas', 'Juros e tarifas bancárias', 'Imprevistos', 'Outros administrativos'],
     'Mão de obra': ['Folha própria', 'Empreiteiros e terceirizados', 'Encargos'],
-    'Locações e containers': ['Containers', 'Andaimes e equipamentos', 'Máquinas'],
-    'Administrativo': ['Contador', 'Escritório', 'Combustível e veículos', 'Telefone e internet', 'Outros administrativos'],
-    'Impostos da obra': ['INSS e ISS', 'Taxas'],
-    'Imprevistos': ['Retrabalho', 'Consertos', 'Outros imprevistos'],
+    'Material': ['Básico (cimento, areia, brita)', 'Estrutura (aço, laje)', 'Alvenaria', 'Instalações', 'Acabamento', 'Outros materiais'],
+    'Terreno': ['Compra do terreno', 'ITBI e escritura'],
+    'Documentação': ['Cartório', 'Projetos', 'Alvará e licenças', 'Habite-se'],
+    'Locações': ['Containers', 'Andaimes e equipamentos', 'Máquinas'],
     'Comissão de venda': ['Corretor / imobiliária'],
     'Impostos sobre venda': ['RET 4%', 'Outros impostos de venda'],
-    'Juros e tarifas': ['Juros e multas', 'Tarifas bancárias'],
     'Capital (sócios)': ['Devolução de capital', 'Distribuição de lucro']
   },
   receber: {
@@ -53,7 +50,12 @@ const PLANO = {
 const CAP = 'Capital (sócios)';
 const CUSTO_VENDA = ['Comissão de venda', 'Impostos sobre venda'];
 const cap = x => x.categoria === CAP;
-const CATS_ORC = Object.keys(PLANO.pagar).filter(c => c !== CAP && c !== 'Juros e tarifas');   // F4: categorias do orçamento da obra
+const CATS_PAGAR = ['Administrativo', 'Mão de obra', 'Material', 'Terreno', 'Documentação', 'Locações'];   // as que aparecem na lista de Pagamentos
+const CATS_ORC = [...CATS_PAGAR, ...CUSTO_VENDA];   // orçamento da obra
+// categorias antigas → novas (lançamentos e orçamentos de antes continuam certos)
+const NORM_CAT = { 'Documentação e projetos': ['Documentação'], 'Locações e containers': ['Locações'], 'Impostos da obra': ['Administrativo', 'Impostos e taxas'], 'Imprevistos': ['Administrativo', 'Imprevistos'], 'Juros e tarifas': ['Administrativo', 'Juros e tarifas bancárias'] };
+const normLanc = x => { const n = x.tipo === 'pagar' && NORM_CAT[x.categoria]; if (n) { x.categoria = n[0]; if (n[1]) x.sub = n[1]; } return x; };
+const normOrc = o => { const r = {}; Object.entries(o || {}).forEach(([c, v]) => { const k = NORM_CAT[c]?.[0] || c; r[k] = (r[k] || 0) + (+v || 0); }); return r; };
 const TIPO_CONTA = { corrente: 'Corrente', poupanca: 'Poupança', cartao: 'Cartão de Crédito', dinheiro: 'Caixa/Dinheiro' };
 const TIPO_ANTIGO = { aplicacao: 'Aplicação' };   // contas cadastradas antes continuam mostrando o tipo delas
 const nomeTipo = k => TIPO_CONTA[k] || TIPO_ANTIGO[k] || 'Corrente';
@@ -360,7 +362,7 @@ const AUTO = {
 // gera os lançamentos de um automático
 function gerar(k, f) {
   const L = [], base = { origem: { locacao: 'Locações', folha: 'Mão de obra', compra: 'Compras', venda: 'Vendas' }[k], obra: f.obra, conta: f.conta || null, hist: [{ em: new Date().toISOString(), por: eu(), o: 'gerado automaticamente' }] };
-  if (k === 'locacao') for (let m = f.de; m <= f.ate; m = somaMes(m, 1)) L.push({ ...base, tipo: 'pagar', descricao: f.nome, valor: f.valor, vencimento: diaDoMes(m, f.dia || 10), categoria: 'Locações e containers', sub: f.sub, pessoa: f.pessoa, forma: 'Boleto' });
+  if (k === 'locacao') for (let m = f.de; m <= f.ate; m = somaMes(m, 1)) L.push({ ...base, tipo: 'pagar', descricao: f.nome, valor: f.valor, vencimento: diaDoMes(m, f.dia || 10), categoria: 'Locações', sub: f.sub, pessoa: f.pessoa, forma: 'Boleto' });
   if (k === 'folha') for (let m = f.de; m <= f.ate; m = somaMes(m, 1)) [5, 20].forEach((d, i) => L.push({ ...base, tipo: 'pagar', descricao: `${f.nome} — ${i + 1}ª quinzena`, valor: f.valor, vencimento: diaDoMes(m, d), categoria: 'Mão de obra', sub: 'Folha própria', pessoa: f.pessoa || 'Equipe própria', forma: 'Pix' }));
   if (k === 'compra') f.parcelas.forEach((v, i) => L.push({ ...base, tipo: 'pagar', descricao: `${f.nome}${f.parcelas.length > 1 ? ` (${i + 1}/${f.parcelas.length})` : ''}`, valor: v, vencimento: somaDias(f.venc, i * (f.intervalo || 30)), categoria: 'Material', sub: f.sub, pessoa: f.pessoa, forma: 'Boleto', parcela: f.parcelas.length > 1 ? `${i + 1}/${f.parcelas.length}` : '' }));
   if (k === 'venda') {
@@ -410,7 +412,8 @@ function formLanc(tipo, x, pre = {}) {
   // categoria e subcategoria num campo só (como "Material › Acabamento")
   const subsDe = c => PLANO[tipo][c]?.length ? PLANO[tipo][c] : [''];
   const escolhida = x || pre.categoria || pre.sub ? cat + '|' + (subsDe(cat).includes(sub) ? sub : subsDe(cat)[0]) : '';
-  const selCat = `<select id="lCS"><option value="">Selecione</option>${Object.entries(PLANO[tipo]).map(([c]) => `<optgroup label="${esc(c)}">${subsDe(c).map(sb_ => `<option value="${esc(c + '|' + sb_)}" ${c + '|' + sb_ === escolhida ? 'selected' : ''}>${esc(sb_ ? `${c} › ${sb_}` : c)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  const visiveis = tipo === 'pagar' ? [...CATS_PAGAR, ...(cat && !CATS_PAGAR.includes(cat) && (x || pre.categoria) ? [cat] : [])] : Object.keys(PLANO[tipo]);
+  const selCat = `<select id="lCS"><option value="">Selecione</option>${visiveis.map(c => [c]).map(([c]) => `<optgroup label="${esc(c)}">${subsDe(c).map(sb_ => `<option value="${esc(c + '|' + sb_)}" ${c + '|' + sb_ === escolhida ? 'selected' : ''}>${esc(sb_ ? `${c} › ${sb_}` : c)}</option>`).join('')}</optgroup>`).join('')}</select>`;
   const nomes = [...new Set([...(D.forn || []), ...D.lanc.filter(l => l.tipo === tipo).map(l => l.pessoa)].filter(Boolean))].sort();
   const pag = e.pagador ?? pre.pagador ?? 'empresa';
   const vendedores = [...new Set(D.lanc.map(l => l.vendedor).filter(Boolean))].sort();
@@ -643,7 +646,7 @@ async function excel(l) {
 // ============================================================ EVENTOS ============================================================
 // Obras = as de Obras › Cadastro (crono_obras do Sistema 2). O que é só do financeiro (orçamento por categoria e andamento) fica em "obras_fin".
 const obraDe = (c, x = {}) => ({ id: c.nome, nome: c.nome, endereco: c.endereco || '', blocos: c.blocos || 0, inicio: (c.criado_em || '').slice(0, 10) || hoje(),
-  entrega: c.finalizada_em ? c.finalizada_em.slice(0, 10) : null, situacao: c.finalizada_em ? 'entregue' : 'andamento', orcamento: x.orcamento || {}, fisico: x.fisico || {}, _fin: x.id || null });
+  entrega: c.finalizada_em ? c.finalizada_em.slice(0, 10) : null, situacao: c.finalizada_em ? 'entregue' : 'andamento', orcamento: normOrc(x.orcamento), fisico: x.fisico || {}, _fin: x.id || null });
 async function salvaFin(o) { const r = await TESTE.salvar(ABA, 'obras_fin', { obra: o.nome, orcamento: o.orcamento || {}, fisico: o.fisico || {} }, o._fin || undefined); o._fin = r.id; }
 document.addEventListener('click', e => { document.querySelectorAll('details.rel[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }); });   // fecha o menu de relatórios ao clicar fora
 document.addEventListener('click', async e => {
@@ -681,7 +684,7 @@ document.addEventListener('click', async e => {
     if (a === 'pdfExtrato') return await pdfExtrato(F.conta, F.mes + '-01', diaDoMes(F.mes, 31));
     if (a === 'fechaConc') { F.conc = null; return render(); }
     if (a === 'marcaConc') { for (const r of F.conc.res.filter(r => r.lanc)) { r.lanc.conferido = true; hist(r.lanc, 'conferido com o extrato'); await salvarLanc(r.lanc); } toast('Marcados como conferidos.'); F.conc = null; return render(); }
-    if (a === 'criaDoExt') { const r = F.conc.res[+d.i]; return formLanc(r.valor < 0 ? 'pagar' : 'receber', null, { descricao: r.desc, vencimento: r.data, categoria: r.valor < 0 ? 'Juros e tarifas' : 'Financeiro' }) || setTimeout(() => { const mm = document.querySelector('.modal'); mm.querySelector('#lV').value = vrs(Math.abs(r.valor)); mm.querySelector('#lCt').value = F.conta; }, 40); }
+    if (a === 'criaDoExt') { const r = F.conc.res[+d.i]; return formLanc(r.valor < 0 ? 'pagar' : 'receber', null, { descricao: r.desc, vencimento: r.data, categoria: r.valor < 0 ? 'Administrativo' : 'Financeiro', sub: r.valor < 0 ? 'Juros e tarifas bancárias' : 'Outras receitas' }) || setTimeout(() => { const mm = document.querySelector('.modal'); mm.querySelector('#lV').value = vrs(Math.abs(r.valor)); mm.querySelector('#lCt').value = F.conta; }, 40); }
     // obras
     if (a === 'verObra') { F.aba = 'obras'; F.obraSel = d.id; return render(); }
     if (a === 'salvaOrc') { const o = D.obras.find(x => x.id === F.obraSel); o.orcamento = {}; document.querySelectorAll('[data-orc]').forEach(i => { const v = lerV(i.value); if (v > 0) o.orcamento[i.dataset.orc] = r2(v); }); await salvaFin(o); toast('Orçamento salvo.'); return render(); }
@@ -775,7 +778,7 @@ async function seed() {
     if (x.tipo !== 'transf' && x.vencimento < hoje() && !deixa.has(x.descricao + '@' + x.vencimento) && !(x.descricao.startsWith('Material') && x.vencimento.slice(0, 7) === hoje().slice(0, 7) && x.vencimento > somaDias(hoje(), -5))) { x.pago_em = x.vencimento; x.conta ??= cc.id; } });
   const pg = L.find(x => x.descricao === 'Alvará de construção'); if (pg) { pg.valor_pago = 10290; pg.hist.push({ em: new Date().toISOString(), por: 'Simulação', o: 'pagou com 5% de multa (atraso)' }); }
   const ds = L.find(x => x.descricao.startsWith('Material — AÇO NORTE')); if (ds) ds.valor_pago = r2(ds.valor * 0.97);
-  D.lanc = await TESTE.salvarVarios(ABA, 'lanc', L);
+  L.forEach(normLanc); D.lanc = await TESTE.salvarVarios(ABA, 'lanc', L);
   D.socios = [pedro, marcos]; D.contas = [cc, apl]; D.obras = [ob]; F.conta = cc.id; F.obraSel = ob.id;
   D.cfg = await TESTE.salvar(ABA, 'cfg', { limite: 20000, alerta: 150000, fechados: [M(0), M(1)] });
 }
@@ -791,6 +794,7 @@ async function seed() {
     const [cron, forn, fin, contas, socios, lanc, fontes, cf] = await Promise.all([todos(() => sb.from('crono_obras').select('*').order('nome')),
       todos(() => sb.from('fornecedores').select('nome,removido_em')).catch(() => []),
       ...['obras_fin', 'contas', 'socios', 'lanc', 'fontes', 'cfg'].map(c => TESTE.listar(ABA, c))]);
+    lanc.forEach(normLanc);
     D = { contas, obras: cron.map(c => obraDe(c, fin.find(x => x.obra === c.nome))), socios, lanc, fontes, cfg: cf[0] || null, forn: forn.filter(f => !f.removido_em).map(f => f.nome) };
   } catch (e) { toast('Rode o banco_de_dados.sql novo no Supabase: ' + msg(e)); }
   render(); TMC.mostrarPagina();
