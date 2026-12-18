@@ -411,6 +411,11 @@ function lerBoleto(txt) {
   }
   return { tipo: 'bancario', banco: BANCOS[banco] || 'banco ' + banco, valor, vencimento: venc };
 }
+// Seletor de nome (favorecido, cliente, vendedor): igual ao de categoria; "➕ Novo…" abre um campo para digitar. O valor fica no campo #id.
+const selNome = (id, nomes, v, novo) => `<select data-nome="${id}"><option value="">Selecione</option>${nomes.map(n => `<option ${n === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}${v && !nomes.includes(v) ? `<option selected>${esc(v)}</option>` : ''}<option value="__novo">➕ ${novo}</option></select>
+  <input id="${id}" value="${esc(v || '')}" hidden placeholder="Digite o nome" style="margin-top:6px">`;
+document.addEventListener('change', e => { const sel = e.target.closest?.('select[data-nome]'); if (!sel) return; const i = document.getElementById(sel.dataset.nome);
+  if (sel.value === '__novo') { i.hidden = false; i.value = ''; i.focus(); } else { i.hidden = true; i.value = sel.value; } });
 function formLanc(tipo, x, pre = {}) {
   const e = x || {}, pg = tipo === 'pagar', cat = e.categoria || pre.categoria || (tipo === 'receber' ? F.rec : 'Material'), sub = e.sub || pre.sub || '';
   // categoria e subcategoria num campo só (como "Material › Acabamento")
@@ -427,7 +432,7 @@ function formLanc(tipo, x, pre = {}) {
     valor: `<div><label for="lV">Valor *</label><input id="lV" inputmode="decimal" data-rs value="${e.valor ? vrs(e.valor) : ''}" placeholder="R$ 0,00" style="text-align:right;font-weight:700">${pg ? '<a href="#" class="busca" data-a="buscaBol">🔍 Buscar dados</a>' : ''}</div>`,
     desc: `<div class="l2"><label for="lD">Descrição</label><input id="lD" value="${esc(e.descricao || pre.descricao || '')}" placeholder="Digite uma descrição para o ${pg ? 'pagamento' : 'recebimento'}"></div>`,
     bol: `<div class="l4" id="lBolW" ${e.boleto ? '' : 'hidden'}><label for="lBol">Linha digitável do boleto (cole aqui: valor, vencimento e banco vêm sozinhos)</label><input id="lBol" inputmode="numeric" value="${esc(e.boleto || '')}" placeholder="00000.00000 00000.000000 00000.000000 0 00000000000000"><small id="lBolInfo" class="sub"></small></div>`,
-    pessoa: `<div><label for="lP">${pg ? 'Favorecido' : 'Cliente'}</label><input id="lP" list="lPl" value="${esc(e.pessoa || pre.pessoa || '')}" placeholder="Selecione ou digite"><datalist id="lPl">${nomes.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`,
+    pessoa: `<div><label>${pg ? 'Favorecido' : 'Cliente'}</label>${selNome('lP', nomes, e.pessoa || pre.pessoa || '', pg ? 'Novo favorecido…' : 'Novo cliente…')}</div>`,
     cat: `<div><label for="lCS">${pg ? 'Categoria' : 'Natureza'} *</label>${selCat}</div>`,
     comp: `<div><label for="lCp">Competência *</label><input type="date" id="lCp" value="${e.competencia || pre.competencia || e.vencimento || pre.vencimento || hoje()}"></div>`,
     venc: `<div><label for="lVe">Vencimento *</label><input type="date" id="lVe" value="${e.vencimento || pre.vencimento || hoje()}"></div>`,
@@ -448,7 +453,7 @@ function formLanc(tipo, x, pre = {}) {
       ${campos.resto}</div>`
     : `<div class="form">${campos.valor}${campos.desc}${campos.pessoa}
       ${campos.cat}${campos.comp}${campos.venc}<div><label for="lO">Centro de custo *</label>${selCC}</div>
-      ${campos.conta}${campos.doc}${campos.forma}<div><label for="lVd">Vendedor</label><input id="lVd" list="lVdl" value="${esc(e.vendedor || pre.vendedor || '')}" placeholder="Selecione ou digite"><datalist id="lVdl">${vendedores.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+      ${campos.conta}${campos.doc}${campos.forma}<div><label>Vendedor</label>${selNome('lVd', vendedores, e.vendedor || pre.vendedor || '', 'Novo vendedor…')}</div>
       ${campos.resto}</div>`}
     ${x?.hist?.length ? `<div class="hist">🕘 ${x.hist.map(h => `${fmtDH(h.em)} • ${esc(h.por)} • ${esc(h.o)}`).join('<br>🕘 ')}</div>` : ''}
     <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button>${!x || !travado(x) ? `<button type="button" class="bt go" data-a="salvaLanc">💾 Salvar</button>` : ''}</div>`);
