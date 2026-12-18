@@ -4,8 +4,11 @@
 // Carrega DEPOIS do script do vendas.html (usa st, vendas, obras, emps, editor, perfil, gravaLinhas, ob, empDe, porUn…).
 // ============================================================
 const VC = ['entrada1', 'entrada2', 'entrada3', 'financiamento', 'taxa'];
-const VROT = { entrada1: 'Entrada 1', entrada2: 'Entrada 2', entrada3: 'Entrada 3', financiamento: 'Financiamento', taxa: 'Taxa' };
-const vTotal = v => VC.reduce((a, k) => a + (+v?.[k] || 0), 0);
+// SISTEMA 2 (em teste, até aprovar): a coluna "Taxa" da planilha é a COMISSÃO DO CORRETOR — dinheiro que SAI, então não entra no total a receber.
+const COMISSAO = typeof TMC_S2 !== 'undefined' && TMC_S2;
+const VROT = { entrada1: 'Entrada 1', entrada2: 'Entrada 2', entrada3: 'Entrada 3', financiamento: 'Financiamento', taxa: COMISSAO ? 'Comissão do corretor' : 'Taxa' };
+const VREC = COMISSAO ? VC.filter(k => k !== 'taxa') : VC;   // o que o cliente paga
+const vTotal = v => VREC.reduce((a, k) => a + (+v?.[k] || 0), 0);
 const vR = n => +n ? (+n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
 const vst = { f: 'todas', un: null, rasc: null };
 const naVenda = v => { const s = fvSit(v); return s === 'vend' || s === 'res'; };
@@ -17,7 +20,8 @@ function vKpis(o, pu) {
     <div style="--c:var(--marca)"><small>Total a receber</small><b>${brl(tot)}</b></div>
     <div style="--c:var(--disp)"><small>✅ Recebido</small><b>${brl(rec)}</b><i>${l.filter(v => v.recebido).length} unid.</i></div>
     <div style="--c:var(--res)"><small>Falta receber</small><b>${brl(tot - rec)}</b></div>
-    <div style="--c:var(--breve)"><small>Contratos assinados</small><b>${l.filter(v => v.contrato_ok).length} de ${l.length}</b></div></div>`;
+    <div style="--c:var(--breve)"><small>Contratos assinados</small><b>${l.filter(v => v.contrato_ok).length} de ${l.length}</b></div>
+    ${COMISSAO ? `<div style="--c:#b4532a"><small>Comissões dos corretores</small><b>${brl(l.reduce((a, v) => a + (+v.taxa || 0), 0))}</b><i>a pagar (sai)</i></div>` : ''}</div>`;
 }
 function vEditor(o, u, a) {
   const r = vst.rasc, din = k => `<div><label for="v_${k}">${VROT[k] || k}</label><input id="v_${k}" data-vf="${k}" data-dinheiro="1" inputmode="decimal" value="${reais(r[k])}" placeholder="R$"></div>`;
@@ -29,7 +33,7 @@ function vEditor(o, u, a) {
     ${txt('corretor', 'Corretor', '', 'l2')}<div><label for="v_preco_venda">Valor da venda</label><input id="v_preco_venda" data-vf="preco_venda" data-dinheiro="1" inputmode="decimal" value="${reais(r.preco_venda)}" placeholder="R$"></div>
     <div><label for="v_vendido_em">Data da venda</label><input id="v_vendido_em" type="date" data-vf="vendido_em" value="${r.vendido_em || ''}"></div>
     <div class="tudo cks">${ck('valor_lim_credito', 'Valor = limite de crédito')}${ck('contrato_ok', 'Contrato assinado')}${ck('recebido', '✅ Recebido (dinheiro na conta)')}</div>
-    ${VC.map(din).join('')}<div class="totV"><small>Total a receber</small><b id="vTot">${brl(vTotal(r))}</b></div>
+    ${VC.map(din).join('')}<div class="totV"><small>Total a receber${COMISSAO ? ' (sem a comissão)' : ''}</small><b id="vTot">${brl(vTotal(r))}</b></div>
     ${txt('obs_pagto', 'Observação do pagamento', 'placeholder="Ex.: descontar 1 mil da comissão do corretor"', 'tudo')}
     <div class="acts"><button type="button" class="bt" data-vac="fecha">Cancelar</button><button type="button" class="bt pri" data-vac="salva">Salvar</button></div></div>`;
 }
@@ -59,7 +63,7 @@ function rVendas(o, e, pu) {
         <tfoot><tr><td colspan="12" class="n">TOTAL A RECEBER</td><td class="n">${brl(totG)}</td><td colspan="2"></td></tr></tfoot></table></div>`) : '<p class="vazio">Nenhuma unidade neste filtro.</p>'}
       ${vst.un && !cel ? (() => { const a = vst.un.slice(-3), bl = +vst.un.match(/Bloco (\d+)/)[1];
         return `<div class="vfundo" data-vac="fecha"></div><div class="vmodal" role="dialog" aria-modal="true" aria-label="Venda"><h3>${esc(fvBloco(e, o.nome, bl))} • Apto ${a}</h3>${vEditor(o, vst.un, a)}</div>`; })() : ''}
-      <p class="dica">${editor ? 'Toque numa unidade para lançar o cliente, o contrato, as entradas e o financiamento. ' : ''}Total a receber = entradas + financiamento + taxa (reservadas entram no total).</p></section>`;
+      <p class="dica">${editor ? 'Toque numa unidade para lançar o cliente, o contrato, as entradas e o financiamento. ' : ''}Total a receber = entradas + financiamento${COMISSAO ? ' (a comissão do corretor é paga pela TMC e não entra)' : ' + taxa'} (reservadas entram no total).</p></section>`;
 }
 // ===== edição =====
 function vRasc(v) {
