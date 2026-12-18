@@ -137,12 +137,13 @@ function partObra(o) {
 }
 
 // ============================================================ TELAS ============================================================
-const ABAS = [['painel', '📊 Painel'], ['pagar', '⬆ Pagamentos'], ['receber', '⬇ Recebimentos'], ['contas', '🏦 Contas'], ['obras', '🏗 Obras'], ['socios', '👥 Sócios'], ['auto', '⚙️ Automáticos'], ['relat', '📑 Relatórios']];
+const ABAS = [['painel', '📊 Painel'], ['pagar', '⬆ Pagamentos'], ['receber', '⬇ Recebimentos'], ['contas', '🏦 Contas'], ['obras', '🏗 Obras'], ['socios', '👥 Sócios']];   // Automáticos e Relatórios saíram: os lançamentos vêm dos módulos e os relatórios ficam no menu de cada aba
 const situ = x => efetivado(x) ? 'ef' : x.vencimento < hoje() ? 'venc' : x.vencimento === hoje() ? 'hoje' : 'ab';
 function render() {
   const venc = t => D.lanc.filter(x => x.tipo === t && !efetivado(x) && x.vencimento < hoje()).length, pend = D.lanc.filter(x => !aprovado(x) && !efetivado(x)).length;
   $('abas').innerHTML = ABAS.map(([k, t]) => `<button type="button" role="tab" data-aba="${k}" class="${F.aba === k ? 'on' : ''}">${t}${k === 'pagar' && venc('pagar') ? `<small>${venc('pagar')}</small>` : k === 'receber' && venc('receber') ? `<small>${venc('receber')}</small>` : k === 'painel' && pend ? `<small style="background:#efe3fb;color:#6a2fa8">${pend} p/ aprovar</small>` : ''}</button>`).join('');
-  $('tela').innerHTML = ({ painel: tPainel, pagar: tLista, receber: tLista, contas: tContas, obras: tObras, socios: tSocios, auto: tAuto, relat: tRelat })[F.aba]();
+  const T = { painel: tPainel, pagar: tLista, receber: tLista, contas: tContas, obras: tObras, socios: tSocios }; if (!T[F.aba]) F.aba = 'painel';
+  $('tela').innerHTML = T[F.aba]();
 }
 const kp = l => `<div class="kp">${l.map(([t, v, i, c]) => `<div style="--c:${c || '#5f6f55'}"><small>${t}</small><b>${v}</b>${i ? `<i>${i}</i>` : ''}</div>`).join('')}</div>`;
 const selObra = (id, v, vazio = 'Escritório / geral', novo = false) => `<select id="${id}"><option value="">${vazio}</option>${D.obras.map(o => `<option ${o.nome === v ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}${novo ? '<option value="__nova">➕ Criar obra…</option>' : ''}</select>`;
@@ -189,7 +190,7 @@ function tPainel() {
 function filtrados() {
   const t = F.aba, q = semAcento(F.busca).toUpperCase();
   return D.lanc.filter(x => x.tipo === t && (t !== 'receber' || x.categoria === F.rec)
-    && (F.de || F.ate ? ((!F.de || x.vencimento >= F.de) && (!F.ate || x.vencimento <= F.ate)) : x.vencimento.slice(0, 7) === F.mes)
+    && (q ? true : F.de || F.ate ? ((!F.de || x.vencimento >= F.de) && (!F.ate || x.vencimento <= F.ate)) : x.vencimento.slice(0, 7) === F.mes)   // buscando: todos os meses
     && (!F.obra || x.obra === F.obra) && (F.sit === 'todos' || (F.sit === 'efetivados' ? efetivado(x) : !efetivado(x)))
     && (!q || semAcento([x.descricao, x.pessoa, x.obra, x.categoria, x.sub, nomeSocio(x.socio)].join(' ')).toUpperCase().includes(q)));
 }
@@ -220,7 +221,9 @@ function tLista() {
       <div class="seg">${[['abertos', 'Em aberto'], ['efetivados', t === 'pagar' ? 'Pagos' : 'Recebidos'], ['todos', 'Todos']].map(([k, n]) => `<button type="button" data-a="sit" data-k="${k}" class="${F.sit === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <span class="esp"></span>
       <details class="rel"><summary class="bt2">📄 Relatórios ▾</summary><div class="dd">
-        <button type="button" data-a="relLista">📄 ${nome}</button><button type="button" data-a="relGrupo">📄 ${nome} agrupados</button></div></details>
+        <button type="button" data-a="relLista">📄 ${nome}</button><button type="button" data-a="relGrupo">📄 ${nome} agrupados por categoria</button>
+        ${t === 'pagar' ? `<button type="button" data-a="relForn">📄 Pagamentos por fornecedor (pagos)</button><hr><button type="button" data-a="relApagar" data-d="7">📄 Contas a pagar — próximos 7 dias</button><button type="button" data-a="relApagar" data-d="30">📄 Contas a pagar — próximos 30 dias</button>` : ''}
+        <hr><button type="button" data-a="relExcel">⬇ Excel da lista</button></div></details>
       <button type="button" class="bt go" data-a="novo">+ Novo ${t === 'pagar' ? 'pagamento' : 'recebimento'}</button>
     </div>
     <div class="barra2"><input id="fBusca" placeholder="🔍 Buscar por descrição, ${t === 'pagar' ? 'fornecedor' : 'cliente'}, obra…" value="${esc(F.busca)}">${selObra('fObra', F.obra, 'Todas as obras', false)}</div>
@@ -228,7 +231,7 @@ function tLista() {
       [`${fe} em ${MESES[+F.mes.slice(5) - 1]}`, brl(s(doMes.filter(efetivado))), `total do mês ${brl(s(doMes))}`, '#2a6fdb'],
       [t === 'pagar' ? 'Vencidos' : 'Atrasados', brl(s(venc)), venc.length ? venc.length + ' lançamentos' : 'nada vencido 👍', '#8f3418'],
       ...(t === 'pagar' ? [['Aguardando aprovação', String(base.filter(x => !aprovado(x) && !efetivado(x)).length), `acima de ${brl(cfg().limite)}`, '#8a3fd1']] : [])])}
-    <div class="cx"><h2>${nome}${t === 'receber' ? ' — ' + ({ Clientes: 'clientes', [CAP]: 'investidores / sócios', Financeiro: 'rendimentos' })[F.rec] : ''} • ${periodo ? `${F.de ? fmtData(F.de) : '…'} a ${F.ate ? fmtData(F.ate) : '…'}` : nomeMes(F.mes)} (${l.length})</h2>
+    <div class="cx"><h2>${nome}${t === 'receber' ? ' — ' + ({ Clientes: 'clientes', [CAP]: 'investidores / sócios', Financeiro: 'rendimentos' })[F.rec] : ''} • ${F.busca.trim() ? `busca "${esc(F.busca.trim())}" em todos os meses` : periodo ? `${F.de ? fmtData(F.de) : '…'} a ${F.ate ? fmtData(F.ate) : '…'}` : nomeMes(F.mes)} (${l.length})</h2>
       ${l.length ? `<label class="sub" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-a="todosSel"> selecionar todos</label>${h}` : `<p class="vazio">Nada aqui${F.sit === 'abertos' ? ' em aberto' : ''}. Toque em <b>+ Novo</b>.</p>`}
       ${sel.length ? `<div class="lote"><span>${sel.length} selecionados • ${brl(sel.reduce((a, x) => a + +x.valor, 0))}</span><span style="display:flex;gap:6px"><button type="button" class="bt" data-a="baixaLote">✓ ${t === 'pagar' ? 'Pagar' : 'Receber'} selecionados</button><button type="button" class="bt" data-a="limpaSel">✕</button></span></div>` : ''}</div>`;
 }
@@ -348,12 +351,6 @@ const AUTO = {
   compra: { t: '🛒 Compra parcelada', d: 'Uma compra em vários boletos (valores podem ser diferentes). Quando publicar, vem sozinho de Compras › Comprados.' },
   venda: { t: '🔑 Venda de unidade', d: 'Gera entrada, parcelas e financiamento do cliente, mais a comissão e o RET de cada recebimento. Quando publicar, vem sozinho de Vendas.' }
 };
-function tAuto() {
-  const lst = D.fontes.slice().sort((a, b) => String(b._em).localeCompare(String(a._em)));
-  return `<div class="barra"><span class="sub" style="margin:0">Lançamentos que se repetem sozinhos:</span><span class="esp"></span><span class="acoes">${Object.entries(AUTO).map(([k, a]) => `<button type="button" class="bt2" data-a="novaFonte" data-k="${k}" title="${esc(a.d)}">+ ${a.t}</button>`).join('')}</span></div>
-    <div class="cx"><h2>Automáticos cadastrados (${lst.length})</h2>${lst.length ? '' : '<p class="sub">Passe o mouse num botão acima para ver o que cada um faz.</p>'}${lst.length ? `<table class="t"><thead><tr><th>Tipo</th><th>Descrição</th><th>Obra</th><th class="n">Lançamentos</th><th class="n">Já pagos/recebidos</th><th></th></tr></thead><tbody>${lst.map(f => { const g = D.lanc.filter(x => x.fonte === f.id);
-      return `<tr><td>${AUTO[f.k].t}</td><td>${esc(f.nome)}</td><td>${esc(f.obra || '—')}</td><td class="n">${g.length}</td><td class="n">${g.filter(efetivado).length}</td><td class="n"><button type="button" class="pq" data-a="apagaFonte" data-id="${f.id}">🗑 apagar os em aberto</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="vazio">Nenhum automático ainda.</p>'}</div>`;
-}
 // gera os lançamentos de um automático
 function gerar(k, f) {
   const L = [], base = { origem: { locacao: 'Locações', folha: 'Mão de obra', compra: 'Compras', venda: 'Vendas' }[k], obra: f.obra, conta: f.conta || null, hist: [{ em: new Date().toISOString(), por: eu(), o: 'gerado automaticamente' }] };
@@ -373,18 +370,6 @@ function gerar(k, f) {
 }
 
 // ---------- 📑 RELATÓRIOS e BUSCA ----------
-function tRelat() {
-  const q = semAcento(F.rb || '').toUpperCase(), res = (F.rb || F.rde || F.rate || F.rmin || F.rmax) ? D.lanc.filter(x => (!q || semAcento([x.descricao, x.pessoa, x.obra, x.categoria, x.sub].join(' ')).toUpperCase().includes(q))
-    && (!F.rde || x.vencimento >= F.rde) && (!F.rate || x.vencimento <= F.rate) && (!F.rmin || +x.valor >= +F.rmin) && (!F.rmax || +x.valor <= +F.rmax)).sort((a, b) => a.vencimento.localeCompare(b.vencimento)) : null;
-  return `<div class="duas"><div class="cx"><h2>🖨 Relatórios em PDF</h2>
-      <div class="form"><div class="l2"><label for="rConta">Extrato da conta</label>${selConta('rConta', F.conta, 'Escolha…')}</div><div><label for="rDe">De</label><input type="date" id="rDe" value="${F.mes}-01"></div><div><label for="rAte">Até</label><input type="date" id="rAte" value="${diaDoMes(F.mes, 31)}"></div></div><div class="rodF"><button type="button" class="bt" data-a="pdfExtrato2">Extrato da conta</button><button type="button" class="bt" data-a="pdfFornec">Pagamentos por fornecedor</button></div>
-      <div class="form" style="margin-top:8px"><div class="l2"><label for="rDias">Contas a pagar dos próximos</label><select id="rDias"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></div><div class="l2" style="align-self:end"><button type="button" class="bt" data-a="pdfApagar">Contas a pagar</button></div></div>
-      <p class="sub" style="margin-top:10px">O resultado da obra fica em 🏗 Obras e o relatório de cada sócio em 👥 Sócios.</p></div>
-    <div class="cx"><h2>🔍 Busca</h2><div class="form"><div class="l2"><label for="rB">Texto</label><input id="rB" value="${esc(F.rb || '')}" placeholder="Fornecedor, descrição, obra…"></div><div><label for="rmin">Valor de</label><input id="rmin" inputmode="decimal" data-rs value="${F.rmin ? vrs(F.rmin) : ''}" placeholder="R$ 0"></div><div><label for="rmax">até</label><input id="rmax" inputmode="decimal" data-rs value="${F.rmax ? vrs(F.rmax) : ''}" placeholder="R$ 0"></div>
-      <div class="l2"><label for="rbDe">Vencimento de</label><input type="date" id="rbDe" value="${F.rde || ''}"></div><div class="l2"><label for="rbAte">até</label><input type="date" id="rbAte" value="${F.rate || ''}"></div></div>
-      <div class="rodF"><button type="button" class="bt" data-a="limpaBusca">Limpar</button><button type="button" class="bt go" data-a="busca">Buscar</button>${res ? `<button type="button" class="bt" data-a="excel">⬇ Excel</button>` : ''}</div></div></div>
-    ${res ? `<div class="cx"><h2>${res.length} resultados • saídas ${brl(res.filter(x => x.tipo === 'pagar').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0))} • entradas ${brl(res.filter(x => x.tipo === 'receber').reduce((a, x) => a + (efetivado(x) ? vEf(x) : +x.valor), 0))}</h2>${res.slice(0, 200).map(x => linha(x, false)).join('')}${res.length > 200 ? '<p class="sub">Mostrando 200. Baixe o Excel para ver todos.</p>' : ''}</div>` : ''}`;
-}
 
 // ============================================================ JANELAS (formulários) ============================================================
 function janela(html) {
@@ -692,6 +677,10 @@ document.addEventListener('click', async e => {
     if (a === 'salvaOrc') { const o = D.obras.find(x => x.id === F.obraSel); o.orcamento = {}; document.querySelectorAll('[data-orc]').forEach(i => { const v = lerV(i.value); if (v > 0) o.orcamento[i.dataset.orc] = r2(v); }); await salvaFin(o); toast('Orçamento salvo.'); return render(); }
     if (a === 'salvaFis') { const o = D.obras.find(x => x.id === F.obraSel); o.fisico = {}; document.querySelectorAll('[data-fis]').forEach(i => { const v = lerV(i.value); if (!isNaN(v)) o.fisico[i.dataset.fis] = Math.max(0, Math.min(100, v)); }); await salvaFin(o); toast('Andamento salvo.'); return render(); }
     if (a === 'buscaBol') { e.preventDefault(); const w = m.querySelector('#lBolW'); w.hidden = false; return w.querySelector('input').focus(); }
+    if (['relForn', 'relApagar', 'relExcel'].includes(a)) { b.closest('details')?.removeAttribute('open');
+      if (a === 'relApagar') return await pdfApagar(+d.d);
+      if (a === 'relExcel') { const l = filtrados(); return l.length ? await excel(l) : toast('Nada na lista.'); }
+      return await pdfFornec(F.de || (F.ate ? '0000-01-01' : F.mes + '-01'), F.ate || (F.de ? '9999-12-31' : diaDoMes(F.mes, 31))); }
     if (a === 'relLista' || a === 'relGrupo') { b.closest('details')?.removeAttribute('open'); return await pdfLista(a === 'relGrupo'); }
     if (a === 'pdfResultado') return await pdfResultado(D.obras.find(o => o.id === F.obraSel));
     // sócios
@@ -712,11 +701,6 @@ document.addEventListener('click', async e => {
       await TESTE.apagarVarios(ab.map(x => x.id)); await TESTE.apagar(id); D.lanc = D.lanc.filter(x => !ab.includes(x)); D.fontes = D.fontes.filter(x => x !== f); return render(); }
     // relatórios
     if (a === 'pdfExtrato2') return await pdfExtrato(+$('rConta').value, $('rDe').value, $('rAte').value);
-    if (a === 'pdfFornec') return await pdfFornec($('rDe').value, $('rAte').value);
-    if (a === 'pdfApagar') return await pdfApagar(+$('rDias').value);
-    if (a === 'busca') { F.rb = $('rB').value.trim(); F.rde = $('rbDe').value; F.rate = $('rbAte').value; F.rmin = lerV($('rmin').value) || ''; F.rmax = lerV($('rmax').value) || ''; return render(); }
-    if (a === 'limpaBusca') { F.rb = F.rde = F.rate = F.rmin = F.rmax = ''; return render(); }
-    if (a === 'excel') { const q = semAcento(F.rb || '').toUpperCase(); return await excel(D.lanc.filter(x => (!q || semAcento([x.descricao, x.pessoa, x.obra, x.categoria, x.sub].join(' ')).toUpperCase().includes(q)) && (!F.rde || x.vencimento >= F.rde) && (!F.rate || x.vencimento <= F.rate) && (!F.rmin || +x.valor >= +F.rmin) && (!F.rmax || +x.valor <= +F.rmax))); }
     // painel
     if (a === 'salvaCfg') { const c = { ...cfg(), limite: lerV($('cfL').value) || 0, alerta: lerV($('cfA').value) || 0 }; D.cfg = { ...(D.cfg || {}), ...c }; await salvarCfg(); toast('Ajustes salvos.'); return render(); }
     if (a === 'fechaMes') { const ms = somaMes(hoje().slice(0, 7), -1); if (!await confirmar(`Fechar ${nomeMes(ms)}?\n\nOs lançamentos desse mês não poderão mais ser alterados (só o administrador reabre).`, { botao: 'Fechar o mês', tom: 'at' })) return;
