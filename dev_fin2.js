@@ -393,32 +393,77 @@ const opts = (l, v) => l.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)
 const cab = t => `<div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 10px"><h2 style="margin:0;font-size:17px">${t}</h2><button type="button" class="pq" data-x aria-label="Fechar">✕</button></div>`;
 
 // lançamento (novo / editar) — F5 categorias e subcategorias • F13 anexos • F16 histórico
+// 🔍 Buscar dados do boleto: a linha digitável (47 números) ou o código de barras (44) trazem o banco, o valor e o vencimento
+const BANCOS = { '001': 'Banco do Brasil', '104': 'Caixa', '237': 'Bradesco', '341': 'Itaú', '033': 'Santander', '756': 'Sicoob', '748': 'Sicredi', '077': 'Inter', '260': 'Nubank', '336': 'C6 Bank', '212': 'Original', '422': 'Safra', '041': 'Banrisul', '004': 'Banco do Nordeste', '070': 'BRB', '655': 'Votorantim', '208': 'BTG Pactual', '389': 'Mercantil' };
+function lerBoleto(txt) {
+  let n = String(txt || '').replace(/\D/g, ''); if (![44, 47, 48].includes(n.length)) return null;
+  if (n[0] === '8') {   // conta de consumo / imposto (arrecadação)
+    if (n.length === 48) n = n.slice(0, 11) + n.slice(12, 23) + n.slice(24, 35) + n.slice(36, 47);
+    return { tipo: 'arrecadacao', banco: '', valor: ['6', '8'].includes(n[2]) ? +n.slice(4, 15) / 100 : 0, vencimento: '' };
+  }
+  const fator = n.length === 47 ? +n.slice(33, 37) : +n.slice(5, 9), valor = (n.length === 47 ? +n.slice(37) : +n.slice(9, 19)) / 100, banco = n.slice(0, 3);
+  let venc = '';
+  if (fator >= 1000) {   // fator de vencimento: dias desde 07/10/1997; recomeçou em 1000 no dia 22/02/2025 — fica a data mais perto de hoje
+    const d1 = new Date(Date.UTC(1997, 9, 7) + fator * 864e5), d2 = new Date(Date.UTC(2025, 1, 22) + (fator - 1000) * 864e5), h = Date.now();
+    venc = (Math.abs(d1 - h) < Math.abs(d2 - h) ? d1 : d2).toISOString().slice(0, 10);
+  }
+  return { tipo: 'bancario', banco: BANCOS[banco] || 'banco ' + banco, valor, vencimento: venc };
+}
 function formLanc(tipo, x, pre = {}) {
-  const e = x || {}, cats = Object.keys(PLANO[tipo]), cat = e.categoria || pre.categoria || (tipo === 'receber' ? F.rec : 'Material');
-  const m = janela(`${cab(x ? '✏️ ' + esc(x.descricao) : tipo === 'pagar' ? '⬆ Novo pagamento' : '⬇ Novo recebimento')}
+  const e = x || {}, pg = tipo === 'pagar', cat = e.categoria || pre.categoria || (tipo === 'receber' ? F.rec : 'Material'), sub = e.sub || pre.sub || '';
+  // categoria e subcategoria num campo só (como "Material › Acabamento")
+  const subsDe = c => PLANO[tipo][c]?.length ? PLANO[tipo][c] : [''];
+  const escolhida = x || pre.categoria || pre.sub ? cat + '|' + (subsDe(cat).includes(sub) ? sub : subsDe(cat)[0]) : '';
+  const selCat = `<select id="lCS"><option value="">Selecione</option>${Object.entries(PLANO[tipo]).map(([c]) => `<optgroup label="${esc(c)}">${subsDe(c).map(sb_ => `<option value="${esc(c + '|' + sb_)}" ${c + '|' + sb_ === escolhida ? 'selected' : ''}>${esc(sb_ ? `${c} › ${sb_}` : c)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  const nomes = [...new Set([...(D.forn || []), ...D.lanc.filter(l => l.tipo === tipo).map(l => l.pessoa)].filter(Boolean))].sort();
+  const pag = e.pagador ?? pre.pagador ?? 'empresa';
+  const m = janela(`${cab(x ? '✏️ ' + esc(x.descricao) : pg ? '⬆ Novo pagamento' : '⬇ Novo recebimento')}
     ${x && travado(x) ? '<div class="alerta">🔒 Mês fechado: este lançamento não pode ser alterado.</div>' : ''}
-    <div class="form"><div class="l4"><label for="lD">Descrição</label><input id="lD" value="${esc(e.descricao || pre.descricao || '')}" placeholder="${tipo === 'pagar' ? 'Ex.: Boleto GORDIM — areia e brita' : 'Ex.: Entrada do apto 101'}"></div>
-      <div><label for="lV">Valor (R$)</label><input id="lV" inputmode="decimal" data-rs value="${e.valor ? vrs(e.valor) : ''}" placeholder="R$ 0,00" style="text-align:right;font-weight:700"></div><div><label for="lVe">Vencimento</label><input type="date" id="lVe" value="${e.vencimento || pre.vencimento || hoje()}"></div>
-      <div class="l2"><label for="lO">Obra</label>${selObra('lO', e.obra ?? pre.obra ?? '')}</div>
-      <div class="l2"><label for="lC">Categoria</label><select id="lC">${opts(cats, cat)}</select></div><div class="l2"><label for="lS">Subcategoria</label><select id="lS">${opts(PLANO[tipo][cat], e.sub || pre.sub)}</select></div>
+    <div class="form">
+      <div><label for="lV">Valor *</label><input id="lV" inputmode="decimal" data-rs value="${e.valor ? vrs(e.valor) : ''}" placeholder="R$ 0,00" style="text-align:right;font-weight:700">
+        ${pg ? '<a href="#" class="busca" data-a="buscaBol">🔍 Buscar dados</a>' : ''}</div>
+      <div class="l2"><label for="lD">Descrição</label><input id="lD" value="${esc(e.descricao || pre.descricao || '')}" placeholder="Digite uma descrição para o ${pg ? 'pagamento' : 'recebimento'}"></div>
+      <div><label for="lO">Obra</label>${selObra('lO', e.obra ?? pre.obra ?? '')}</div>
+      ${pg ? `<div class="l4" id="lBolW" ${e.boleto ? '' : 'hidden'}><label for="lBol">Linha digitável do boleto (cole aqui: valor, vencimento e banco vêm sozinhos)</label><input id="lBol" inputmode="numeric" value="${esc(e.boleto || '')}" placeholder="00000.00000 00000.000000 00000.000000 0 00000000000000"><small id="lBolInfo" class="sub"></small></div>` : ''}
+      <div><label for="lP">${pg ? 'Favorecido' : 'Cliente / pagador'}</label><input id="lP" list="lPl" value="${esc(e.pessoa || pre.pessoa || '')}" placeholder="Selecione ou digite"><datalist id="lPl">${nomes.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+      <div><label for="lCS">Categoria *</label>${selCat}</div>
+      <div><label for="lCp">Competência *</label><input type="date" id="lCp" value="${e.competencia || pre.competencia || e.vencimento || pre.vencimento || hoje()}"></div>
+      <div><label for="lVe">Vencimento *</label><input type="date" id="lVe" value="${e.vencimento || pre.vencimento || hoje()}"></div>
+      <div><label for="lPg" title="${pg ? 'Quem paga: a empresa ou um sócio do próprio bolso' : 'Quem recebe'}">${pg ? 'Pagador' : 'Recebedor'} * ⓘ</label><select id="lPg"><option value="empresa">Empresa</option>${D.socios.map(s_ => `<option value="${s_.id}" ${String(s_.id) === String(pag) ? 'selected' : ''}>${esc(s_.nome)}</option>`).join('')}</select></div>
+      <div><label for="lCt">Conta *</label>${selConta('lCt', e.conta ?? (D.contas.length === 1 ? D.contas[0].id : F.ultConta), 'Selecione')}</div>
+      <div><label for="lNd">Número documento</label><input id="lNd" value="${esc(e.documento || '')}" placeholder="NF, boleto, recibo…"></div>
+      <div><label for="lF">Forma de ${pg ? 'pagamento' : 'recebimento'}</label><select id="lF"><option value="">Selecione</option>${opts(['Boleto', 'Pix', 'Transferência', 'Cartão', 'Dinheiro', 'Cheque'], e.forma)}</select></div>
       <div class="l2" id="lSocW" ${cat === CAP ? '' : 'hidden'}><label for="lSoc">Sócio</label>${selSocio('lSoc', e.socio ?? pre.socio)}</div>
-      <div class="l2"><label for="lP">${tipo === 'pagar' ? 'Fornecedor' : 'Cliente / pagador'}</label><input id="lP" value="${esc(e.pessoa || '')}"></div>
-      <div class="l2"><label for="lCt">Conta</label>${selConta('lCt', e.conta ?? (D.contas.length === 1 ? D.contas[0].id : F.ultConta))}</div>
-      <div><label for="lF">Forma</label><select id="lF"><option value="">—</option>${opts(['Pix', 'Boleto', 'Transferência', 'Cartão', 'Dinheiro', 'Cheque'], e.forma)}</select></div>
-      ${x ? '<div></div>' : '<div><label for="lR">Repetir (meses)</label><input id="lR" type="number" min="1" max="36" value="1"></div>'}
-      <div class="l4"><label for="lOb">Observação</label><input id="lOb" value="${esc(e.obs || '')}"></div>
-      <div class="l4"><label>📎 Anexos — boleto, nota fiscal, comprovante (foto ou PDF) (F13)</label><input type="file" id="lA" accept="image/*,application/pdf" multiple>
+      ${x ? '' : '<div><label for="lR">Repetir (meses)</label><input id="lR" type="number" min="1" max="36" value="1"></div>'}
+      <div class="${x ? 'l4' : 'l3'}"><label for="lOb">Observação</label><input id="lOb" value="${esc(e.obs || '')}"></div>
+      <div class="l4"><label>📎 Anexos — boleto, nota fiscal, comprovante (foto ou PDF)</label><input type="file" id="lA" accept="image/*,application/pdf" multiple>
         <div class="anx">${(e.anexos || []).map((a, i) => `<span><a href="#" data-a="verAnexo" data-c="${esc(a.caminho)}">📄 ${esc(a.nome)}</a> <a href="#" data-a="tiraAnexo" data-i="${i}" aria-label="Tirar">✕</a></span>`).join('')}</div></div></div>
     ${x?.hist?.length ? `<div class="hist">🕘 ${x.hist.map(h => `${fmtDH(h.em)} • ${esc(h.por)} • ${esc(h.o)}`).join('<br>🕘 ')}</div>` : ''}
     <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button>${!x || !travado(x) ? `<button type="button" class="bt go" data-a="salvaLanc">💾 Salvar</button>` : ''}</div>`);
+  m.firstElementChild.style.width = 'min(940px, 100%)';   // lançamento: janela larga, 4 campos por linha
   m.dataset.tipo = tipo; m.dataset.id = x?.id || ''; m._anexos = [...(e.anexos || [])];
-  m.querySelector('#lC').onchange = () => { const c = m.querySelector('#lC').value; m.querySelector('#lS').innerHTML = opts(PLANO[tipo][c]); m.querySelector('#lSocW').hidden = c !== CAP; };
+  m.querySelector('#lCS').onchange = () => { m.querySelector('#lSocW').hidden = m.querySelector('#lCS').value.split('|')[0] !== CAP; };
+  const venc = m.querySelector('#lVe'), comp = m.querySelector('#lCp'); let compMexeu = !!e.competencia;
+  comp.addEventListener('input', () => compMexeu = true); venc.addEventListener('input', () => { if (!compMexeu) comp.value = venc.value; });   // competência acompanha o vencimento até você mudar
+  const bol = m.querySelector('#lBol');
+  if (bol) bol.addEventListener('input', () => { const r = lerBoleto(bol.value), info = m.querySelector('#lBolInfo');
+    if (!r) { info.textContent = bol.value.replace(/\D/g, '').length ? `${bol.value.replace(/\D/g, '').length} números — a linha digitável tem 47 (ou 48 nas contas de consumo)` : ''; return; }
+    if (r.valor > 0) m.querySelector('#lV').value = vrs(r.valor);
+    if (r.vencimento) { venc.value = r.vencimento; if (!compMexeu) comp.value = r.vencimento; }
+    if (!m.querySelector('#lF').value) m.querySelector('#lF').value = 'Boleto';
+    if (r.banco && !m.querySelector('#lOb').value) m.querySelector('#lOb').value = 'Boleto ' + r.banco;
+    info.textContent = `✔ ${r.tipo === 'arrecadacao' ? 'Conta de consumo / imposto' : 'Boleto ' + r.banco}${r.valor > 0 ? ' • ' + brl(r.valor) : ''}${r.vencimento ? ' • vence ' + fmtData(r.vencimento) : ''}`; });
+  if (bol?.value) bol.dispatchEvent(new Event('input'));
 }
 async function salvaLanc(m) {
   const tipo = m.dataset.tipo, id = +m.dataset.id || null, x = id ? D.lanc.find(l => l.id === id) : null, g = s => m.querySelector(s);
-  const d = { tipo, descricao: g('#lD').value.trim(), valor: r2(lerV(g('#lV').value)), vencimento: g('#lVe').value, obra: g('#lO').value === '__nova' ? '' : g('#lO').value, categoria: g('#lC').value, sub: g('#lS').value,
-    socio: g('#lC').value === CAP ? (+g('#lSoc').value || null) : null, pessoa: g('#lP').value.trim(), conta: +g('#lCt').value || null, forma: g('#lF').value, obs: g('#lOb').value.trim() };
-  if (!d.descricao) return toast('Escreva a descrição.'); if (!(d.valor > 0)) return toast('Coloque o valor.'); if (!d.vencimento) return toast('Coloque o vencimento.');
+  const [categoria, sub] = (g('#lCS').value || '|').split('|'), pgd = g('#lPg').value;
+  const d = { tipo, descricao: g('#lD').value.trim(), valor: r2(lerV(g('#lV').value)), vencimento: g('#lVe').value, competencia: g('#lCp').value || g('#lVe').value, obra: g('#lO').value === '__nova' ? '' : g('#lO').value, categoria, sub: sub || '',
+    socio: categoria === CAP ? (+g('#lSoc').value || null) : null, pessoa: g('#lP').value.trim(), conta: +g('#lCt').value || null, forma: g('#lF').value, obs: g('#lOb').value.trim(),
+    pagador: pgd === 'empresa' ? 'empresa' : +pgd, documento: g('#lNd').value.trim(), boleto: g('#lBol')?.value.replace(/\D/g, '') || '' };
+  if (!(d.valor > 0)) return toast('Coloque o valor.'); if (!categoria) return toast('Escolha a categoria.'); if (!d.vencimento) return toast('Coloque o vencimento.');
+  if (!d.conta && D.contas.length) return toast('Escolha a conta.');
+  if (!d.descricao) d.descricao = [d.sub || d.categoria, d.pessoa].filter(Boolean).join(' — ');   // sem descrição: "Acabamento — GORDIM"
   if (d.categoria === CAP && !d.socio) return toast('Escolha o sócio.');
   if (mesFechado(d.vencimento.slice(0, 7))) return toast(`🔒 ${nomeMes(d.vencimento.slice(0, 7))} está fechado.`);
   F.ultConta = d.conta;
@@ -631,6 +676,7 @@ document.addEventListener('click', async e => {
     if (a === 'verObra') { F.aba = 'obras'; F.obraSel = d.id; return render(); }
     if (a === 'salvaOrc') { const o = D.obras.find(x => x.id === F.obraSel); o.orcamento = {}; document.querySelectorAll('[data-orc]').forEach(i => { const v = lerV(i.value); if (v > 0) o.orcamento[i.dataset.orc] = r2(v); }); await salvaFin(o); toast('Orçamento salvo.'); return render(); }
     if (a === 'salvaFis') { const o = D.obras.find(x => x.id === F.obraSel); o.fisico = {}; document.querySelectorAll('[data-fis]').forEach(i => { const v = lerV(i.value); if (!isNaN(v)) o.fisico[i.dataset.fis] = Math.max(0, Math.min(100, v)); }); await salvaFin(o); toast('Andamento salvo.'); return render(); }
+    if (a === 'buscaBol') { e.preventDefault(); const w = m.querySelector('#lBolW'); w.hidden = false; return w.querySelector('input').focus(); }
     if (a === 'relLista' || a === 'relGrupo') { b.closest('details')?.removeAttribute('open'); return await pdfLista(a === 'relGrupo'); }
     if (a === 'pdfResultado') return await pdfResultado(D.obras.find(o => o.id === F.obraSel));
     // sócios
@@ -728,9 +774,10 @@ async function seed() {
     return TMC.mostrarPagina();
   }
   try {
-    const [cron, fin, contas, socios, lanc, fontes, cf] = await Promise.all([todos(() => sb.from('crono_obras').select('*').order('nome')),
+    const [cron, forn, fin, contas, socios, lanc, fontes, cf] = await Promise.all([todos(() => sb.from('crono_obras').select('*').order('nome')),
+      todos(() => sb.from('fornecedores').select('nome,removido_em')).catch(() => []),
       ...['obras_fin', 'contas', 'socios', 'lanc', 'fontes', 'cfg'].map(c => TESTE.listar(ABA, c))]);
-    D = { contas, obras: cron.map(c => obraDe(c, fin.find(x => x.obra === c.nome))), socios, lanc, fontes, cfg: cf[0] || null };
+    D = { contas, obras: cron.map(c => obraDe(c, fin.find(x => x.obra === c.nome))), socios, lanc, fontes, cfg: cf[0] || null, forn: forn.filter(f => !f.removido_em).map(f => f.nome) };
   } catch (e) { toast('Rode o banco_de_dados.sql novo no Supabase: ' + msg(e)); }
   render(); TMC.mostrarPagina();
 })().catch(TMC.falhaAoAbrir);
