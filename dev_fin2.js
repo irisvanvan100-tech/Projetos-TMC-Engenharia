@@ -417,27 +417,36 @@ function formLanc(tipo, x, pre = {}) {
   const selCat = `<select id="lCS"><option value="">Selecione</option>${Object.entries(PLANO[tipo]).map(([c]) => `<optgroup label="${esc(c)}">${subsDe(c).map(sb_ => `<option value="${esc(c + '|' + sb_)}" ${c + '|' + sb_ === escolhida ? 'selected' : ''}>${esc(sb_ ? `${c} › ${sb_}` : c)}</option>`).join('')}</optgroup>`).join('')}</select>`;
   const nomes = [...new Set([...(D.forn || []), ...D.lanc.filter(l => l.tipo === tipo).map(l => l.pessoa)].filter(Boolean))].sort();
   const pag = e.pagador ?? pre.pagador ?? 'empresa';
-  const m = janela(`${cab(x ? '✏️ ' + esc(x.descricao) : pg ? '⬆ Novo pagamento' : '⬇ Novo recebimento')}
-    ${x && travado(x) ? '<div class="alerta">🔒 Mês fechado: este lançamento não pode ser alterado.</div>' : ''}
-    <div class="form">
-      <div><label for="lV">Valor *</label><input id="lV" inputmode="decimal" data-rs value="${e.valor ? vrs(e.valor) : ''}" placeholder="R$ 0,00" style="text-align:right;font-weight:700">
-        ${pg ? '<a href="#" class="busca" data-a="buscaBol">🔍 Buscar dados</a>' : ''}</div>
-      <div class="l2"><label for="lD">Descrição</label><input id="lD" value="${esc(e.descricao || pre.descricao || '')}" placeholder="Digite uma descrição para o ${pg ? 'pagamento' : 'recebimento'}"></div>
-      <div><label for="lO">Obra</label>${selObra('lO', e.obra ?? pre.obra ?? '')}</div>
-      ${pg ? `<div class="l4" id="lBolW" ${e.boleto ? '' : 'hidden'}><label for="lBol">Linha digitável do boleto (cole aqui: valor, vencimento e banco vêm sozinhos)</label><input id="lBol" inputmode="numeric" value="${esc(e.boleto || '')}" placeholder="00000.00000 00000.000000 00000.000000 0 00000000000000"><small id="lBolInfo" class="sub"></small></div>` : ''}
-      <div><label for="lP">${pg ? 'Favorecido' : 'Cliente / pagador'}</label><input id="lP" list="lPl" value="${esc(e.pessoa || pre.pessoa || '')}" placeholder="Selecione ou digite"><datalist id="lPl">${nomes.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
-      <div><label for="lCS">Categoria *</label>${selCat}</div>
-      <div><label for="lCp">Competência *</label><input type="date" id="lCp" value="${e.competencia || pre.competencia || e.vencimento || pre.vencimento || hoje()}"></div>
-      <div><label for="lVe">Vencimento *</label><input type="date" id="lVe" value="${e.vencimento || pre.vencimento || hoje()}"></div>
-      <div><label for="lPg" title="${pg ? 'Quem paga: a empresa ou um sócio do próprio bolso' : 'Quem recebe'}">${pg ? 'Pagador' : 'Recebedor'} * ⓘ</label><select id="lPg"><option value="empresa">Empresa</option>${D.socios.map(s_ => `<option value="${s_.id}" ${String(s_.id) === String(pag) ? 'selected' : ''}>${esc(s_.nome)}</option>`).join('')}</select></div>
-      <div><label for="lCt">Conta *</label>${selConta('lCt', e.conta ?? (D.contas.length === 1 ? D.contas[0].id : F.ultConta), 'Selecione')}</div>
-      <div><label for="lNd">Número documento</label><input id="lNd" value="${esc(e.documento || '')}" placeholder="NF, boleto, recibo…"></div>
-      <div><label for="lF">Forma de ${pg ? 'pagamento' : 'recebimento'}</label><select id="lF"><option value="">Selecione</option>${opts(['Boleto', 'Pix', 'Transferência', 'Cartão', 'Dinheiro', 'Cheque'], e.forma)}</select></div>
-      <div class="l2" id="lSocW" ${cat === CAP ? '' : 'hidden'}><label for="lSoc">Sócio</label>${selSocio('lSoc', e.socio ?? pre.socio)}</div>
+  const vendedores = [...new Set(D.lanc.map(l => l.vendedor).filter(Boolean))].sort();
+  const ccv = x ? (e.obra || '') : (pre.obra ?? '__sel');   // centro de custo: obra ou escritório (no recebimento é obrigatório escolher)
+  const selCC = `<select id="lO"><option value="__sel" ${ccv === '__sel' ? 'selected' : ''} disabled>Selecione</option><option value="" ${ccv === '' ? 'selected' : ''}>Escritório / geral</option>${D.obras.map(o => `<option ${o.nome === ccv ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>`;
+  const campos = {
+    valor: `<div><label for="lV">Valor *</label><input id="lV" inputmode="decimal" data-rs value="${e.valor ? vrs(e.valor) : ''}" placeholder="R$ 0,00" style="text-align:right;font-weight:700">${pg ? '<a href="#" class="busca" data-a="buscaBol">🔍 Buscar dados</a>' : ''}</div>`,
+    desc: `<div class="l2"><label for="lD">Descrição</label><input id="lD" value="${esc(e.descricao || pre.descricao || '')}" placeholder="Digite uma descrição para o ${pg ? 'pagamento' : 'recebimento'}"></div>`,
+    bol: `<div class="l4" id="lBolW" ${e.boleto ? '' : 'hidden'}><label for="lBol">Linha digitável do boleto (cole aqui: valor, vencimento e banco vêm sozinhos)</label><input id="lBol" inputmode="numeric" value="${esc(e.boleto || '')}" placeholder="00000.00000 00000.000000 00000.000000 0 00000000000000"><small id="lBolInfo" class="sub"></small></div>`,
+    pessoa: `<div><label for="lP">${pg ? 'Favorecido' : 'Cliente'}</label><input id="lP" list="lPl" value="${esc(e.pessoa || pre.pessoa || '')}" placeholder="Selecione ou digite"><datalist id="lPl">${nomes.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`,
+    cat: `<div><label for="lCS">${pg ? 'Categoria' : 'Natureza'} *</label>${selCat}</div>`,
+    comp: `<div><label for="lCp">Competência *</label><input type="date" id="lCp" value="${e.competencia || pre.competencia || e.vencimento || pre.vencimento || hoje()}"></div>`,
+    venc: `<div><label for="lVe">Vencimento *</label><input type="date" id="lVe" value="${e.vencimento || pre.vencimento || hoje()}"></div>`,
+    pagador: `<div><label for="lPg" title="Quem paga: a empresa ou um sócio do próprio bolso">Pagador * ⓘ</label><select id="lPg"><option value="empresa">Empresa</option>${D.socios.map(s_ => `<option value="${s_.id}" ${String(s_.id) === String(pag) ? 'selected' : ''}>${esc(s_.nome)}</option>`).join('')}</select></div>`,
+    conta: `<div><label for="lCt">Conta *</label>${selConta('lCt', e.conta ?? (D.contas.length === 1 ? D.contas[0].id : F.ultConta), 'Selecione')}</div>`,
+    doc: `<div><label for="lNd">Número documento</label><input id="lNd" value="${esc(e.documento || '')}" placeholder="${pg ? 'NF, boleto, recibo…' : 'Contrato, recibo, NF…'}"></div>`,
+    forma: `<div><label for="lF">Forma de ${pg ? 'pagamento' : 'recebimento'}</label><select id="lF"><option value="">Selecione</option>${opts(['Boleto', 'Pix', 'Transferência', 'Cartão', 'Dinheiro', 'Cheque', ...(pg ? [] : ['Financiamento bancário'])], e.forma)}</select></div>`,
+    resto: `<div class="l2" id="lSocW" ${cat === CAP ? '' : 'hidden'}><label for="lSoc">Sócio</label>${selSocio('lSoc', e.socio ?? pre.socio)}</div>
       ${x ? '' : '<div><label for="lR">Repetir (meses)</label><input id="lR" type="number" min="1" max="36" value="1"></div>'}
       <div class="${x ? 'l4' : 'l3'}"><label for="lOb">Observação</label><input id="lOb" value="${esc(e.obs || '')}"></div>
-      <div class="l4"><label>📎 Anexos — boleto, nota fiscal, comprovante (foto ou PDF)</label><input type="file" id="lA" accept="image/*,application/pdf" multiple>
-        <div class="anx">${(e.anexos || []).map((a, i) => `<span><a href="#" data-a="verAnexo" data-c="${esc(a.caminho)}">📄 ${esc(a.nome)}</a> <a href="#" data-a="tiraAnexo" data-i="${i}" aria-label="Tirar">✕</a></span>`).join('')}</div></div></div>
+      <div class="l4"><label>📎 Anexos — ${pg ? 'boleto, nota fiscal, comprovante' : 'contrato, recibo, comprovante'} (foto ou PDF)</label><input type="file" id="lA" accept="image/*,application/pdf" multiple>
+        <div class="anx">${(e.anexos || []).map((a, i) => `<span><a href="#" data-a="verAnexo" data-c="${esc(a.caminho)}">📄 ${esc(a.nome)}</a> <a href="#" data-a="tiraAnexo" data-i="${i}" aria-label="Tirar">✕</a></span>`).join('')}</div></div>` };
+  const m = janela(`${cab(x ? '✏️ ' + esc(x.descricao) : pg ? '⬆ Novo pagamento' : '⬇ Novo recebimento')}
+    ${x && travado(x) ? '<div class="alerta">🔒 Mês fechado: este lançamento não pode ser alterado.</div>' : ''}
+    ${pg ? `<div class="form">${campos.valor}${campos.desc}<div><label for="lO">Obra</label>${selObra('lO', e.obra ?? pre.obra ?? '')}</div>${campos.bol}
+      ${campos.pessoa}${campos.cat}${campos.comp}${campos.venc}
+      ${campos.pagador}${campos.conta}${campos.doc}${campos.forma}
+      ${campos.resto}</div>`
+    : `<div class="form">${campos.valor}${campos.desc}${campos.pessoa}
+      ${campos.cat}${campos.comp}${campos.venc}<div><label for="lO">Centro de custo *</label>${selCC}</div>
+      ${campos.conta}${campos.doc}${campos.forma}<div><label for="lVd">Vendedor</label><input id="lVd" list="lVdl" value="${esc(e.vendedor || pre.vendedor || '')}" placeholder="Selecione ou digite"><datalist id="lVdl">${vendedores.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+      ${campos.resto}</div>`}
     ${x?.hist?.length ? `<div class="hist">🕘 ${x.hist.map(h => `${fmtDH(h.em)} • ${esc(h.por)} • ${esc(h.o)}`).join('<br>🕘 ')}</div>` : ''}
     <div class="rodF"><button type="button" class="bt" data-x>Cancelar</button>${!x || !travado(x) ? `<button type="button" class="bt go" data-a="salvaLanc">💾 Salvar</button>` : ''}</div>`);
   m.firstElementChild.style.width = 'min(940px, 100%)';   // lançamento: janela larga, 4 campos por linha
@@ -457,10 +466,11 @@ function formLanc(tipo, x, pre = {}) {
 }
 async function salvaLanc(m) {
   const tipo = m.dataset.tipo, id = +m.dataset.id || null, x = id ? D.lanc.find(l => l.id === id) : null, g = s => m.querySelector(s);
-  const [categoria, sub] = (g('#lCS').value || '|').split('|'), pgd = g('#lPg').value;
+  if (g('#lO').value === '__sel') return toast('Escolha o centro de custo (a obra ou Escritório).');
+  const [categoria, sub] = (g('#lCS').value || '|').split('|'), pgd = g('#lPg')?.value || 'empresa';
   const d = { tipo, descricao: g('#lD').value.trim(), valor: r2(lerV(g('#lV').value)), vencimento: g('#lVe').value, competencia: g('#lCp').value || g('#lVe').value, obra: g('#lO').value === '__nova' ? '' : g('#lO').value, categoria, sub: sub || '',
     socio: categoria === CAP ? (+g('#lSoc').value || null) : null, pessoa: g('#lP').value.trim(), conta: +g('#lCt').value || null, forma: g('#lF').value, obs: g('#lOb').value.trim(),
-    pagador: pgd === 'empresa' ? 'empresa' : +pgd, documento: g('#lNd').value.trim(), boleto: g('#lBol')?.value.replace(/\D/g, '') || '' };
+    pagador: pgd === 'empresa' ? 'empresa' : +pgd, documento: g('#lNd').value.trim(), boleto: g('#lBol')?.value.replace(/\D/g, '') || '', vendedor: g('#lVd')?.value.trim() || '' };
   if (!(d.valor > 0)) return toast('Coloque o valor.'); if (!categoria) return toast('Escolha a categoria.'); if (!d.vencimento) return toast('Coloque o vencimento.');
   if (!d.conta && D.contas.length) return toast('Escolha a conta.');
   if (!d.descricao) d.descricao = [d.sub || d.categoria, d.pessoa].filter(Boolean).join(' — ');   // sem descrição: "Acabamento — GORDIM"
