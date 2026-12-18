@@ -216,7 +216,9 @@ function tLista() {
       <span class="sub" style="margin:0">ou período:</span><input type="date" id="fDe" value="${F.de}" title="De"><input type="date" id="fAte" value="${F.ate}" title="Até">${periodo ? '<button type="button" class="pq" data-a="limpaPer">✕ voltar ao mês</button>' : ''}
       ${selObra('fObra', F.obra, 'Todas as obras', false)}<input id="fBusca" placeholder="🔍 Buscar (descrição, fornecedor…)" value="${esc(F.busca)}" style="flex:1 1 180px">
       <div class="seg">${[['abertos', 'Em aberto'], ['efetivados', t === 'pagar' ? 'Pagos' : 'Recebidos'], ['todos', 'Todos']].map(([k, n]) => `<button type="button" data-a="sit" data-k="${k}" class="${F.sit === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <button type="button" class="bt go" data-a="novo" style="margin-left:auto">+ Novo ${t === 'pagar' ? 'pagamento' : 'recebimento'}</button></div>
+      <details class="rel" style="margin-left:auto"><summary class="bt">📄 Relatórios ▾</summary><div class="dd">
+        <button type="button" data-a="relLista">📄 ${nome}</button><button type="button" data-a="relGrupo">📄 ${nome} agrupados</button></div></details>
+      <button type="button" class="bt go" data-a="novo">+ Novo ${t === 'pagar' ? 'pagamento' : 'recebimento'}</button></div>
     ${kp([[`${t === 'pagar' ? 'A pagar' : 'A receber'} em ${MESES[+F.mes.slice(5) - 1]}`, brl(s(doMes.filter(x => !efetivado(x)))), `${doMes.filter(x => !efetivado(x)).length} em aberto`, t === 'pagar' ? '#d9826a' : '#5f9f55'],
       [`${fe} em ${MESES[+F.mes.slice(5) - 1]}`, brl(s(doMes.filter(efetivado))), `total do mês ${brl(s(doMes))}`, '#2a6fdb'],
       [t === 'pagar' ? 'Vencidos' : 'Atrasados', brl(s(venc)), venc.length ? venc.length + ' lançamentos' : 'nada vencido 👍', '#8f3418'],
@@ -527,6 +529,30 @@ async function pdfFornec(de, ate) {
   tbl(doc, 36, ['Data', 'Descrição', 'Obra / categoria', { content: 'Valor', styles: { halign: 'right' } }], body, ['', 'Total', '', R(l.reduce((a, x) => a + vEf(x), 0))]);
   fimPdf(doc, 'Pagamentos por fornecedor', ['pagamentos_fornecedor', de, ate]);
 }
+// 📄 Relatórios de Pagamentos / Recebimentos: exatamente o que está na tela (mês ou período, obra, situação, busca)
+async function pdfLista(agrupado) {
+  const t = F.aba, nome = t === 'pagar' ? 'Pagamentos' : 'Recebimentos', fe = t === 'pagar' ? 'Pago' : 'Recebido';
+  const l = filtrados().sort((a, b) => a.vencimento.localeCompare(b.vencimento)); if (!l.length) return toast('Nada na lista para o relatório.');
+  const val = x => efetivado(x) ? vEf(x) : +x.valor, soma = a => a.reduce((v, x) => v + val(x), 0);
+  const sit = x => efetivado(x) ? `${fe} ${fmtData(dtEf(x))}` : x.vencimento < hoje() ? (t === 'pagar' ? 'Vencido' : 'Atrasado') : 'Em aberto';
+  const per = F.de || F.ate ? `${F.de ? fmtData(F.de) : '…'} a ${F.ate ? fmtData(F.ate) : '…'}` : nomeMes(F.mes);
+  const filtro = [per, F.obra || 'todas as obras', { abertos: 'só em aberto', efetivados: t === 'pagar' ? 'só pagos' : 'só recebidos', todos: 'todos' }[F.sit], F.busca ? `busca "${F.busca}"` : '',
+    t === 'receber' ? ({ Clientes: 'clientes', [CAP]: 'investidores / sócios', Financeiro: 'rendimentos' })[F.rec] : ''].filter(Boolean).join(' • ');
+  const ef = l.filter(efetivado), ab = l.filter(x => !efetivado(x));
+  const doc = await pdfBase(`${nome.toUpperCase()}${agrupado ? ' AGRUPADOS POR CATEGORIA' : ''}`, `${filtro}\n${l.length} lançamentos • ${fe.toLowerCase()}s ${brl(soma(ef))} • em aberto ${brl(soma(ab))} • total ${brl(soma(l))}`);
+  const H = ['Vencimento', 'Descrição', t === 'pagar' ? 'Fornecedor' : 'Cliente / pessoa', 'Obra', ...(agrupado ? [] : ['Categoria']), 'Situação', { content: 'Valor', styles: { halign: 'right' } }];
+  const lin = x => [fmtData(x.vencimento), x.descricao, x.pessoa || '', x.obra || 'Escritório', ...(agrupado ? [] : [x.sub ? `${x.categoria} › ${x.sub}` : x.categoria]), sit(x), R(val(x))];
+  let body;
+  if (!agrupado) body = l.map(lin);
+  else { const g = {}; l.forEach(x => (g[x.sub ? `${x.categoria} › ${x.sub}` : x.categoria || '(sem categoria)'] ??= []).push(x)); body = [];
+    Object.entries(g).sort((a, b) => soma(b[1]) - soma(a[1])).forEach(([c, xs]) => {
+      const fundo = { fontStyle: 'bold', fillColor: [239, 232, 220] };
+      body.push([{ content: `${c} — ${xs.length} ${xs.length === 1 ? 'lançamento' : 'lançamentos'}${xs.some(efetivado) && xs.some(x => !efetivado(x)) ? ` (${fe.toLowerCase()} ${brl(soma(xs.filter(efetivado)))} • em aberto ${brl(soma(xs.filter(x => !efetivado(x))))})` : ''}`, colSpan: H.length - 1, styles: fundo }, { content: brl(soma(xs)), styles: { ...fundo, halign: 'right' } }]);
+      xs.forEach(x => body.push(lin(x))); }); }
+  const pe = Array(H.length - 2).fill(''); pe[1] = 'Total';
+  tbl(doc, 40, H, body, [...pe, '', R(soma(l))], { styles: { fontSize: 8, cellPadding: 1.4 }, columnStyles: { 0: { cellWidth: 19 }, [H.length - 2]: { cellWidth: 21 }, [H.length - 1]: { cellWidth: 27, halign: 'right' } } });
+  fimPdf(doc, nome + (agrupado ? ' agrupados' : ''), [nome.toLowerCase() + (agrupado ? '_agrupados' : ''), F.de || F.mes, F.ate || '']);
+}
 async function pdfApagar(dias) {
   const ate = somaDias(hoje(), dias), l = D.lanc.filter(x => x.tipo === 'pagar' && !efetivado(x) && x.vencimento <= ate).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   const doc = await pdfBase('CONTAS A PAGAR', `Até ${fmtData(ate)} (próximos ${dias} dias, incluindo vencidas) • ${l.length} contas • saldo nas contas hoje ${brl(saldoTotal())}`);
@@ -564,6 +590,7 @@ async function excel(l) {
 const obraDe = (c, x = {}) => ({ id: c.nome, nome: c.nome, endereco: c.endereco || '', blocos: c.blocos || 0, inicio: (c.criado_em || '').slice(0, 10) || hoje(),
   entrega: c.finalizada_em ? c.finalizada_em.slice(0, 10) : null, situacao: c.finalizada_em ? 'entregue' : 'andamento', orcamento: x.orcamento || {}, fisico: x.fisico || {}, _fin: x.id || null });
 async function salvaFin(o) { const r = await TESTE.salvar(ABA, 'obras_fin', { obra: o.nome, orcamento: o.orcamento || {}, fisico: o.fisico || {} }, o._fin || undefined); o._fin = r.id; }
+document.addEventListener('click', e => { document.querySelectorAll('details.rel[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }); });   // fecha o menu de relatórios ao clicar fora
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a],[data-aba]'); if (!b) return; const d = b.dataset, a = d.a, m = b.closest('.modal'), id = +d.id;
   if (d.aba) { F.aba = d.aba; memF2.gravar('aba', F.aba); F.sel.clear(); return render(); }
@@ -604,6 +631,7 @@ document.addEventListener('click', async e => {
     if (a === 'verObra') { F.aba = 'obras'; F.obraSel = d.id; return render(); }
     if (a === 'salvaOrc') { const o = D.obras.find(x => x.id === F.obraSel); o.orcamento = {}; document.querySelectorAll('[data-orc]').forEach(i => { const v = lerV(i.value); if (v > 0) o.orcamento[i.dataset.orc] = r2(v); }); await salvaFin(o); toast('Orçamento salvo.'); return render(); }
     if (a === 'salvaFis') { const o = D.obras.find(x => x.id === F.obraSel); o.fisico = {}; document.querySelectorAll('[data-fis]').forEach(i => { const v = lerV(i.value); if (!isNaN(v)) o.fisico[i.dataset.fis] = Math.max(0, Math.min(100, v)); }); await salvaFin(o); toast('Andamento salvo.'); return render(); }
+    if (a === 'relLista' || a === 'relGrupo') { b.closest('details')?.removeAttribute('open'); return await pdfLista(a === 'relGrupo'); }
     if (a === 'pdfResultado') return await pdfResultado(D.obras.find(o => o.id === F.obraSel));
     // sócios
     if (a === 'novoSocio') return formSocio(null); if (a === 'editaSocio') return formSocio(D.socios.find(s => s.id === id));
