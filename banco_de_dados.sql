@@ -1933,7 +1933,31 @@ create policy "dev ve teste" on teste_dados for select to authenticated using ((
 create policy "dev grava teste" on teste_dados for insert to authenticated with check ((select pode_dev()));
 create policy "dev altera teste" on teste_dados for update to authenticated using ((select pode_dev()));
 create policy "dev apaga teste" on teste_dados for delete to authenticated using ((select pode_dev()));
--- (a tabela dev_pedidos, da lista de pedidos que existiu antes, não é mais usada; ficou guardada)
+-- 💬 Pedidos: o Tiago (ou o Irisvan) escreve o que quer mudar no sistema, como numa conversa, com prints.
+-- O Irisvan lê, copia para o Claude e muda a situação (novo → fazendo → pronto para testar → feito).
+create table if not exists dev_pedidos (
+  id bigint generated always as identity primary key,
+  criado_em timestamptz not null default now(),
+  criado_por text,
+  titulo text not null,                                     -- 1ª linha do texto (resumo)
+  descricao text not null default '',                       -- o texto inteiro
+  pagina text not null default '',                          -- onde no sistema (Compras, Obras, nova aba…)
+  prioridade text not null default 'media' check (prioridade in ('alta', 'media', 'baixa')),
+  status text not null default 'novo' check (status in ('novo', 'andamento', 'testar', 'feito', 'descartado')),
+  fotos text[] not null default '{}',                       -- prints no espaço "dev"
+  resposta text not null default '',                        -- resposta do Irisvan / o que foi feito
+  atualizado_em timestamptz not null default now(),
+  atualizado_por text
+);
+alter table dev_pedidos enable row level security;
+drop policy if exists "dev ve" on dev_pedidos;
+drop policy if exists "dev cria" on dev_pedidos;
+drop policy if exists "dev altera" on dev_pedidos;
+drop policy if exists "dev apaga" on dev_pedidos;
+create policy "dev ve" on dev_pedidos for select to authenticated using ((select pode_dev()));
+create policy "dev cria" on dev_pedidos for insert to authenticated with check ((select pode_dev()));
+create policy "dev altera" on dev_pedidos for update to authenticated using ((select pode_dev()));
+create policy "dev apaga" on dev_pedidos for delete to authenticated using ((select pode_dev()));
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('dev', 'dev', false, 5242880, array['image/jpeg','image/png','image/webp']) on conflict (id) do nothing;
 update storage.buckets set allowed_mime_types = array['image/jpeg','image/png','image/webp','application/pdf'], file_size_limit = 10485760 where id = 'dev';   -- anexos do Financeiro 2: boleto, nota e comprovante (foto ou PDF)
