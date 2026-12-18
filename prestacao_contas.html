@@ -126,7 +126,9 @@ button.sec{background:var(--sand);color:#2e342a}button.ghost{background:none;col
   <p style="font-size:13px;color:var(--mute);margin:10px 0 6px">Entram nesta prestação os lançamentos <b>até essa data</b>. Os de depois ficam para a próxima. Pode desmarcar algum, se precisar.</p>
   <div id="fLista" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px;background:#fff"></div>
   <p id="fTot" style="font-weight:700;margin:10px 0"></p>
-  <label>Já recebeu algum valor desta prestação? (opcional)<input id="fRec" inputmode="decimal" placeholder="R$ 0,00"></label>
+  <p id="fJa" style="font-size:13px;margin:0 0 8px;color:var(--mute)"></p>
+  <label>Recebeu mais algum valor desta prestação? (opcional)<input id="fRec" inputmode="decimal" placeholder="R$ 0,00"></label>
+  <div id="fConta" style="margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.7"></div>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="sec" id="fCancela" type="button">Cancelar</button><button id="fOk" type="button"></button></div></dialog>
 <div class="overlay" id="ovPdf" role="dialog" aria-modal="true" aria-label="Prévia do PDF" hidden>
   <div class="ovbar"><b>Prévia do PDF</b><button class="claro" id="pBaixar" type="button">⬇ Baixar PDF</button><button class="vidro" id="pFechar" type="button">Fechar</button></div>
@@ -370,7 +372,14 @@ function abreFechar() {
   $("fData").value = new Date().toLocaleDateString("sv-SE"); $("fRec").value = "";
   const marca = () => { const d = $("fData").value; $("fLista").querySelectorAll("input").forEach(i => { const r = lp.find(x => String(x.id) === i.dataset.id); i.checked = !d || r.data <= d; }); soma(); };
   const soma = () => { const ids = [...$("fLista").querySelectorAll("input:checked")].map(i => i.dataset.id), l = lp.filter(r => ids.includes(String(r.id)));
-    $("fTot").textContent = `${l.length} lançamento${l.length === 1 ? "" : "s"} • ${brl(somaV(l))}` + (l.length < lp.length ? ` (${lp.length - l.length} fica${lp.length - l.length === 1 ? "" : "m"} para a nº ${aberta.numero + 1})` : ""); };
+    $("fTot").textContent = `${l.length} lançamento${l.length === 1 ? "" : "s"} • ${brl(somaV(l))}` + (l.length < lp.length ? ` (${lp.length - l.length} fica${lp.length - l.length === 1 ? "" : "m"} para a nº ${aberta.numero + 1})` : "");
+    // a conta na hora: total da prestação − o que já recebeu = falta receber
+    const ja = recDe(aberta.id).reduce((a, y) => a + y.valor, 0), novo = lerReais($("fRec").value), tot = somaV(l), falta = tot - ja - novo;
+    $("fConta").innerHTML = `Total da prestação: <b>${brl(tot)}</b>${ja ? `<br>(−) Já registrado: <b>${brl(ja)}</b>` : ""}${novo ? `<br>(−) Recebido agora: <b>${brl(novo)}</b>` : ""}
+      <br>${falta >= -0.005 ? `(=) <b class="bad">Falta receber: ${brl(Math.max(0, falta))}</b>` : `(=) <b style="color:var(--olive)">Sobra: ${brl(-falta)}</b>`}`; };
+  const jaL = recDe(aberta.id);
+  $("fJa").innerHTML = jaL.length ? `Já registrado nesta prestação: ${jaL.map(y => `<b>${brl(y.valor)}</b> (${dataBR(y.data)}${y.obs ? " — " + esc(y.obs) : ""})`).join(", ")}. <b>Não digite de novo</b> o que já está aqui.` : "";
+  $("fRec").oninput = soma;
   $("fLista").innerHTML = lp.map(r => `<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:13.5px;padding:5px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-id="${r.id}" style="width:16px;height:16px;padding:0">${dataBR(r.data).slice(0, 5)} • ${esc(r.fornecedor)} — ${esc(r.descricao)}<span style="margin-left:auto;white-space:nowrap">${brl(r.valor)}</span></label>`).join("");
   $("fData").onchange = marca; $("fLista").onchange = soma; marca();
   $("dFechar").showModal();
