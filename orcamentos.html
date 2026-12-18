@@ -126,8 +126,8 @@ body.view .soEd{display:none!important}
   <div class="ovbody"><div id="ovCaixa" style="overflow:hidden;max-width:794px;margin:0 auto"><div class="scaler" id="ovEsc"><article class="folhaO" id="ovFolha"></article></div></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261216b"></script>
-<script src="comum.js?v=20261217a"></script>
+<script src="config.js?v=20261218a"></script>
+<script src="comum.js?v=20261218a"></script>
 <script>
 // ============================================================
 // ORÇAMENTOS: previsão do custo da obra antes de começar.
@@ -353,7 +353,7 @@ $('bComparar').onclick = () => { st.comparar = !st.comparar; $('bComparar').setA
 $('cmp').addEventListener('click', async e => { const tr = e.target.closest('[data-abre]'); if (!tr) return; if (st.mudou && !await sairSemSalvar()) return; abrir(tr.dataset.abre); scrollTo(0, 0); });
 // Sem a janela "Sair do site?" do navegador: a alteração não salva vira RASCUNHO neste aparelho (recupera ao voltar)
 // e, ao sair pelo menu, o aviso é o painel do sistema.
-const RASC = 'tmc_orc_rascunho';
+const RASC = TMC_S2 ? 'tmc_s2_orc_rascunho' : 'tmc_orc_rascunho';
 const rascGravar = () => { if (st.mudou && editor && st.d) try { localStorage.setItem(RASC, JSON.stringify({ uid: perfil.id, id: st.id, nome: st.nome, d: st.d, em: Date.now() })); } catch (e) {} };
 const rascApagar = () => { try { localStorage.removeItem(RASC); } catch (e) {} };
 const rascLer = () => { try { const r = JSON.parse(localStorage.getItem(RASC)); return r?.uid === perfil.id && r.d ? r : null; } catch (e) { return null; } };

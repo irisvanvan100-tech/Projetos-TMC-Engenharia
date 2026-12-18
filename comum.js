@@ -256,7 +256,7 @@ function confirmar(texto, o = {}) {
     botoes: [{ t: 'Cancelar', v: false }, { t: o.botao || (verbo ? verbo.charAt(0).toUpperCase() + verbo.slice(1).toLowerCase() : 'Continuar'), v: true, pri: true }] }));
 }
 // localStorage protegido (navegador anônimo ou bloqueado não quebra a página)
-const memoria = prefixo => ({
+const memoria = prefixo => (prefixo = TMC_S2 ? prefixo.replace(/^tmc_/, 'tmc_s2_') : prefixo, {
   ler(k, padrao = '') { try { return localStorage.getItem(prefixo + k) ?? padrao; } catch (e) { return padrao; } },
   gravar(k, v) { try { localStorage.setItem(prefixo + k, v); } catch (e) {} },
   lerJSON(k) { try { return JSON.parse(localStorage.getItem(prefixo + k)); } catch (e) { return null; } },
@@ -265,7 +265,7 @@ const memoria = prefixo => ({
 
 // ----- cópia dos dados no aparelho: a página abre na hora com a última cópia e se atualiza em seguida -----
 // Só a do usuário logado vale, e o botão Sair apaga todas. Não guardar CPF nem valores da Prestação de Contas.
-const COPIA = 'tmc_copia_';
+const COPIA = TMC_S2 ? 'tmc_s2_copia_' : 'tmc_copia_';   // Sistema 2 tem a sua própria cópia (não mistura com o real)
 const copia = {
   async ler(nome) {
     const s = await TMC.sessao(); if (!s) return null;
@@ -274,7 +274,7 @@ const copia = {
   gravar(nome, perfil, dados) { try { localStorage.setItem(COPIA + nome, JSON.stringify({ uid: perfil.id, em: Date.now(), perfil, dados })); } catch (e) {} },
   // grava um instante depois da última mudança (vários cliques seguidos = uma gravação só)
   gravarDepois(nome, perfil, guardar) { clearTimeout(this.t); this.t = setTimeout(() => this.gravar(nome, perfil, guardar()), 800); },
-  apagarTudo() { try { Object.keys(localStorage).filter(k => k.startsWith(COPIA)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  apagarTudo() { try { Object.keys(localStorage).filter(k => k.startsWith('tmc_copia_') || k.startsWith('tmc_s2_copia_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 };
 // Faixa logo abaixo do cabeçalho ("Atualizando…", "Sem conexão…"); texto vazio tira a faixa
 function avisoCopia(texto) {
@@ -395,7 +395,8 @@ TMC.MENU = [
     { t: 'Entrega das chaves', p: 'entrega_chaves.html', m: 'entrega' }] },
   { t: 'Retrabalhos', ic: 'ferramenta', p: 'retrabalhos.html', m: 'retrabalhos' },
   { t: 'Documentação', ic: 'doc', p: 'documentacao.html', m: 'documentacao' },
-  { t: 'Financeiro', ic: 'financeiro', sub: [{ t: 'Prestação de contas', p: 'prestacao_contas.html', m: 'prestacao' }] },
+  { t: 'Financeiro', ic: 'financeiro', sub: [{ t: 'Prestação de contas', p: 'prestacao_contas.html', m: 'prestacao' },
+    { t: 'Financeiro 2', p: 'dev_financeiro2.html', dev: true, s2: true }] },   // s2 = só aparece no Sistema 2
   { t: 'Vendas', ic: 'vendas', p: 'vendas.html', m: 'vendas' },
   { t: 'Locações', ic: 'locacoes', p: 'locacoes.html', m: 'locacoes' },
   { t: 'Desenvolvimento', ic: 'codigo', p: 'desenvolvimento.html', dev: true },   // pedidos de melhoria: Irisvan e Tiago
@@ -403,7 +404,18 @@ TMC.MENU = [
 TMC.menuLateral = function (perfil) {
   if (!perfil || EMBED) return;
   document.querySelector('nav.lat')?.remove(); document.querySelector('.latFundo')?.remove();
-  const ve = x => x.sempre || (x.dev ? !!(perfil.admin || perfil.paga_entregas) : x.novo || x.soAdmin ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
+  const ve = x => x.s2 && !TMC_S2 ? false : x.sempre || (x.dev ? !!(perfil.admin || perfil.paga_entregas) : x.novo || x.soAdmin ? !!perfil.admin : ['ver', 'editar'].includes(perfil[x.m]));
+  if (TMC_S2) {   // Sistema 2: só o Irisvan e o Tiago; faixa em todas as telas para nunca confundir com o real
+    if (!(perfil.admin || perfil.paga_entregas)) { TMC.sistema2(false); return; }
+    document.querySelector('.faixaS2')?.remove();
+    const f = `<div class="faixaS2" style="background:#3d4a35;color:#fff;padding:8px 16px;font-size:13.5px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center">
+      <span style="background:#e3b85a;color:#3d2a00;font-weight:800;border-radius:999px;padding:2px 10px;font-size:12px">SISTEMA 2</span>
+      <span>Cópia de teste • dados <b>separados</b> do sistema real</span><a href="#" class="sairS2" style="color:#fff;font-weight:700;text-decoration:underline">‹ Voltar ao sistema real</a></div>`;
+    const cab = document.querySelector('header.topo, header.topo2'), m = document.querySelector('#painel, main');
+    if (cab) cab.insertAdjacentHTML('afterend', f); else if (m) { m.insertAdjacentHTML('afterbegin', f); m.firstElementChild.style.cssText += ';border-radius:10px;margin:0 0 14px'; }
+    else document.body.insertAdjacentHTML('afterbegin', f);
+    document.querySelector('.sairS2').onclick = e => { e.preventDefault(); TMC.sistema2(false, 'desenvolvimento.html'); };
+  }
   const aqui = location.pathname.split('/').pop() || 'index.html', busca = location.search;
   const ativo = x => { const [arq, q] = x.p.split('?'); return arq === aqui && (q ? busca.includes(q) : !/tela=|p=|ver=|aba=/.test(busca)); };
   const link = (x, cls = '') => `<a class="${cls} ${ativo(x) ? 'on' : ''}" href="${x.p}">${x.ic ? `<span class="ic">${icone(x.ic)}</span>` : ''}<span class="tx">${esc(x.t)}</span>${x.novo ? '<span class="novo">NOVO</span>' : ''}</a>`;
@@ -441,6 +453,11 @@ TMC.menuLateral = function (perfil) {
     cab.insertAdjacentHTML('afterbegin', '<button type="button" class="menuBtn" aria-label="Abrir o menu">☰</button>');
     cab.querySelector('.menuBtn').onclick = () => document.body.classList.toggle('menuAberto');
   }
+};
+// Liga/desliga o Sistema 2 neste aparelho e recarrega (vai para a página indicada)
+TMC.sistema2 = function (ligar, pagina = 'index.html') {
+  try { ligar ? localStorage.setItem('tmc_sistema', '2') : localStorage.removeItem('tmc_sistema'); } catch (e) {}
+  location.href = pagina;
 };
 TMC.cabecalho = function (perfil, editor, nivel = editor ? 'editor' : 'somente visualização') {
   this.menuLateral(perfil);

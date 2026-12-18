@@ -181,8 +181,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261216b"></script>
-<script src="comum.js?v=20261217a"></script>
+<script src="config.js?v=20261218a"></script>
+<script src="comum.js?v=20261218a"></script>
 <script src="setores.js?v=20261215a"></script>
 <script src="fisico.js?v=20261207d"></script>
 <script src="inicio_folha.js?v=20261216a"></script>
@@ -459,7 +459,7 @@ const kpi = (t, v, s = '', alerta = false) => v === '…' && falhou.size && [...
 // "Continuar de onde parou": vistoria em andamento guardada neste aparelho
 function continuar() {
   if (!pode('vistoria')) return;
-  let v; try { v = JSON.parse(localStorage.getItem('tmc_vist_rascunho')); } catch (e) {}
+  let v; try { v = JSON.parse(localStorage.getItem(TMC_S2 ? 'tmc_s2_vist_rascunho' : 'tmc_vist_rascunho')); } catch (e) {}
   if (!v || v.salvaId || !Object.keys(v.m || {}).length) return;
   const c = $('cont'); c.href = 'vistoria.html'; c.hidden = false;
   c.innerHTML = `${svg('vistoria')}<div><small>Continuar de onde parou</small><b>Vistoria • ${esc(v.obra || 'sem obra')} • ${esc(v.unid || '')}${v.cliente ? ' • ' + esc(v.cliente) : ''} (${Object.keys(v.m).length} de 42 itens)</b></div><span class="seta">Abrir →</span>`;

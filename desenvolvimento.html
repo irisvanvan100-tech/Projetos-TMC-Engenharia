@@ -23,6 +23,15 @@ main{max-width:1000px;margin:0 auto;padding:18px 20px 60px}
 .ab .rod{display:flex;gap:8px;align-items:center;margin-top:auto;padding-top:6px;flex-wrap:wrap}.ab .rod small{color:#6b7163;font-size:12.5px;margin-right:auto}
 .bt{border:1px solid var(--borda);background:#fff;border-radius:9px;padding:8px 13px;font:inherit;font-size:14px;cursor:pointer;color:#2f352b;text-decoration:none}.bt.go{background:var(--oliva);border-color:var(--oliva);color:#fff;font-weight:700}
 .vazio{background:#fff;border:1px dashed #b9b2a2;border-radius:14px;padding:26px;text-align:center;color:#6b7163}
+/* 🧪 Sistema 2 */
+.s2c{background:#3d4a35;color:#fff;border-radius:16px;padding:18px 20px;margin:0 0 16px;display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center}
+.s2c h2{margin:0 0 6px;font-size:19px;color:#fff}.s2c p{margin:0;color:#dfe5d8;font-size:14px;line-height:1.5}
+.s2c .nums{display:flex;gap:16px;margin-top:10px;font-size:13px;color:#dfe5d8;flex-wrap:wrap}
+.s2c .acs2{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.s2c .entra{background:#e3b85a;color:#2f2100;font-weight:800;border:0;border-radius:999px;padding:11px 20px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
+.s2c .zera{background:none;border:0;color:#dfe5d8;font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.s2c .aviso{grid-column:1/-1;background:#fff3d6;color:#5a3d00;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5}
+@media (max-width:640px){.s2c{grid-template-columns:1fr}}
 /* abas da página */
 .abasD{display:flex;gap:6px;background:#efede6;border-radius:12px;padding:4px;margin:0 0 14px}
 .abasD button{flex:1;border:0;background:none;border-radius:9px;padding:9px 8px;font:inherit;font-size:14.5px;color:#4a5043;cursor:pointer}
@@ -73,13 +82,14 @@ main{max-width:1000px;margin:0 auto;padding:18px 20px 60px}
   <button id="btnSair" type="button">Sair</button>
 </header>
 <main>
-  <div class="abasD" id="abasD"><button type="button" data-t="ped" aria-pressed="true">💬 Pedidos</button><button type="button" data-t="abas" aria-pressed="false">🧪 Abas em construção</button></div>
+  <div class="abasD" id="abasD"><button type="button" data-t="ped" aria-pressed="true">💬 Pedidos</button><button type="button" data-t="abas" aria-pressed="false">🧪 Sistema 2 e abas</button></div>
   <div id="telaPed">
     <section class="esc" id="esc"></section>
     <div class="topoP"><div class="fil" id="fil"></div><button type="button" class="pq" id="copiaTudo" title="Copia os pedidos abertos para colar na conversa com o Claude">📋 Copiar abertos para o Claude</button></div>
     <div id="msgs"></div>
   </div>
   <div id="telaAbas" hidden>
+  <section class="s2c" id="s2card"></section>
   <section class="intro"><h2>🧪 Ambiente de desenvolvimento</h2>
     <p>Aqui ficam as <b>abas novas enquanto estão sendo criadas</b>. Você e o Tiago abrem, testam e lançam dados à vontade: tudo fica <b>separado do sistema</b> e não aparece para mais ninguém.</p>
     <div class="passos"><div><b>1. Pedir</b>Diga ao Claude a aba que quer (ex.: "cria a aba Financeiro no Desenvolvimento").</div><div><b>2. Testar</b>A aba aparece aqui. Teste com o Tiago e peça os ajustes.</div><div><b>3. Publicar</b>Quando estiver boa, peça para publicar: ela vai para o menu, com os dados reais.</div></div></section>
@@ -88,8 +98,8 @@ main{max-width:1000px;margin:0 auto;padding:18px 20px 60px}
 </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261216b"></script>
-<script src="comum.js?v=20261217a"></script>
+<script src="config.js?v=20261218a"></script>
+<script src="comum.js?v=20261218a"></script>
 <script src="dev.js?v=20261217a"></script>
 <script src="dev_abas.js?v=20261217a"></script>
 <script>
@@ -97,7 +107,8 @@ main{max-width:1000px;margin:0 auto;padding:18px 20px 60px}
 // 💬 Pedidos: o Tiago (ou o Irisvan) escreve o que quer mudar, como numa conversa, com prints (Ctrl+V cola o print).
 //    O Irisvan lê, responde, copia para o Claude e muda a situação.
 // 🧪 Abas em construção: lista das abas (dev_abas.js); cada uma abre com a faixa "AMBIENTE DE TESTE".
-let qtd = {}, perfil, peds = [], urls = {};
+let qtd = {}, perfil, peds = [], urls = {}, s2 = { obras: null, erro: '' };
+const sbR = TMC_S2 ? sb.schema('public') : sb;   // os Pedidos ficam sempre no sistema real (mesmo de dentro do Sistema 2)
 const ST = { novo: '🆕 Novo', andamento: '🔧 Fazendo', testar: '🧪 Pronto para testar', feito: '✅ Feito', descartado: '✖ Não vai ser feito' };
 const ONDE = ['', 'Início', 'Obras', 'Compras', 'Estoque', 'Medições', 'Mão de obra', 'Entregas / vistorias', 'Documentação', 'Vendas', 'Locações', 'Financeiro', 'Aba nova', 'Outro'];
 const P = { tela: (() => { try { return localStorage.getItem('dev_tela') || 'ped'; } catch (e) { return 'ped'; } })(), fil: 'abertos', fotos: [], edita: null, resp: null, rascunho: '' };
@@ -137,17 +148,47 @@ function rMsgs() {
     </div></article>`; }).join('')
     || `<div class="vazio">${P.fil === 'abertos' ? 'Nenhum pedido aberto. Escreva o primeiro aí em cima. 💡' : 'Nada aqui ainda.'}</div>`;
 }
+function rS2() {
+  const pronto = s2.obras !== null;
+  $('s2card').innerHTML = `<div><h2>🧪 Sistema 2 — cópia completa para testar</h2>
+      <p>O sistema inteiro (Obras, Medição, Documentação, Locações, Compras, Estoque, Mão de obra…) com o <b>Financeiro 2</b> no menu, numa área <b>separada</b>: nada do que for feito lá aparece no sistema real. Começa zerado; só o Modelo de 1 bloco e os materiais vêm copiados.</p>
+      ${pronto ? `<div class="nums"><span>🏗 ${s2.obras} ${s2.obras === 1 ? 'obra' : 'obras'}</span><span>📐 Modelo: ${s2.modelo} materiais</span><span>${TMC_S2 ? '🟡 Você está no Sistema 2' : '⚪ Você está no sistema real'}</span></div>` : ''}</div>
+    <div class="acs2">${TMC_S2 ? '<button type="button" class="entra" data-s2="sai">‹ Voltar ao sistema real</button><button type="button" class="entra" data-s2="entra" style="background:#fff;color:#3d4a35">Abrir o Início do Sistema 2</button>' : `<button type="button" class="entra" data-s2="entra" ${pronto ? '' : 'disabled style="opacity:.6"'}>Entrar no Sistema 2 ›</button>`}
+      ${pronto ? '<button type="button" class="zera" data-s2="zera">🧹 Zerar o Sistema 2</button>' : ''}</div>
+    ${s2.erro ? `<div class="aviso">${s2.erro}</div>` : ''}`;
+}
+async function contaS2() {
+  try {
+    const q = sb.schema('sistema2');
+    const [o, m] = await Promise.all([q.from('crono_obras').select('nome', { count: 'exact', head: true }), q.from('modelo_bloco').select('material', { count: 'exact', head: true })]);
+    if (o.error) throw o.error;
+    s2 = { obras: o.count || 0, modelo: m.count || 0, erro: '' };
+  } catch (e) {
+    const m = msg(e);
+    s2 = { obras: null, erro: /schema|PGRST106|Invalid schema/i.test(m)
+      ? '⚙️ Falta liberar o Sistema 2 no Supabase (uma vez só): <b>Project Settings › Data API › Exposed schemas</b> → acrescente <b>sistema2</b> e salve. Antes, rode o banco_de_dados.sql.'
+      : /does not exist|relation/i.test(m) ? '⚙️ Falta criar o Sistema 2: rode o banco_de_dados.sql no SQL Editor do Supabase.' : 'Não foi possível ver o Sistema 2: ' + esc(m) };
+  }
+}
+$('s2card').addEventListener('click', async e => {
+  const b = e.target.closest('[data-s2]'); if (!b) return;
+  if (b.dataset.s2 === 'entra') return TMC.sistema2(true);
+  if (b.dataset.s2 === 'sai') return TMC.sistema2(false, 'desenvolvimento.html');
+  if (!await confirmar('Zerar o Sistema 2?\n\nApaga TUDO do Sistema 2 (obras, compras, locações, documentos…) e copia de novo o Modelo e os materiais do sistema real. O sistema real não é tocado.', { botao: 'Zerar', perigo: true })) return;
+  b.disabled = true;
+  try { ok(await sb.schema('sistema2').rpc('zerar')); await contaS2(); rS2(); toast('Sistema 2 zerado.'); } catch (err) { b.disabled = false; toast('Não foi possível zerar: ' + msg(err)); }
+});
 function rTela() {
   document.querySelectorAll('#abasD button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === P.tela));
   const novos = peds.filter(p => p.status === 'novo').length;
   document.querySelector('#abasD [data-t="ped"]').innerHTML = `💬 Pedidos${novos && ehAdmin() ? `<small>${novos}</small>` : ''}`;
   $('telaPed').hidden = P.tela !== 'ped'; $('telaAbas').hidden = P.tela !== 'abas';
 }
-const desenha = () => { rTela(); rEsc(); rMsgs(); render(); };
+const desenha = () => { rTela(); rEsc(); rMsgs(); render(); rS2(); };
 async function carregaPeds() {
-  peds = await todos(() => sb.from('dev_pedidos').select('*').order('criado_em', { ascending: false }));
+  peds = await todos(() => sbR.from('dev_pedidos').select('*').order('criado_em', { ascending: false }));
   const fal = [...new Set(peds.flatMap(p => p.fotos || []))].filter(c => !urls[c]);
-  if (fal.length) { const r = await sb.storage.from('dev').createSignedUrls(fal, 3600 * 6); (r.data || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; }); }
+  if (fal.length) { const r = await sb.storage.real('dev').createSignedUrls(fal, 3600 * 6); (r.data || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; }); }
 }
 function textoClaude(l) {
   return l.map(p => `Pedido #${p.id} — de ${p.criado_por || '—'} em ${dataH(p.criado_em)}${p.pagina ? ' — onde: ' + p.pagina : ''}${p.fotos?.length ? ` — ${p.fotos.length} print(s) no Desenvolvimento` : ''}\n${p.descricao || p.titulo}`).join('\n\n---\n\n');
@@ -161,14 +202,14 @@ async function enviar() {
   const b = $('dEnvia'); b.disabled = true; b.textContent = 'Enviando…';
   try {
     const novas = [];
-    for (const x of P.fotos.filter(x => x.arq)) { const c = `pedidos/${new Date().toISOString().slice(0, 7)}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`; ok(await sb.storage.from('dev').upload(c, await comprime(x.arq), { contentType: 'image/jpeg' })); urls[c] = x.url; novas.push(c); }
+    for (const x of P.fotos.filter(x => x.arq)) { const c = `pedidos/${new Date().toISOString().slice(0, 7)}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`; ok(await sb.storage.real('dev').upload(c, await comprime(x.arq), { contentType: 'image/jpeg' })); urls[c] = x.url; novas.push(c); }
     const fotos = [...P.fotos.filter(x => x.caminho).map(x => x.caminho), ...novas], agora = new Date().toISOString();
     const titulo = (txt.split('\n').find(l => l.trim()) || 'Print').trim().slice(0, 120);
     if (P.edita) {
       const d = { titulo, descricao: txt, pagina, fotos, atualizado_em: agora };
-      ok(await sb.from('dev_pedidos').update(d).eq('id', P.edita)); Object.assign(peds.find(p => p.id === P.edita), d); toast('Pedido salvo.');
+      ok(await sbR.from('dev_pedidos').update(d).eq('id', P.edita)); Object.assign(peds.find(p => p.id === P.edita), d); toast('Pedido salvo.');
     } else {
-      peds.unshift(ok(await sb.from('dev_pedidos').insert({ titulo, descricao: txt, pagina, status: 'novo', fotos, criado_por: perfil.nome, atualizado_em: agora }).select().single()));
+      peds.unshift(ok(await sbR.from('dev_pedidos').insert({ titulo, descricao: txt, pagina, status: 'novo', fotos, criado_por: perfil.nome, atualizado_em: agora }).select().single()));
       toast('Enviado! O Irisvan vai ver aqui. 💡'); P.fil = 'abertos'; P.rascunho = '';
     }
     P.edita = null; P.fotos = []; desenha();
@@ -190,7 +231,7 @@ $('fil').onclick = e => { const b = e.target.closest('[data-fil]'); if (b) { P.f
 $('copiaTudo').onclick = () => copiar(textoClaude(peds.filter(aberto).slice().reverse()), 'Pedidos abertos copiados. Cole na conversa com o Claude.');
 $('msgs').addEventListener('change', async e => {
   const id = +e.target.dataset.st; if (!id) return; const p = peds.find(x => x.id === id), d = { status: e.target.value, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome };
-  try { ok(await sb.from('dev_pedidos').update(d).eq('id', id)); Object.assign(p, d); desenha(); toast('Situação: ' + ST[d.status]); } catch (err) { toast('Não foi possível: ' + msg(err)); rMsgs(); }
+  try { ok(await sbR.from('dev_pedidos').update(d).eq('id', id)); Object.assign(p, d); desenha(); toast('Situação: ' + ST[d.status]); } catch (err) { toast('Não foi possível: ' + msg(err)); rMsgs(); }
 });
 $('msgs').addEventListener('click', async e => {
   const b = e.target.closest('button,img'); if (!b) return; const d = b.dataset, p = peds.find(x => x.id === +(d.ed || d.del || d.resp || d.copia || d.respsalva));
@@ -199,11 +240,11 @@ $('msgs').addEventListener('click', async e => {
   if (d.resp) { P.resp = p.id; rMsgs(); return $('rTxt').focus(); }
   if (d.respcanc) { P.resp = null; return rMsgs(); }
   if (d.respsalva) { const t = $('rTxt').value.trim(), x = { resposta: t, atualizado_em: new Date().toISOString(), atualizado_por: perfil.nome };
-    try { ok(await sb.from('dev_pedidos').update(x).eq('id', p.id)); Object.assign(p, x); P.resp = null; rMsgs(); toast('Resposta salva.'); } catch (err) { toast('Não foi possível: ' + msg(err)); } return; }
+    try { ok(await sbR.from('dev_pedidos').update(x).eq('id', p.id)); Object.assign(p, x); P.resp = null; rMsgs(); toast('Resposta salva.'); } catch (err) { toast('Não foi possível: ' + msg(err)); } return; }
   if (d.ed) { P.edita = p.id; P.fotos = (p.fotos || []).map(c => ({ caminho: c, url: urls[c] || '' })); rEsc(); scrollTo({ top: 0, behavior: 'smooth' }); return $('dTxt').focus(); }
   if (d.del) {
     if (!await confirmar(`Apagar o pedido #${p.id}?\n\n${(p.descricao || p.titulo).slice(0, 140)}`)) return;
-    try { ok(await sb.from('dev_pedidos').delete().eq('id', p.id)); if (p.fotos?.length) sb.storage.from('dev').remove(p.fotos).then(() => {}, () => {}); peds = peds.filter(x => x !== p); desenha(); toast('Pedido apagado.'); } catch (err) { toast('Não foi possível: ' + msg(err)); }
+    try { ok(await sbR.from('dev_pedidos').delete().eq('id', p.id)); if (p.fotos?.length) sb.storage.real('dev').remove(p.fotos).then(() => {}, () => {}); peds = peds.filter(x => x !== p); desenha(); toast('Pedido apagado.'); } catch (err) { toast('Não foi possível: ' + msg(err)); }
   }
 });
 function render() {
@@ -225,7 +266,7 @@ $('lista').addEventListener('click', async e => {
 });
 (async () => {
   perfil = await abrirDev(); document.querySelector('.faixaDev')?.remove();   // a própria página do Desenvolvimento não é uma aba em teste
-  await Promise.all([contar(), carregaPeds().catch(e => { peds = []; toast('Pedidos: ' + msg(e)); })]); desenha(); TMC.mostrarPagina();
+  await Promise.all([contar(), contaS2(), carregaPeds().catch(e => { peds = []; toast('Pedidos: ' + msg(e)); })]); desenha(); TMC.mostrarPagina();
 })().catch(TMC.falhaAoAbrir);
 </script>
 </body>

@@ -1967,3 +1967,149 @@ drop policy if exists "dev apaga prints" on storage.objects;
 create policy "dev le prints" on storage.objects for select to authenticated using (bucket_id = 'dev' and (select pode_dev()));
 create policy "dev envia prints" on storage.objects for insert to authenticated with check (bucket_id = 'dev' and (select pode_dev()));
 create policy "dev apaga prints" on storage.objects for delete to authenticated using (bucket_id = 'dev' and (select pode_dev()));
+
+-- ============================================================================
+-- SISTEMA 2: cópia do sistema inteiro para testar, numa "gaveta" separada (schema sistema2) do mesmo banco.
+-- Só o Irisvan e o Tiago (pode_dev). Mesmo login e mesmas permissões (a tabela perfis é a do sistema real).
+-- Começa zerado; vêm copiados só os cadastros de base: materiais, modelo de 1 bloco, preços das carradas,
+-- perda padrão, pesos das etapas, itens de locação, apelidos e categorias.
+-- Todoist e planilha do Google ficam DESLIGADOS lá (as funções viram "não faz nada").
+-- Rodar este arquivo de novo atualiza a estrutura do Sistema 2 sem apagar os dados dele.
+-- Para começar do zero: botão "Zerar" no Desenvolvimento (função sistema2.zerar()).
+-- No Supabase, uma vez só: Project Settings › Data API › Exposed schemas → acrescentar sistema2.
+-- ============================================================================
+create schema if not exists sistema2;
+grant usage on schema sistema2 to authenticated, service_role;
+revoke all on schema sistema2 from anon;
+
+do $s2$
+declare
+  r record; d text; novo boolean := false;
+  externo constant text := '^(todoist_.*|sincronizar_planilhas|crono_status_planilha|novo_usuario)$';   -- falam com o mundo de fora (ou com o login)
+begin
+  perform set_config('search_path', 'public', true);
+  -- 1) tabelas (todas, menos perfis)
+  for r in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname <> 'perfis' order by 1 loop
+    if to_regclass('sistema2.' || quote_ident(r.relname)) is null then
+      execute format('create table sistema2.%I (like public.%I including all)', r.relname, r.relname);
+      novo := true;
+    end if;
+  end loop;
+  -- 2) colunas novas do sistema real que o Sistema 2 ainda não tem
+  for r in select c.relname, a.attname, format_type(a.atttypid, a.atttypmod) tp, pg_get_expr(ad.adbin, ad.adrelid) def, a.attnotnull nn
+      from pg_attribute a join pg_class c on c.oid = a.attrelid left join pg_attrdef ad on ad.adrelid = a.attrelid and ad.adnum = a.attnum
+      where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname <> 'perfis' and a.attnum > 0 and not a.attisdropped
+        and not exists (select 1 from pg_attribute b where b.attrelid = to_regclass('sistema2.' || quote_ident(c.relname)) and b.attname = a.attname and not b.attisdropped) loop
+    execute format('alter table sistema2.%I add column %I %s%s%s', r.relname, r.attname, r.tp,
+      case when r.def is not null and r.def not like 'nextval(%' then ' default ' || r.def else '' end,
+      case when r.nn and r.def is not null and r.def not like 'nextval(%' then ' not null' else '' end);
+  end loop;
+  -- 3) contadores (serial) que ainda apontam para o sistema real → contador próprio
+  for r in select c.relname, a.attname, substring(pg_get_expr(ad.adbin, ad.adrelid) from 'nextval\(''([^''.]+)''') seq
+      from pg_attrdef ad join pg_class c on c.oid = ad.adrelid join pg_attribute a on a.attrelid = ad.adrelid and a.attnum = ad.adnum
+      where c.relnamespace = 'sistema2'::regnamespace and pg_get_expr(ad.adbin, ad.adrelid) ~ '^nextval\(''[^''.]+''' loop
+    execute format('create sequence if not exists sistema2.%I owned by sistema2.%I.%I', r.seq, r.relname, r.attname);
+    execute format('select setval(''sistema2.%I'', greatest(1, coalesce((select max(%I) from sistema2.%I), 0)))', r.seq, r.attname, r.relname);
+    execute format('alter table sistema2.%I alter column %I set default nextval(''sistema2.%I'')', r.relname, r.attname, r.seq);
+  end loop;
+  -- 4) LÊ TODAS as definições do sistema real AGORA (com a gaveta "public" ativa: os nomes saem sem gaveta)
+  --    e só depois cria dentro do Sistema 2 — assim nada aponta para as tabelas reais.
+  drop table if exists pg_temp.s2_def;
+  create temp table s2_def (ordem int, tipo text, nome text, tabela text, def text, a1 text, a2 text, a3 text);
+  insert into s2_def select 1, 'fk', k.conname, c.relname, pg_get_constraintdef(k.oid), null, null, null
+    from pg_constraint k join pg_class c on c.oid = k.conrelid
+    where k.contype = 'f' and c.relnamespace = 'public'::regnamespace and c.relname <> 'perfis'
+      and not exists (select 1 from pg_constraint z where z.conrelid = to_regclass('sistema2.' || quote_ident(c.relname)) and z.conname = k.conname);
+  insert into s2_def select 2, case when p.proname ~ externo then 'stub' else 'fn' end, p.proname, null,
+      case when p.proname ~ externo then null else regexp_replace(pg_get_functiondef(p.oid), 'FUNCTION public\.', 'FUNCTION sistema2.') end,
+      pg_get_function_arguments(p.oid), pg_get_function_identity_arguments(p.oid), pg_get_function_result(p.oid)
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f';
+  insert into s2_def select 3, 'view', c.relname, null, pg_get_viewdef(c.oid), array_to_string(c.reloptions, ', '), null, null
+    from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v';
+  insert into s2_def select 4, 'trig', t.tgname, c.relname,
+      regexp_replace(regexp_replace(pg_get_triggerdef(t.oid), ' ON public\.', ' ON sistema2.'), 'EXECUTE FUNCTION public\.', 'EXECUTE FUNCTION sistema2.'), null, null, null
+    from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid
+    where not t.tgisinternal and c.relnamespace = 'public'::regnamespace and c.relname <> 'perfis' and p.proname !~ externo;
+  -- trava de segurança: nenhuma definição lida pode citar "public." (senão apontaria para o sistema real)
+  if exists (select 1 from s2_def where tipo in ('view', 'trig', 'fk') and def ~ '\mpublic\.') then
+    raise exception 'Sistema 2: definição apontando para o sistema real — nada foi criado. %', (select string_agg(nome, ', ') from s2_def where tipo in ('view', 'trig', 'fk') and def ~ '\mpublic\.');
+  end if;
+  -- 5) cria dentro do Sistema 2 (procurando primeiro as tabelas do Sistema 2)
+  perform set_config('search_path', 'sistema2, public', true);
+  for r in select * from s2_def order by ordem, nome loop
+    begin
+      if r.tipo = 'fk' then
+        execute format('alter table sistema2.%I add constraint %I %s', r.tabela, r.nome, r.def);
+      elsif r.tipo in ('fn', 'stub') then
+        if r.tipo = 'stub' then   -- Todoist / planilha / login: no Sistema 2 não faz nada
+          execute format('create or replace function sistema2.%I(%s) returns %s language plpgsql as %L', r.nome, r.a1, r.a3,
+            case when r.a3 = 'trigger' then 'begin if tg_op = ''DELETE'' then return old; end if; return new; end'
+                 when r.a3 = 'void' or r.a3 like 'SETOF %' or r.a3 like 'TABLE(%' then 'begin return; end' else 'begin return null; end' end);
+        else
+          execute r.def;
+        end if;
+        execute format('alter function sistema2.%I(%s) set search_path = sistema2, public', r.nome, r.a2);
+        execute format('revoke execute on function sistema2.%I(%s) from anon, public', r.nome, r.a2);
+        execute format('grant execute on function sistema2.%I(%s) to authenticated', r.nome, r.a2);
+      elsif r.tipo = 'view' then
+        execute format('drop view if exists sistema2.%I', r.nome);
+        execute format('create view sistema2.%I%s as %s', r.nome, coalesce(' with (' || nullif(r.a1, '') || ')', ''), r.def);
+      elsif r.tipo = 'trig' then
+        execute format('drop trigger if exists %I on sistema2.%I', r.nome, r.tabela);
+        execute r.def;
+      end if;
+    exception when others then raise notice 'Sistema 2 (% %): %', r.tipo, r.nome, sqlerrm;
+    end;
+  end loop;
+  drop table if exists pg_temp.s2_def;
+  -- 6) quem acessa: só o Irisvan e o Tiago, em tudo
+  for r in select c.relname from pg_class c where c.relnamespace = 'sistema2'::regnamespace and c.relkind = 'r' loop
+    execute format('alter table sistema2.%I enable row level security', r.relname);
+    if not exists (select 1 from pg_policies where schemaname = 'sistema2' and tablename = r.relname and policyname = 'sistema 2') then
+      execute format('create policy "sistema 2" on sistema2.%I for all to authenticated using ((select public.pode_dev())) with check ((select public.pode_dev()))', r.relname);
+    end if;
+  end loop;
+  grant select, insert, update, delete on all tables in schema sistema2 to authenticated;
+  grant usage, select on all sequences in schema sistema2 to authenticated;
+  revoke all on all tables in schema sistema2 from anon;
+  if novo then raise notice 'Sistema 2: tabelas criadas.'; end if;
+end $s2$;
+
+-- cadastros de base copiados do sistema real (só enche o que estiver vazio no Sistema 2)
+create or replace function sistema2.copiar_base() returns text
+language plpgsql security definer set search_path = sistema2, public as $$
+declare t text; cols text; n int; feitos text := '';
+begin
+  foreach t in array array['materiais', 'modelo_bloco', 'material_precos', 'parametros', 'crono_pesos', 'loc_itens', 'material_apelidos', 'categorias'] loop
+    if to_regclass('sistema2.' || t) is null or to_regclass('public.' || t) is null then continue; end if;
+    execute format('select count(*) from sistema2.%I', t) into n;
+    if n > 0 then continue; end if;
+    select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into cols from information_schema.columns
+      where table_schema = 'sistema2' and table_name = t and is_generated = 'NEVER'
+        and column_name in (select column_name from information_schema.columns where table_schema = 'public' and table_name = t);
+    execute format('insert into sistema2.%I (%s) overriding system value select %s from public.%I', t, cols, cols, t);
+    get diagnostics n = row_count; feitos := feitos || t || ' (' || n || ') ';
+  end loop;
+  -- contadores dos ids continuam depois dos copiados
+  for t, cols in select c.relname, a.attname from pg_attribute a join pg_class c on c.oid = a.attrelid
+      where c.relnamespace = 'sistema2'::regnamespace and c.relkind = 'r' and a.attidentity <> '' loop
+    execute format('select setval(pg_get_serial_sequence(''sistema2.%I'', %L), greatest(1, coalesce((select max(%I) from sistema2.%I), 0)))', t, cols, cols, t);
+  end loop;
+  return trim(feitos);
+end $$;
+revoke all on function sistema2.copiar_base() from public, anon, authenticated;
+
+-- "Zerar" (botão no Desenvolvimento): apaga TUDO do Sistema 2 e copia de novo os cadastros de base. Não toca no sistema real.
+create or replace function sistema2.zerar() returns text
+language plpgsql security definer set search_path = sistema2, public as $$
+declare l text;
+begin
+  if auth.uid() is not null and not public.pode_dev() then raise exception 'Só o Irisvan e o Tiago podem zerar o Sistema 2.'; end if;
+  select string_agg(format('sistema2.%I', c.relname), ', ') into l from pg_class c where c.relnamespace = 'sistema2'::regnamespace and c.relkind = 'r';
+  execute 'truncate ' || l || ' restart identity cascade';
+  return sistema2.copiar_base();
+end $$;
+revoke all on function sistema2.zerar() from public, anon;
+grant execute on function sistema2.zerar() to authenticated;
+select sistema2.copiar_base();
+notify pgrst, 'reload schema';
