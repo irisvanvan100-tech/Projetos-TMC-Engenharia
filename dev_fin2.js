@@ -54,7 +54,9 @@ const CAP = 'Capital (sócios)';
 const CUSTO_VENDA = ['Comissão de venda', 'Impostos sobre venda'];
 const cap = x => x.categoria === CAP;
 const CATS_ORC = Object.keys(PLANO.pagar).filter(c => c !== CAP && c !== 'Juros e tarifas');   // F4: categorias do orçamento da obra
-const TIPO_CONTA = { corrente: 'Conta corrente', aplicacao: 'Aplicação', dinheiro: 'Caixa (dinheiro)' };
+const TIPO_CONTA = { corrente: 'Corrente', poupanca: 'Poupança', cartao: 'Cartão de Crédito', dinheiro: 'Caixa/Dinheiro' };
+const TIPO_ANTIGO = { aplicacao: 'Aplicação' };   // contas cadastradas antes continuam mostrando o tipo delas
+const nomeTipo = k => TIPO_CONTA[k] || TIPO_ANTIGO[k] || 'Corrente';
 const CORES = ['#2a6fdb', '#8a3fd1', '#d97706', '#0f8a8a', '#c2410c', '#4d7c0f'];
 
 // ---------- dados ----------
@@ -247,8 +249,9 @@ function tContas() {
   const conc = F.conc && F.conc.conta === F.conta ? F.conc : null;
   return `<div class="barra"><div class="mesNav"><button type="button" data-a="mes" data-k="-1" aria-label="Mês anterior">‹</button><input type="month" id="fMes" value="${F.mes}" aria-label="Mês"><button type="button" data-a="mes" data-k="1" aria-label="Próximo mês">›</button></div>
       <span class="esp"></span><span class="acoes"><button type="button" class="bt2" data-a="transf" ${D.contas.length < 2 ? 'disabled title="Cadastre 2 contas"' : ''}>🔁 Transferir</button>${c ? `<label class="bt2" title="Arquivo do extrato do banco (CSV ou OFX)">📄 Conferir com o extrato<input type="file" id="fExt" accept=".csv,.ofx,.txt" hidden></label><button type="button" class="bt2" data-a="pdfExtrato">🖨 Extrato em PDF</button>` : ''}<button type="button" class="bt go" data-a="novaConta">+ Nova conta</button></span></div>
-    ${kp([['Saldo total hoje', brl(saldoTotal()), `${D.contas.length} contas`, '#1f5fa8'], ...Object.entries(TIPO_CONTA).map(([k, t], i) => [t, brl(D.contas.filter(x => (x.tipo || 'corrente') === k).reduce((a, x) => a + saldoConta(x), 0)), D.contas.filter(x => (x.tipo || 'corrente') === k).length + ' contas', ['#2a6fdb', '#0f8a8a', '#d97706'][i]])])}
-    ${D.contas.length ? `<div class="ct">${D.contas.map((x, i) => `<div style="--c:${CORES[i % CORES.length]}" class="${x.id === F.conta ? 'on' : ''}" data-a="conta" data-id="${x.id}" role="button" tabindex="0"><small>${TIPO_CONTA[x.tipo || 'corrente']}${x.banco ? ' • ' + esc(x.banco) : ''}</small><span style="font-weight:700;display:block">${esc(x.nome)}</span><b style="color:${saldoConta(x) < 0 ? '#b4532a' : 'inherit'}">${brl(saldoConta(x))}</b>
+    ${kp([['Saldo total hoje', brl(saldoTotal()), `${D.contas.length} contas`, '#1f5fa8'], ...[...new Set(D.contas.map(x => x.tipo || 'corrente'))].map(k => { const l = D.contas.filter(x => (x.tipo || 'corrente') === k), v = l.reduce((a, x) => a + saldoConta(x), 0);
+      return [nomeTipo(k), brl(v), k === 'cartao' ? (v < 0 ? 'em aberto na fatura' : 'nada em aberto') : `${l.length} ${l.length === 1 ? 'conta' : 'contas'}`, { corrente: '#2a6fdb', poupanca: '#0f8a8a', cartao: '#b4532a', dinheiro: '#d97706' }[k] || '#6b7163']; })])}
+    ${D.contas.length ? `<div class="ct">${D.contas.map((x, i) => `<div style="--c:${CORES[i % CORES.length]}" class="${x.id === F.conta ? 'on' : ''}" data-a="conta" data-id="${x.id}" role="button" tabindex="0"><small>${nomeTipo(x.tipo)}${x.banco ? ' • ' + esc(x.banco) : ''}</small><span style="font-weight:700;display:block">${esc(x.nome)}</span><b style="color:${saldoConta(x) < 0 ? '#b4532a' : 'inherit'}">${brl(saldoConta(x))}</b>
       <span class="pq" data-a="editaConta" data-id="${x.id}">✏️ editar</span></div>`).join('')}</div>` : '<div class="cx vazio">Nenhuma conta. Toque em <b>+ Nova conta</b>.</div>'}
     ${conc ? tConc(conc) : ''}
     ${c ? `<div class="cx"><h2>Extrato de ${esc(c.nome)} — ${nomeMes(F.mes)}</h2><div class="dia">Saldo no início do mês: ${brl(saldoConta(c, somaDias(ini, -1)))}</div>
@@ -503,7 +506,7 @@ async function confBaixa(m) {
 }
 function formConta(c) {
   janela(`${cab(c ? '✏️ Editar conta' : '🏦 Nova conta')}<div class="form"><div class="l2"><label for="cN">Nome</label><input id="cN" value="${esc(c?.nome || '')}" placeholder="Ex.: Itaú — conta da construtora"></div>
-    <div class="l2"><label for="cT">Tipo</label><select id="cT">${Object.entries(TIPO_CONTA).map(([k, t]) => `<option value="${k}" ${k === (c?.tipo || 'corrente') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="l2"><label for="cT">Tipo de conta *</label><select id="cT"><option value="">Selecione</option>${Object.entries({ ...TIPO_CONTA, ...(c && TIPO_ANTIGO[c.tipo] ? { [c.tipo]: TIPO_ANTIGO[c.tipo] } : {}) }).map(([k, t]) => `<option value="${k}" ${c && k === (c.tipo || 'corrente') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="l2"><label for="cB">Banco</label><input id="cB" value="${esc(c?.banco || '')}"></div><div class="l2"><label for="cA">Agência / conta</label><input id="cA" value="${esc(c?.numero || '')}"></div>
     <div class="l2"><label for="cS">Saldo inicial</label><input id="cS" inputmode="decimal" data-rs value="${c ? vrs(c.saldo_inicial) : ''}" placeholder="R$ 0,00"></div><div class="l2"><label for="cDt">Saldo na data</label><input type="date" id="cDt" value="${c?.data_inicial || hoje()}"></div></div>
     <div class="rodF">${c ? `<button type="button" class="bt" data-a="apagaConta" data-id="${c.id}" style="color:#b4532a;margin-right:auto">🗑 Apagar</button>` : ''}<button type="button" class="bt" data-x>Cancelar</button><button type="button" class="bt go" data-a="salvaConta" data-id="${c?.id || ''}">💾 Salvar</button></div>`);
@@ -566,7 +569,7 @@ async function pdfExtrato(cid, de, ate) {
   const c = D.contas.find(x => x.id === cid); if (!c) return toast('Escolha a conta.');
   const l = D.lanc.filter(x => efetivado(x) && dtEf(x) >= de && dtEf(x) <= ate && movConta(x, cid) !== 0).sort((a, b) => dtEf(a).localeCompare(dtEf(b)));
   let s = saldoConta(c, somaDias(de, -1)); const s0 = s;
-  const doc = await pdfBase('EXTRATO DA CONTA', `${c.nome} (${TIPO_CONTA[c.tipo || 'corrente']}) • ${fmtData(de)} a ${fmtData(ate)}`);
+  const doc = await pdfBase('EXTRATO DA CONTA', `${c.nome} (${nomeTipo(c.tipo)}) • ${fmtData(de)} a ${fmtData(ate)}`);
   tbl(doc, 36, ['Data', 'Descrição', 'Obra / categoria', { content: 'Valor', styles: { halign: 'right' } }, { content: 'Saldo', styles: { halign: 'right' } }],
     [['', 'Saldo anterior', '', '', R(s0)], ...l.map(x => { const v = movConta(x, cid); s += v; return [fmtData(dtEf(x)), x.descricao + (x.conferido ? ' (conferido)' : ''), x.tipo === 'transf' ? 'Transferência' : `${x.obra || 'Escritório'} • ${x.categoria}`, R(v), R(s)]; })], ['', 'Saldo final', '', '', R(s)]);
   fimPdf(doc, 'Extrato ' + c.nome, ['extrato', c.nome, de, ate]);
@@ -667,7 +670,7 @@ document.addEventListener('click', async e => {
     if (a === 'editaConta') { e.stopPropagation(); return formConta(D.contas.find(c => c.id === id)); }
     if (a === 'novaConta') return formConta(null);
     if (a === 'salvaConta') { const g = s => m.querySelector(s).value, c = { nome: g('#cN').trim(), tipo: g('#cT'), banco: g('#cB').trim(), numero: g('#cA').trim(), saldo_inicial: r2(lerV(g('#cS')) || 0), data_inicial: g('#cDt') || hoje() };
-      if (!c.nome) return toast('Coloque o nome.'); const ex = D.contas.find(x => x.id === id);
+      if (!c.nome) return toast('Coloque o nome.'); if (!c.tipo) return toast('Escolha o tipo de conta.'); const ex = D.contas.find(x => x.id === id);
       if (ex) Object.assign(ex, await TESTE.salvar(ABA, 'contas', { ...ex, ...c }, ex.id)); else { const n = await TESTE.salvar(ABA, 'contas', c); D.contas.push(n); F.conta = n.id; } fecha(); return render(); }
     if (a === 'apagaConta') { const c = D.contas.find(x => x.id === id), n = D.lanc.filter(x => x.conta === id || x.conta_dest === id).length; if (n) return toast(`${n} lançamentos usam esta conta. Mude-os antes.`);
       if (!await confirmar(`Apagar a conta "${c.nome}"?`)) return; await TESTE.apagar(id); D.contas = D.contas.filter(x => x !== c); fecha(); return render(); }
@@ -737,7 +740,7 @@ let tB; document.addEventListener('input', e => { if (e.target.id === 'fBusca') 
 async function seed() {
   const M = k => somaMes(hoje().slice(0, 7), k - 10), dt = (k, d) => diaDoMes(M(k), d), O = 'RESIDENCIAL GIRASSOL';
   const [pedro, marcos] = await TESTE.salvarVarios(ABA, 'socios', [{ nome: 'Pedro (sócio engenheiro)', participacao: 0, obras: { [O]: 50 } }, { nome: 'Marcos', participacao: 0, obras: { [O]: 50 } }]);
-  const [cc, apl] = await TESTE.salvarVarios(ABA, 'contas', [{ nome: 'Itaú — conta da construtora', tipo: 'corrente', banco: 'Itaú', numero: '0987 / 11223-4', saldo_inicial: 0, data_inicial: dt(0, 1) }, { nome: 'Itaú — aplicação', tipo: 'aplicacao', banco: 'Itaú', numero: 'CDB', saldo_inicial: 0, data_inicial: dt(0, 1) }]);
+  const [cc, apl] = await TESTE.salvarVarios(ABA, 'contas', [{ nome: 'Itaú — conta da construtora', tipo: 'corrente', banco: 'Itaú', numero: '0987 / 11223-4', saldo_inicial: 0, data_inicial: dt(0, 1) }, { nome: 'Itaú — poupança', tipo: 'poupanca', banco: 'Itaú', numero: 'CDB', saldo_inicial: 0, data_inicial: dt(0, 1) }]);
   const fis = {}; [3, 7, 12, 18, 26, 35, 44, 53, 62, 70, 76].forEach((v, k) => { if (M(k) <= hoje().slice(0, 7)) fis[M(k)] = v; });
   let cro = (await sb.from('crono_obras').select('*').eq('nome', O))?.data?.[0];
   if (!cro) cro = ok(await sb.from('crono_obras').insert({ nome: O, endereco: 'Rua das Acácias, 120 — Messejana', blocos: 2, criado_em: dt(0, 1) + 'T08:00:00-03:00' }).select().single());
