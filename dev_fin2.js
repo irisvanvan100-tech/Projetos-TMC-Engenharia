@@ -496,6 +496,27 @@ async function salvaLanc(m) {
   fecha(); render();
 }
 // F1: baixa com a data e o valor reais (juros / multa / desconto) • F12: baixa em lote
+// ✓ Pagar / ✓ Receber DIRETO: hoje, valor previsto e a conta do lançamento — com "Desfazer" (e "Outra data/valor…" para abrir a tela completa)
+async function baixaDireta(ids) {
+  const l = ids.map(id => D.lanc.find(x => x.id === id)).filter(x => x && !efetivado(x)); if (!l.length) return;
+  const pend = l.filter(x => !aprovado(x)); if (pend.length) return toast(`${pend.length} ainda ${pend.length === 1 ? 'aguarda' : 'aguardam'} aprovação de outro sócio.`);
+  const conta1 = D.contas.length === 1 ? D.contas[0].id : null;
+  if (mesFechado(hoje().slice(0, 7)) || l.some(x => !x.conta && !conta1)) return formBaixa(l.map(x => x.id));   // sem conta definida (ou mês fechado): abre a tela para escolher
+  const antes = l.map(x => ({ x, conta: x.conta, hist: (x.hist || []).length })), t = l[0].tipo;
+  for (const x of l) { x.pago_em = hoje(); x.valor_pago = null; if (!x.conta) x.conta = conta1; hist(x, `${x.tipo === 'pagar' ? 'pagou' : 'recebeu'} em ${fmtData(hoje())}`); await salvarLanc(x); }
+  F.sel.clear(); render();
+  avisoDesfazer(`✓ ${l.length === 1 ? `"${l[0].descricao}"` : l.length + ' lançamentos'} ${t === 'pagar' ? (l.length === 1 ? 'pago' : 'pagos') : (l.length === 1 ? 'recebido' : 'recebidos')} hoje • ${brl(l.reduce((a, x) => a + +x.valor, 0))}`,
+    async outra => { for (const a of antes) { a.x.pago_em = null; a.x.valor_pago = null; a.x.conta = a.conta; a.x.hist = (a.x.hist || []).slice(0, a.hist); await salvarLanc(a.x); }
+      render(); if (outra) formBaixa(antes.map(a => a.x.id)); else toast('Desfeito: voltou para em aberto.'); });
+}
+function avisoDesfazer(txt, desfazer) {
+  document.querySelector('.desfz')?.remove(); clearTimeout(avisoDesfazer.t);
+  const b = document.createElement('div'); b.className = 'desfz'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span>${esc(txt)}</span><button type="button" data-d="1">Outra data/valor…</button><button type="button" data-d="0" class="fz">Desfazer</button>`;
+  document.body.append(b);
+  b.onclick = async e => { const k = e.target.closest('[data-d]'); if (!k) return; b.remove(); await desfazer(k.dataset.d === '1'); };
+  avisoDesfazer.t = setTimeout(() => b.remove(), 10000);
+}
 function formBaixa(ids) {
   const l = ids.map(id => D.lanc.find(x => x.id === id)).filter(Boolean), um = l.length === 1 ? l[0] : null, t = l[0].tipo;
   const pend = l.filter(x => !aprovado(x)); if (pend.length) return toast(`${pend.length} ainda ${pend.length === 1 ? 'aguarda' : 'aguardam'} aprovação de outro sócio.`);
@@ -671,7 +692,7 @@ document.addEventListener('click', async e => {
     if (a === 'edita') { const x = D.lanc.find(l => l.id === id); return x.tipo === 'transf' ? toast('Transferência: apague e faça de novo.') : formLanc(x.tipo, x); }
     if (a === 'duplica') { const x = D.lanc.find(l => l.id === id); return formLanc(x.tipo, null, { ...x, descricao: x.descricao + ' (cópia)', vencimento: x.vencimento }); }
     if (a === 'salvaLanc') return await salvaLanc(m);
-    if (a === 'baixa') return formBaixa([id]); if (a === 'baixaLote') return formBaixa([...F.sel]); if (a === 'confBaixa') return await confBaixa(m);
+    if (a === 'baixa') return await baixaDireta([id]); if (a === 'baixaLote') return await baixaDireta([...F.sel]); if (a === 'confBaixa') return await confBaixa(m);
     if (a === 'estorna') { const x = D.lanc.find(l => l.id === id); if (!await confirmar(`Voltar "${x.descricao}" para em aberto?`)) return; x.pago_em = null; x.valor_pago = null; x.conferido = false; hist(x, 'estornou'); await salvarLanc(x); return render(); }
     if (a === 'aprova') { const x = D.lanc.find(l => l.id === id); x.aprovado_em = new Date().toISOString(); x.aprovado_por = eu(); hist(x, 'aprovou'); await salvarLanc(x); toast('Aprovado.'); return render(); }
     if (a === 'apaga') { const x = D.lanc.find(l => l.id === id); if (!await confirmar(`Apagar "${x.descricao}" (${brl(x.valor)})?`)) return; await TESTE.apagar(x.id); D.lanc = D.lanc.filter(l => l !== x); return render(); }
